@@ -1,0 +1,183 @@
+import React, { useRef, useEffect, useState } from 'react';
+import ReactPlayer from 'react-player';
+import socket from '../services/socket';
+import Hls from 'hls.js';
+
+// Gắn Hls vào window để react-player dùng luôn bản local, không tải từ CDN (tránh bị nhà mạng VN chặn jsdelivr)
+window.Hls = Hls;
+
+const VideoPlayer = ({ url, roomId }) => {
+  const playerRef = useRef(null);
+  const videoRef = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [bufferingMsg, setBufferingMsg] = useState('');
+  const isProgrammatic = useRef(false);
+
+  const cleanUrl = url ? url.trim() : '';
+  const isHls = cleanUrl.includes('.m3u8');
+
+  // Socket logic
+  useEffect(() => {
+    socket.on('play', (time) => {
+      isProgrammatic.current = true;
+      setPlaying(true);
+      
+      // Đồng bộ thời gian
+      const myTime = isHls ? videoRef.current?.currentTime : playerRef.current?.getCurrentTime();
+      if (myTime !== undefined && Math.abs(myTime - time) > 1) { 
+        if (isHls && videoRef.current) {
+          videoRef.current.currentTime = time;
+        } else if (playerRef.current) {
+          playerRef.current.seekTo(time, 'seconds');
+        }
+      }
+    });
+
+    socket.on('pause', () => {
+      isProgrammatic.current = true;
+      setPlaying(false);
+    });
+
+    socket.on('seek', (time) => {
+      isProgrammatic.current = true;
+      if (isHls && videoRef.current) {
+        videoRef.current.currentTime = time;
+      } else if (playerRef.current) {
+        playerRef.current.seekTo(time, 'seconds');
+      }
+    });
+
+    socket.on('buffering', (userId) => {
+      if (userId !== socket.id) {
+        setBufferingMsg('Bạn kia đang load video, chờ chút nhé...');
+        setPlaying(false);
+      }
+    });
+
+    socket.on('buffering_end', (userId) => {
+      if (userId !== socket.id) {
+        setBufferingMsg('');
+        setPlaying(true);
+      }
+    });
+
+    return () => {
+      socket.off('play');
+      socket.off('pause');
+      socket.off('seek');
+      socket.off('buffering');
+      socket.off('buffering_end');
+    };
+  }, [isHls]);
+
+  // Sync state to native video
+  useEffect(() => {
+    if (isHls && videoRef.current) {
+      if (playing) {
+        videoRef.current.play().catch(e => console.error("Play error:", e));
+      } else {
+        videoRef.current.pause();
+      }
+    }
+  }, [playing, isHls]);
+
+  // Init HLS
+  useEffect(() => {
+    let hls;
+    if (isHls && cleanUrl && videoRef.current) {
+      if (Hls.isSupported()) {
+        hls = new Hls();
+        hls.loadSource(cleanUrl);
+        hls.attachMedia(videoRef.current);
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            console.error("Lỗi HLS:", data);
+            setBufferingMsg('Lỗi mạng: Không thể tải phim từ máy chủ (Có thể do nhà mạng chặn).');
+          }
+        });
+      } else if (videoRef.current.canPlayType('application/vnd.apple.mpegurl')) {
+        videoRef.current.src = cleanUrl;
+      }
+    }
+    return () => {
+      if (hls) hls.destroy();
+    };
+  }, [cleanUrl, isHls]);
+
+  const handlePlay = () => {
+    if (isProgrammatic.current) {
+      isProgrammatic.current = false;
+      return;
+    }
+    setPlaying(true);
+    const time = isHls ? videoRef.current?.currentTime : playerRef.current?.getCurrentTime();
+    socket.emit('play', time || 0);
+  };
+
+  const handlePause = () => {
+    if (isProgrammatic.current) {
+      isProgrammatic.current = false;
+      return;
+    }
+    setPlaying(false);
+    socket.emit('pause');
+  };
+
+  const handleSeek = (e) => {
+    if (isProgrammatic.current) return;
+    const time = isHls ? e.target.currentTime : e;
+    socket.emit('seek', time);
+  };
+
+  const handleBuffer = () => {
+    socket.emit('buffering');
+  };
+
+  const handleBufferEnd = () => {
+    socket.emit('buffering_end');
+  };
+
+  return (
+    <div className="relative w-full aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border border-gray-800">
+      {bufferingMsg && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-black/80 text-white px-6 py-3 rounded-full flex items-center gap-3 z-50">
+          <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
+          {bufferingMsg}
+        </div>
+      )}
+
+      {isHls ? (
+        <video
+          ref={videoRef}
+          controls
+          className="w-full h-full"
+          onPlay={handlePlay}
+          onPause={handlePause}
+          onSeeked={handleSeek}
+          onWaiting={handleBuffer}
+          onPlaying={handleBufferEnd}
+        />
+      ) : (
+        <ReactPlayer
+          ref={playerRef}
+          url={cleanUrl}
+          playing={playing}
+          controls={true} 
+          width="100%"
+          height="100%"
+          onPlay={handlePlay}
+          onPause={handlePause}
+          onSeek={handleSeek}
+          onBuffer={handleBuffer}
+          onBufferEnd={handleBufferEnd}
+          onError={(err) => {
+            console.error("Lỗi ReactPlayer:", err);
+            setBufferingMsg('Lỗi phát YouTube/MP4. Vui lòng thử link khác.');
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
+export default VideoPlayer;

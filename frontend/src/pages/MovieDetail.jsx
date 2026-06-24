@@ -1,0 +1,100 @@
+import React, { useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import axios from 'axios';
+
+const MovieDetail = () => {
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const [movie, setMovie] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchDetail = async () => {
+      try {
+        const res = await axios.get(`https://ophim1.com/v1/api/phim/${slug}`);
+        setMovie(res.data.data.item);
+      } catch (err) {
+        console.error(err);
+      }
+      setLoading(false);
+    };
+    fetchDetail();
+  }, [slug]);
+
+  const createRoom = () => {
+    const roomId = Math.random().toString(36).substring(2, 8);
+    navigate(`/room/${roomId}?slug=${slug}`);
+  };
+
+  if (loading) return <div className="min-h-screen bg-[#141414] text-white flex justify-center items-center">Loading...</div>;
+  if (!movie) return <div className="min-h-screen bg-[#141414] text-white flex justify-center items-center">Phim không tồn tại.</div>;
+
+  return (
+    <div className="min-h-screen bg-[#141414] text-white">
+      <nav className="absolute top-0 w-full z-50 px-6 py-4 flex items-center justify-between">
+        <h1 className="text-3xl font-black text-[#E50914] tracking-wider cursor-pointer" onClick={() => navigate('/')}>SOOK</h1>
+        <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white font-semibold">Trở về</button>
+      </nav>
+
+      <div className="relative w-full h-[70vh] md:h-[85vh]">
+        <div className="absolute inset-0">
+          <img 
+            src={`https://img.ophim.live/uploads/movies/${movie.poster_url || movie.thumb_url}`} 
+            alt={movie.name}
+            className="w-full h-full object-cover opacity-50"
+            onError={(e) => { e.target.src = `https://img.ophim.live/uploads/movies/${movie.thumb_url}` }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/60 to-transparent"></div>
+          <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/80 to-transparent"></div>
+        </div>
+        
+        <div className="absolute bottom-1/4 left-6 md:left-16 max-w-3xl">
+          <h1 className="text-5xl md:text-7xl font-black mb-2 shadow-black drop-shadow-2xl">{movie.name}</h1>
+          <h2 className="text-xl md:text-2xl text-gray-300 font-semibold mb-6">{movie.origin_name} ({movie.year})</h2>
+          
+          <div className="flex items-center gap-4 mb-6">
+            <span className="text-[#46d369] font-bold">{movie.quality} {movie.lang}</span>
+            <span className="border border-gray-500 px-2 rounded text-sm">{movie.time}</span>
+            <span className="text-gray-300 text-sm">{movie.episode_current}</span>
+          </div>
+
+          <div 
+            className="text-gray-300 mb-8 text-lg line-clamp-4 leading-relaxed"
+            dangerouslySetInnerHTML={{ __html: movie.content }}
+          ></div>
+
+          <button 
+            onClick={createRoom}
+            className="bg-[#E50914] text-white px-8 py-3 rounded font-bold text-lg hover:bg-red-700 transition flex items-center gap-2 shadow-lg shadow-red-900/50"
+          >
+            ▶ Tạo phòng xem chung ngay
+          </button>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-6 py-12 grid md:grid-cols-2 gap-12 border-t border-gray-800">
+        <div>
+          <h3 className="text-gray-500 text-sm mb-3 font-bold uppercase tracking-wider">Diễn viên</h3>
+          <div className="flex flex-wrap gap-2">
+            {movie.actor?.map((a, i) => (
+              <span key={i} className="bg-gray-800 border border-gray-700 text-gray-300 px-3 py-1 rounded-full text-sm">{a}</span>
+            ))}
+          </div>
+        </div>
+        <div>
+          <h3 className="text-gray-500 text-sm mb-2 font-bold uppercase tracking-wider">Đạo diễn</h3>
+          <span className="text-gray-300">{movie.director?.join(', ') || 'Đang cập nhật'}</span>
+          
+          <h3 className="text-gray-500 text-sm mt-6 mb-2 font-bold uppercase tracking-wider">Thể loại</h3>
+          <div className="flex flex-wrap gap-2">
+            {movie.category?.map((c, i) => (
+              <span key={i} className="text-gray-300 hover:text-white cursor-pointer transition">{c.name}{i < movie.category.length - 1 ? ', ' : ''}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default MovieDetail;
