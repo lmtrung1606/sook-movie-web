@@ -17,6 +17,7 @@ const Home = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const navigate = useNavigate();
 
@@ -110,12 +111,24 @@ const Home = () => {
     <div className="min-h-screen bg-[#141414] text-white font-sans pb-12">
       
       {/* Netflix-style Navbar */}
-      <nav className={`fixed top-0 w-full z-50 transition-all duration-300 px-6 py-4 flex flex-col md:flex-row items-center justify-between gap-4 ${isScrolled ? 'bg-[#141414] shadow-lg' : 'bg-gradient-to-b from-black/80 to-transparent'}`}>
-        <h1 className="text-3xl font-black text-[#E50914] tracking-wider cursor-pointer" onClick={() => window.location.reload()}>SOOK</h1>
+      <nav className={`fixed top-0 w-full z-50 transition-all duration-300 px-4 md:px-6 py-4 flex flex-wrap items-center justify-between ${isScrolled || isMobileMenuOpen ? 'bg-[#141414] shadow-lg' : 'bg-gradient-to-b from-black/80 to-transparent'}`}>
+        <div className="flex items-center justify-between w-full md:w-auto">
+          <h1 className="text-3xl font-black text-[#E50914] tracking-wider cursor-pointer" onClick={() => window.location.reload()}>SOOK</h1>
+          
+          {/* Hamburger Icon for Mobile */}
+          <button 
+            className="md:hidden text-white focus:outline-none"
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          >
+            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={isMobileMenuOpen ? "M6 18L18 6M6 6l12 12" : "M4 6h16M4 12h16M4 18h16"} />
+            </svg>
+          </button>
+        </div>
         
-        <div className="flex items-center gap-4 w-full md:w-auto">
+        <div className={`w-full md:w-auto md:flex flex-col md:flex-row items-center gap-4 mt-4 md:mt-0 transition-all duration-300 ${isMobileMenuOpen ? 'flex' : 'hidden'}`}>
           <select 
-            className="bg-black/50 text-white text-sm px-3 py-2 border border-gray-600 rounded cursor-pointer hover:bg-black/70 focus:outline-none focus:border-white transition"
+            className="w-full md:w-auto bg-black/50 text-white text-sm px-3 py-2 border border-gray-600 rounded cursor-pointer hover:bg-black/70 focus:outline-none focus:border-white transition"
             onChange={handleFilterChange}
             value={`${currentFilter.type}|${currentFilter.slug}|${currentFilter.name}`}
           >
@@ -128,31 +141,31 @@ const Home = () => {
             </optgroup>
           </select>
 
-          <form onSubmit={handleSearch} className="flex bg-black/50 border border-gray-600 rounded overflow-hidden hover:border-white transition focus-within:border-white">
+          <form onSubmit={handleSearch} className="w-full md:w-auto flex bg-black/50 border border-gray-600 rounded overflow-hidden hover:border-white transition focus-within:border-white">
             <input 
               type="text" 
               placeholder="Tìm kiếm phim..."
-              className="bg-transparent px-3 py-2 text-sm text-white focus:outline-none w-32 md:w-48 placeholder-gray-400"
+              className="flex-1 bg-transparent px-3 py-2 text-sm text-white focus:outline-none w-full md:w-48 placeholder-gray-400"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
             />
             <button type="submit" className="px-3 text-gray-400 hover:text-white">🔍</button>
           </form>
 
-          <Link to="/lobby" className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded text-sm transition whitespace-nowrap font-semibold flex items-center gap-1 border border-gray-600">
+          <Link to="/lobby" className="w-full md:w-auto text-center bg-gray-800 hover:bg-gray-700 text-white px-3 py-2 rounded text-sm transition whitespace-nowrap font-semibold flex items-center justify-center gap-1 border border-gray-600">
             🏠 Sảnh Chờ
           </Link>
 
           {user ? (
-            <div className="flex items-center gap-3 ml-2 border-l border-gray-600 pl-4">
-              <Link to="/profile" className="flex items-center gap-2 hover:opacity-80 transition cursor-pointer">
+            <div className="w-full md:w-auto flex flex-col md:flex-row items-center gap-3 md:ml-2 md:border-l md:border-gray-600 md:pl-4 pt-2 md:pt-0 border-t border-gray-600 md:border-t-0 mt-2 md:mt-0">
+              <Link to="/profile" className="flex items-center justify-center gap-2 hover:opacity-80 transition cursor-pointer">
                 <img src={user.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`} alt="avatar" className="w-8 h-8 rounded bg-gray-800 border border-gray-600" />
-                <span className="text-white font-bold hidden sm:block text-sm">Chào, {user.displayName || user.username}</span>
+                <span className="text-white font-bold text-sm">Chào, {user.displayName || user.username}</span>
               </Link>
-              <button onClick={logout} className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded text-sm transition whitespace-nowrap ml-2">Đăng xuất</button>
+              <button onClick={logout} className="w-full md:w-auto bg-gray-800 hover:bg-gray-700 text-white px-3 py-2 rounded text-sm transition whitespace-nowrap md:ml-2">Đăng xuất</button>
             </div>
           ) : (
-            <Link to="/login" className="bg-[#E50914] hover:bg-red-700 text-white font-bold px-4 py-1.5 rounded text-sm transition ml-2 whitespace-nowrap border-l border-gray-600 pl-4">Đăng nhập</Link>
+            <Link to="/login" className="w-full md:w-auto text-center bg-[#E50914] hover:bg-red-700 text-white font-bold px-4 py-2 rounded text-sm transition md:ml-2 whitespace-nowrap md:border-l md:border-gray-600 md:pl-4 mt-2 md:mt-0">Đăng nhập</Link>
           )}
         </div>
       </nav>
@@ -172,21 +185,21 @@ const Home = () => {
             <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/50 to-transparent"></div>
           </div>
           
-          <div className="absolute bottom-1/4 left-6 md:left-16 max-w-2xl">
-            <h2 className="text-4xl md:text-6xl font-black mb-4 leading-tight shadow-black drop-shadow-2xl">{featuredMovie.name}</h2>
-            <p className="text-gray-300 mb-6 text-lg line-clamp-3">
+          <div className="absolute bottom-12 md:bottom-1/4 left-4 md:left-16 max-w-2xl z-10">
+            <h2 className="text-4xl md:text-6xl font-black mb-2 md:mb-4 leading-tight shadow-black drop-shadow-2xl">{featuredMovie.name}</h2>
+            <p className="text-gray-300 mb-4 md:mb-6 text-sm md:text-lg line-clamp-3">
               Cùng rủ bạn bè hoặc nửa kia của bạn vào phòng để thưởng thức siêu phẩm này ngay lập tức. Tính năng đồng bộ thời gian thực siêu mượt mà!
             </p>
-            <div className="flex gap-3">
+            <div className="flex flex-col sm:flex-row gap-3">
               <button 
                 onClick={() => navigate(`/watch/${featuredMovie.slug}`)}
-                className="bg-white text-black px-8 py-3 rounded font-bold text-lg hover:bg-gray-200 transition flex items-center gap-2"
+                className="w-full sm:w-auto bg-white text-black px-6 md:px-8 py-2 md:py-3 rounded font-bold text-base md:text-lg hover:bg-gray-200 transition flex justify-center items-center gap-2"
               >
                 ▶ Xem ngay
               </button>
               <button 
                 onClick={() => navigate(`/movie/${featuredMovie.slug}`)}
-                className="bg-[#333]/80 hover:bg-[#444] text-white px-8 py-3 rounded font-bold text-lg transition flex items-center gap-2 border border-gray-600"
+                className="w-full sm:w-auto bg-[#333]/80 hover:bg-[#444] text-white px-6 md:px-8 py-2 md:py-3 rounded font-bold text-base md:text-lg transition flex justify-center items-center gap-2 border border-gray-600"
               >
                 ℹ Thông tin
               </button>
@@ -196,21 +209,21 @@ const Home = () => {
       )}
 
       {/* Custom Link Strip */}
-      <div className={`max-w-7xl mx-auto px-6 ${(!loading && featuredMovie && currentPage === 1) ? '-mt-8 relative z-10' : 'mt-32'} mb-12`}>
-        <div className="bg-gradient-to-r from-gray-900 to-black border border-gray-800 p-6 rounded-lg shadow-2xl flex flex-col md:flex-row items-center gap-4">
-          <div className="flex-shrink-0">
+      <div className={`max-w-7xl mx-auto px-4 md:px-6 ${(!loading && featuredMovie && currentPage === 1) ? '-mt-8 relative z-10' : 'mt-24'} mb-12`}>
+        <div className="bg-gradient-to-r from-gray-900 to-black border border-gray-800 p-4 md:p-6 rounded-lg shadow-2xl flex flex-col md:flex-row items-stretch md:items-center gap-4">
+          <div className="flex-shrink-0 self-start md:self-center">
             <span className="bg-[#E50914] text-white text-xs font-bold px-2 py-1 rounded uppercase tracking-wider">Custom Link</span>
           </div>
           <input 
             type="text" 
             placeholder="Bạn có link YouTube hoặc MP4 riêng? Dán vào đây..."
-            className="flex-1 bg-transparent border-b border-gray-600 px-2 py-2 text-white focus:outline-none focus:border-[#E50914] transition w-full"
+            className="flex-1 bg-transparent border-b border-gray-600 px-2 py-2 text-white focus:outline-none focus:border-[#E50914] transition w-full text-sm md:text-base"
             value={customUrl}
             onChange={(e) => setCustomUrl(e.target.value)}
           />
           <button 
             onClick={() => createRoom(customUrl, 'custom')}
-            className="bg-[#E50914] hover:bg-red-700 px-6 py-2 rounded font-semibold transition-colors whitespace-nowrap"
+            className="bg-[#E50914] hover:bg-red-700 px-6 py-3 md:py-2 rounded font-semibold transition-colors whitespace-nowrap mt-2 md:mt-0"
           >
             Tạo phòng
           </button>

@@ -221,7 +221,7 @@ const Room = () => {
         <div className="h-8 skeleton-shimmer rounded w-64"></div>
         <div className="aspect-video w-full skeleton-shimmer rounded-xl"></div>
       </div>
-      <div className="w-full xl:w-[400px] skeleton-shimmer rounded-xl h-[600px]"></div>
+      <div className="w-full xl:w-[400px] skeleton-shimmer rounded-xl h-[400px] md:h-[600px] xl:h-[calc(100vh-48px)]"></div>
     </div>
   );
 
@@ -275,7 +275,7 @@ const Room = () => {
         )}
       </div>
 
-      <div className="w-full xl:w-[400px] bg-black/60 rounded-xl border border-gray-800 p-4 h-[600px] xl:h-[calc(100vh-48px)] flex flex-col shadow-2xl backdrop-blur-sm">
+      <div className="w-full xl:w-[400px] bg-black/60 rounded-xl border border-gray-800 p-4 h-[400px] md:h-[600px] xl:h-[calc(100vh-48px)] flex flex-col shadow-2xl backdrop-blur-sm">
         <div className="flex justify-between items-center mb-4 border-b border-gray-800 pb-3">
           <h3 className="text-xl font-bold text-white tracking-wide">Trò chuyện</h3>
           <div className="flex items-center gap-2">

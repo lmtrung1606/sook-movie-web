@@ -86,16 +86,16 @@ const MovieDetail = () => {
             dangerouslySetInnerHTML={{ __html: movie.content }}
           ></div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <button 
               onClick={() => navigate(`/watch/${slug}`)}
-              className="bg-white text-[#141414] px-8 py-3 rounded font-bold text-lg hover:bg-gray-200 transition flex items-center gap-2"
+              className="w-full sm:w-auto bg-white text-[#141414] px-8 py-3 rounded font-bold text-lg hover:bg-gray-200 transition flex justify-center items-center gap-2"
             >
               ▶ Xem ngay
             </button>
             <button 
               onClick={createRoom}
-              className="bg-[#333]/80 hover:bg-[#444] text-white px-8 py-3 rounded font-bold text-lg transition flex items-center gap-2 border border-gray-600"
+              className="w-full sm:w-auto bg-[#333]/80 hover:bg-[#444] text-white px-8 py-3 rounded font-bold text-lg transition flex justify-center items-center gap-2 border border-gray-600"
             >
               👥 Xem chung
             </button>
