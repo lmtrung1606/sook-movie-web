@@ -266,7 +266,7 @@ const Admin = () => {
             </div>
 
             <div className="bg-[#1a1a1a] border border-gray-800/50 rounded-xl p-6">
-              <h3 className="text-white font-semibold mb-4">5 người dùng mới nhất</h3>
+              <h3 className="text-white font-semibold mb-4">{stats.recentUsers.length} người dùng mới nhất</h3>
               <div className="space-y-2">
                 {stats.recentUsers.map((u, i) => (
                   <div key={i} className="flex items-center gap-3 p-3 rounded-lg bg-[#222] hover:bg-[#2a2a2a] transition">

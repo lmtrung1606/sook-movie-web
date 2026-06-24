@@ -17,6 +17,7 @@ const Watch = () => {
   const [error, setError] = useState('');
   const videoRef = React.useRef(null);
   const hlsRef = React.useRef(null);
+  const savedTimeRef = React.useRef(0);
 
   useEffect(() => {
     const fetchMovie = async () => {
@@ -30,7 +31,22 @@ const Watch = () => {
           setError('Phim này chưa có bản vietsub hoặc đang cập nhật.');
         } else {
           setEpisodes(eps);
-          setVideoUrl(eps[0].link_m3u8);
+          // Check history
+          try {
+            const historyStr = localStorage.getItem('watchHistory');
+            const history = historyStr ? JSON.parse(historyStr) : [];
+            const saved = history.find(h => h.slug === slug);
+            if (saved) {
+              setCurrentEpIndex(saved.episodeIndex || 0);
+              const targetEpUrl = eps[saved.episodeIndex || 0]?.link_m3u8 || eps[0].link_m3u8;
+              setVideoUrl(targetEpUrl);
+              savedTimeRef.current = saved.currentTime || 0;
+            } else {
+              setVideoUrl(eps[0].link_m3u8);
+            }
+          } catch(e) {
+             setVideoUrl(eps[0].link_m3u8);
+          }
         }
       } catch (err) {
         setError('Không thể tải dữ liệu phim.');
@@ -61,18 +77,69 @@ const Watch = () => {
       const hls = new Hls();
       hls.loadSource(videoUrl);
       hls.attachMedia(videoRef.current);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        if (savedTimeRef.current > 0 && videoRef.current) {
+          videoRef.current.currentTime = savedTimeRef.current;
+          savedTimeRef.current = 0; // reset sau khi tua
+        }
+      });
       hls.on(Hls.Events.ERROR, (_, data) => {
         if (data.fatal) setError('Lỗi tải video. Có thể do nhà mạng chặn nguồn phim.');
       });
       hlsRef.current = hls;
     } else if (videoRef.current.canPlayType('application/vnd.apple.mpegurl')) {
       videoRef.current.src = videoUrl;
+      videoRef.current.addEventListener('loadedmetadata', () => {
+        if (savedTimeRef.current > 0) {
+          videoRef.current.currentTime = savedTimeRef.current;
+          savedTimeRef.current = 0;
+        }
+      });
     }
 
     return () => {
       if (hlsRef.current) hlsRef.current.destroy();
     };
   }, [videoUrl]);
+
+  // Lưu lịch sử xem phim
+  useEffect(() => {
+    if (!movie) return;
+
+    const saveHistory = () => {
+      if (!videoRef.current) return;
+      const time = videoRef.current.currentTime;
+      if (time < 10) return; // Không lưu nếu xem dưới 10s
+
+      const historyItem = {
+        slug: movie.slug,
+        name: movie.name,
+        thumb_url: movie.thumb_url,
+        episodeIndex: currentEpIndex,
+        episodeName: episodes[currentEpIndex]?.name || '',
+        currentTime: time,
+        duration: videoRef.current.duration || 0,
+        updatedAt: Date.now()
+      };
+
+      try {
+        const historyStr = localStorage.getItem('watchHistory');
+        let history = historyStr ? JSON.parse(historyStr) : [];
+        history = history.filter(h => h.slug !== movie.slug);
+        history.unshift(historyItem);
+        history = history.slice(0, 20); // Lưu tối đa 20 phim gần nhất
+        localStorage.setItem('watchHistory', JSON.stringify(history));
+      } catch (e) {
+        console.error('Failed to save history', e);
+      }
+    };
+
+    const interval = setInterval(saveHistory, 10000); // Save mỗi 10s
+    return () => {
+      clearInterval(interval);
+      saveHistory(); // Lần cuối trước khi thoát
+    };
+  }, [movie, currentEpIndex, episodes]);
 
   const handleChangeEpisode = (idx) => {
     setCurrentEpIndex(idx);

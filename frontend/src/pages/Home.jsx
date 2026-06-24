@@ -2,10 +2,14 @@ import React, { useEffect, useState, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
+import MovieCarousel from '../components/MovieCarousel';
 
 const Home = () => {
   const { user, logout } = useContext(AuthContext);
-  const [movies, setMovies] = useState([]);
+  const [movies, setMovies] = useState([]); // for grid view
+  const [homeData, setHomeData] = useState({ trending: [], movies: [], series: [], anime: [] });
+  const [watchHistory, setWatchHistory] = useState([]);
+  
   const [categories, setCategories] = useState([]);
   const [countries, setCountries] = useState([]);
   
@@ -13,7 +17,7 @@ const Home = () => {
   const [customUrl, setCustomUrl] = useState('');
   const [searchInput, setSearchInput] = useState('');
   
-  const [currentFilter, setCurrentFilter] = useState({ type: 'danh-sach', slug: 'phim-moi-cap-nhat', name: 'Phim Mới Cập Nhật' });
+  const [currentFilter, setCurrentFilter] = useState({ type: 'home', slug: 'home', name: 'Trang Chủ' });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -23,12 +27,22 @@ const Home = () => {
 
   // Scroll listener for Navbar
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 50);
-    };
+    const handleScroll = () => setIsScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  // Fetch watch history
+  useEffect(() => {
+    try {
+      const historyStr = localStorage.getItem('watchHistory');
+      if (historyStr) {
+        setWatchHistory(JSON.parse(historyStr));
+      }
+    } catch (e) {
+      console.error('Error loading history', e);
+    }
+  }, [currentFilter]);
 
   useEffect(() => {
     const fetchFilters = async () => {
@@ -48,29 +62,47 @@ const Home = () => {
     fetchFilters();
   }, []);
 
+  // Fetch movies based on filter
   useEffect(() => {
     const fetchMovies = async () => {
       setLoading(true);
       try {
-        let endpoint = '';
-        if (currentFilter.type === 'danh-sach') {
-          endpoint = `https://ophim1.com/v1/api/danh-sach/${currentFilter.slug}?page=${currentPage}`;
-        } else if (currentFilter.type === 'tim-kiem') {
-          endpoint = `https://ophim1.com/v1/api/tim-kiem?keyword=${currentFilter.slug}&page=${currentPage}`;
-        } else if (currentFilter.type === 'the-loai') {
-          endpoint = `https://ophim1.com/v1/api/the-loai/${currentFilter.slug}?page=${currentPage}`;
-        } else if (currentFilter.type === 'quoc-gia') {
-          endpoint = `https://ophim1.com/v1/api/quoc-gia/${currentFilter.slug}?page=${currentPage}`;
-        }
-
-        const res = await axios.get(endpoint);
-        setMovies(res.data.data.items || []);
-        
-        const pagination = res.data.data.params?.pagination;
-        if (pagination) {
-          setTotalPages(Math.ceil(pagination.totalItems / pagination.totalItemsPerPage) || 1);
+        if (currentFilter.type === 'home') {
+          // Fetch Netflix-style home rows
+          const [trendingRes, moviesRes, seriesRes, animeRes] = await Promise.all([
+            axios.get('https://ophim1.com/v1/api/danh-sach/phim-moi-cap-nhat?sortField=view&sortType=desc'),
+            axios.get('https://ophim1.com/v1/api/danh-sach/phim-le?sortField=modified.time&sortType=desc'),
+            axios.get('https://ophim1.com/v1/api/danh-sach/phim-bo?sortField=view&sortType=desc'),
+            axios.get('https://ophim1.com/v1/api/danh-sach/hoat-hinh?sortField=view&sortType=desc')
+          ]);
+          setHomeData({
+            trending: trendingRes.data.data.items || [],
+            movies: moviesRes.data.data.items || [],
+            series: seriesRes.data.data.items || [],
+            anime: animeRes.data.data.items || []
+          });
         } else {
-          setTotalPages(1);
+          // Fetch Grid View data
+          let endpoint = '';
+          if (currentFilter.type === 'danh-sach') {
+            endpoint = `https://ophim1.com/v1/api/danh-sach/${currentFilter.slug}?page=${currentPage}`;
+          } else if (currentFilter.type === 'tim-kiem') {
+            endpoint = `https://ophim1.com/v1/api/tim-kiem?keyword=${currentFilter.slug}&page=${currentPage}`;
+          } else if (currentFilter.type === 'the-loai') {
+            endpoint = `https://ophim1.com/v1/api/the-loai/${currentFilter.slug}?page=${currentPage}`;
+          } else if (currentFilter.type === 'quoc-gia') {
+            endpoint = `https://ophim1.com/v1/api/quoc-gia/${currentFilter.slug}?page=${currentPage}`;
+          }
+
+          const res = await axios.get(endpoint);
+          setMovies(res.data.data.items || []);
+          
+          const pagination = res.data.data.params?.pagination;
+          if (pagination) {
+            setTotalPages(Math.ceil(pagination.totalItems / pagination.totalItemsPerPage) || 1);
+          } else {
+            setTotalPages(1);
+          }
         }
       } catch (error) {
         console.error("Lỗi fetch phim:", error);
@@ -105,15 +137,18 @@ const Home = () => {
     }
   };
 
-  const featuredMovie = movies.length > 0 ? movies[0] : null;
+  // For Hero Section, use the first trending movie if home, otherwise first grid movie
+  const featuredMovie = currentFilter.type === 'home' 
+    ? (homeData.trending.length > 0 ? homeData.trending[0] : null) 
+    : (movies.length > 0 ? movies[0] : null);
 
   return (
-    <div className="min-h-screen bg-[#141414] text-white font-sans pb-12">
+    <div className="min-h-screen bg-[#141414] text-white font-sans pb-12 overflow-x-hidden">
       
       {/* Netflix-style Navbar */}
       <nav className={`fixed top-0 w-full z-50 transition-all duration-300 px-4 md:px-6 py-4 flex flex-wrap items-center justify-between ${isScrolled || isMobileMenuOpen ? 'bg-[#141414] shadow-lg' : 'bg-gradient-to-b from-black/80 to-transparent'}`}>
         <div className="flex items-center justify-between w-full md:w-auto">
-          <h1 className="text-3xl font-black text-[#E50914] tracking-wider cursor-pointer" onClick={() => window.location.reload()}>SOOK</h1>
+          <h1 className="text-3xl font-black text-[#E50914] tracking-wider cursor-pointer" onClick={() => { setCurrentFilter({ type: 'home', slug: 'home', name: 'Trang Chủ' }); setCurrentPage(1); }}>SOOK</h1>
           
           {/* Hamburger Icon for Mobile */}
           <button 
@@ -132,7 +167,8 @@ const Home = () => {
             onChange={handleFilterChange}
             value={`${currentFilter.type}|${currentFilter.slug}|${currentFilter.name}`}
           >
-            <option value="danh-sach|phim-moi-cap-nhat|Phim Mới Cập Nhật">Mới Cập Nhật</option>
+            <option value="home|home|Trang Chủ">Trang Chủ</option>
+            <option value="danh-sach|phim-moi-cap-nhat|Mới Cập Nhật">Mới Cập Nhật</option>
             <optgroup label="Thể Loại">
               {categories.map(c => <option key={c._id} value={`the-loai|${c.slug}|${c.name}`}>{c.name}</option>)}
             </optgroup>
@@ -177,7 +213,7 @@ const Home = () => {
             <img 
               src={`https://img.ophim.live/uploads/movies/${featuredMovie.poster_url || featuredMovie.thumb_url}`} 
               alt={featuredMovie.name}
-              className="w-full h-full object-cover opacity-70"
+              className="w-full h-full object-cover opacity-60"
               onError={(e) => { e.target.src = `https://img.ophim.live/uploads/movies/${featuredMovie.thumb_url}` }}
             />
             {/* Vingette and bottom gradient */}
@@ -230,76 +266,81 @@ const Home = () => {
         </div>
       </div>
 
-      {/* Movie Grid */}
-      <div className="max-w-[1400px] mx-auto px-6">
-        <h3 className="text-xl md:text-2xl font-bold mb-6 text-gray-100">{currentFilter.name}</h3>
-        
-        {loading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 mb-12">
-            {Array.from({ length: 18 }).map((_, i) => (
-              <div key={i} className="rounded-md overflow-hidden">
-                <div className="aspect-[2/3] w-full skeleton-shimmer rounded-md"></div>
-                <div className="pt-3 space-y-2">
-                  <div className="h-3 skeleton-shimmer rounded w-3/4"></div>
-                  <div className="h-2 skeleton-shimmer rounded w-1/2"></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : movies.length === 0 ? (
-          <div className="text-center text-gray-500 py-20 text-lg">Không có phim nào phù hợp.</div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 mb-12">
-            {movies.map((movie) => (
-              <div 
-                key={movie._id} 
-                className="cursor-pointer group relative rounded-md overflow-hidden transition-all duration-300 transform hover:scale-110 hover:z-20 shadow-none hover:shadow-2xl hover:shadow-black"
-                onClick={() => createRoom(movie.slug, 'ophim')}
-              >
-                <div className="aspect-[2/3] w-full bg-gray-800">
-                  <img 
-                    src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`} 
-                    alt={movie.name} 
-                    className="w-full h-full object-cover"
-                    onError={(e) => { e.target.src = 'https://via.placeholder.com/200x300?text=No+Image' }}
-                  />
-                </div>
-                {/* Overlay that appears on hover for Netflix effect */}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3">
-                  <span className="font-bold text-sm text-white drop-shadow-md line-clamp-2">{movie.name}</span>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="text-[10px] border border-gray-400 text-gray-300 px-1 rounded">{movie.quality || 'HD'}</span>
-                    <span className="text-[10px] text-[#46d369] font-bold">Mới</span>
+      {loading ? (
+        <div className="max-w-[1400px] mx-auto px-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 mb-12">
+          {Array.from({ length: 18 }).map((_, i) => (
+            <div key={i} className="rounded-md overflow-hidden">
+              <div className="aspect-[2/3] w-full skeleton-shimmer rounded-md"></div>
+            </div>
+          ))}
+        </div>
+      ) : currentFilter.type === 'home' ? (
+        <div className="max-w-[1600px] mx-auto overflow-hidden">
+          <MovieCarousel title="⏱️ Tiếp Tục Xem" movies={watchHistory} isContinueWatching={true} />
+          <MovieCarousel title="🔥 Top Thịnh Hành" movies={homeData.trending} />
+          <MovieCarousel title="📺 Phim Bộ Đang Hot" movies={homeData.series} />
+          <MovieCarousel title="🎬 Phim Lẻ Mới Nhất" movies={homeData.movies} />
+          <MovieCarousel title="🐼 Hoạt Hình & Anime" movies={homeData.anime} />
+        </div>
+      ) : (
+        /* Grid View for Search/Filters */
+        <div className="max-w-[1400px] mx-auto px-6">
+          <h3 className="text-xl md:text-2xl font-bold mb-6 text-gray-100">{currentFilter.name}</h3>
+          
+          {movies.length === 0 ? (
+            <div className="text-center text-gray-500 py-20 text-lg">Không có phim nào phù hợp.</div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 mb-12">
+              {movies.map((movie) => (
+                <div 
+                  key={movie._id} 
+                  className="cursor-pointer group relative rounded-md overflow-hidden transition-all duration-300 transform hover:scale-110 hover:z-20 shadow-none hover:shadow-2xl hover:shadow-black"
+                  onClick={() => createRoom(movie.slug, 'ophim')}
+                >
+                  <div className="aspect-[2/3] w-full bg-gray-800">
+                    <img 
+                      src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`} 
+                      alt={movie.name} 
+                      className="w-full h-full object-cover"
+                      onError={(e) => { e.target.src = 'https://via.placeholder.com/200x300?text=No+Image' }}
+                    />
+                  </div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/80 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3">
+                    <span className="font-bold text-sm text-white drop-shadow-md line-clamp-2">{movie.name}</span>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-[10px] border border-gray-400 text-gray-300 px-1 rounded">{movie.quality || 'HD'}</span>
+                      <span className="text-[10px] text-[#46d369] font-bold">Mới</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
 
-        {/* Pagination Netflix Style (Subtle) */}
-        {totalPages > 1 && !loading && (
-          <div className="flex justify-center items-center gap-6 mt-8 border-t border-gray-800 pt-8">
-            <button 
-              disabled={currentPage === 1}
-              onClick={() => { setCurrentPage(p => p - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-              className="text-gray-400 hover:text-white disabled:opacity-30 transition font-bold"
-            >
-              ← Trang trước
-            </button>
-            <span className="text-sm font-semibold text-gray-500">
-              Trang <span className="text-white">{currentPage}</span> trên {totalPages}
-            </span>
-            <button 
-              disabled={currentPage === totalPages}
-              onClick={() => { setCurrentPage(p => p + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-              className="text-gray-400 hover:text-white disabled:opacity-30 transition font-bold"
-            >
-              Trang sau →
-            </button>
-          </div>
-        )}
-      </div>
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex justify-center items-center gap-6 mt-8 border-t border-gray-800 pt-8">
+              <button 
+                disabled={currentPage === 1}
+                onClick={() => { setCurrentPage(p => p - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                className="text-gray-400 hover:text-white disabled:opacity-30 transition font-bold"
+              >
+                ← Trang trước
+              </button>
+              <span className="text-sm font-semibold text-gray-500">
+                Trang <span className="text-white">{currentPage}</span> trên {totalPages}
+              </span>
+              <button 
+                disabled={currentPage === totalPages}
+                onClick={() => { setCurrentPage(p => p + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                className="text-gray-400 hover:text-white disabled:opacity-30 transition font-bold"
+              >
+                Trang sau →
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
