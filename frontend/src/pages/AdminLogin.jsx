@@ -31,7 +31,7 @@ const AdminLogin = () => {
       <div className="w-full max-w-[400px]">
         {/* Logo */}
         <div className="text-center mb-10">
-          <Link to="/" className="text-3xl font-black text-[#E50914] tracking-wider">SOOK</Link>
+          <Link to="/"><img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 object-contain hover:opacity-80 transition" /></Link>
           <div className="flex items-center justify-center gap-2 mt-2">
             <span className="w-8 h-px bg-gray-700"></span>
             <span className="text-[10px] text-gray-600 font-mono uppercase tracking-widest">Admin Panel</span>

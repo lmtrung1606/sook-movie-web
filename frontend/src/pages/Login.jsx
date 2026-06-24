@@ -36,7 +36,7 @@ const Login = () => {
       <div className="absolute inset-0 bg-black/65"></div>
       
       {/* Logo */}
-      <Link to="/" className="absolute top-6 left-8 z-20 text-[#E50914] text-4xl font-black tracking-wider">SOOK</Link>
+      <Link to="/" className="absolute top-6 left-8 z-20"><img src="/logo.png" alt="SOOK Logo" className="h-10 md:h-12 object-contain hover:opacity-80 transition" /></Link>
       
       {/* Form */}
       <div className="bg-black/75 backdrop-blur-sm p-16 rounded-lg w-full max-w-[450px] z-10 shadow-2xl">

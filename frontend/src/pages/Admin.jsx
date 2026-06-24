@@ -210,7 +210,7 @@ const Admin = () => {
       {/* Header */}
       <nav className="bg-[#0d0d0d] border-b border-gray-800/50 px-6 md:px-10 py-4 flex items-center justify-between sticky top-0 z-50 backdrop-blur-sm">
         <div className="flex items-center gap-4">
-          <Link to="/" className="text-2xl font-black text-[#E50914] tracking-wider">SOOK</Link>
+          <Link to="/"><img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 object-contain hover:opacity-80 transition" /></Link>
           <span className="text-[10px] text-gray-500 bg-gray-800 px-2 py-0.5 rounded font-mono uppercase tracking-wider">Admin Panel</span>
         </div>
         <div className="flex items-center gap-4">

@@ -30,7 +30,7 @@ const Lobby = () => {
         <div className="absolute inset-0 h-[350px] bg-gradient-to-b from-[#E50914]/20 to-[#141414]"></div>
         
         <nav className="relative z-10 px-6 md:px-12 py-5 flex items-center justify-between">
-          <Link to="/" className="text-3xl font-black text-[#E50914] tracking-wider">SOOK</Link>
+          <Link to="/"><img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 object-contain hover:opacity-80 transition" /></Link>
           <div className="flex items-center gap-4">
             <button 
               onClick={fetchRooms} 

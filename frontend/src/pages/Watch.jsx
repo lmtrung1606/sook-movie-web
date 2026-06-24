@@ -179,7 +179,7 @@ const Watch = () => {
             )}
           </div>
         </div>
-        <Link to="/" className="text-xl font-black text-[#E50914] tracking-wider">SOOK</Link>
+        <Link to="/"><img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 object-contain hover:opacity-80 transition" /></Link>
       </div>
 
       {/* Video Player — full width */}

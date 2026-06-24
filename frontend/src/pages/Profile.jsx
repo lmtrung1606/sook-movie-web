@@ -62,7 +62,7 @@ const Profile = () => {
     <div className="min-h-screen bg-[#141414] text-white">
       {/* Navbar */}
       <nav className="bg-[#141414] border-b border-gray-800 px-6 md:px-12 py-5 flex items-center justify-between">
-        <Link to="/" className="text-3xl font-black text-[#E50914] tracking-wider">SOOK</Link>
+        <Link to="/"><img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 object-contain hover:opacity-80 transition" /></Link>
         <Link to="/" className="text-gray-400 hover:text-white text-sm font-medium transition">← Trang chủ</Link>
       </nav>
 

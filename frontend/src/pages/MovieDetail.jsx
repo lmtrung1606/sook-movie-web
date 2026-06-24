@@ -55,7 +55,7 @@ const MovieDetail = () => {
   return (
     <div className="min-h-screen bg-[#141414] text-white">
       <nav className="absolute top-0 w-full z-50 px-6 py-4 flex items-center justify-between">
-        <h1 className="text-3xl font-black text-[#E50914] tracking-wider cursor-pointer" onClick={() => navigate('/')}>SOOK</h1>
+        <img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 cursor-pointer object-contain hover:opacity-80 transition" onClick={() => navigate('/')} />
         <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white font-semibold">Trở về</button>
       </nav>
 

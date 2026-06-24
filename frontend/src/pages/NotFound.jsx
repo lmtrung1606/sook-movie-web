@@ -6,7 +6,7 @@ const NotFound = () => {
     <div className="min-h-screen bg-[#141414] text-white flex flex-col">
       {/* Navbar */}
       <nav className="px-6 md:px-12 py-5 border-b border-gray-800/50">
-        <Link to="/" className="text-3xl font-black text-[#E50914] tracking-wider">SOOK</Link>
+        <Link to="/"><img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 object-contain hover:opacity-80 transition" /></Link>
       </nav>
 
       {/* Content */}
