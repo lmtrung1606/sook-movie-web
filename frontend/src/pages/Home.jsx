@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState, useContext } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
+import { AuthContext } from '../context/AuthContext';
 
 const Home = () => {
+  const { user, logout } = useContext(AuthContext);
   const [movies, setMovies] = useState([]);
   const [categories, setCategories] = useState([]);
   const [countries, setCountries] = useState([]);
@@ -34,7 +36,9 @@ const Home = () => {
           axios.get('https://ophim1.com/v1/api/the-loai'),
           axios.get('https://ophim1.com/v1/api/quoc-gia')
         ]);
-        setCategories(catRes.data.data.items || []);
+        const allCategories = catRes.data.data.items || [];
+        const safeCategories = allCategories.filter(c => !c.name.includes('18+') && c.slug !== 'phim-18');
+        setCategories(safeCategories);
         setCountries(countRes.data.data.items || []);
       } catch (err) {
         console.error("Lỗi fetch filters:", err);
@@ -134,6 +138,22 @@ const Home = () => {
             />
             <button type="submit" className="px-3 text-gray-400 hover:text-white">🔍</button>
           </form>
+
+          <Link to="/lobby" className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded text-sm transition whitespace-nowrap font-semibold flex items-center gap-1 border border-gray-600">
+            🏠 Sảnh Chờ
+          </Link>
+
+          {user ? (
+            <div className="flex items-center gap-3 ml-2 border-l border-gray-600 pl-4">
+              <Link to="/profile" className="flex items-center gap-2 hover:opacity-80 transition cursor-pointer">
+                <img src={user.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`} alt="avatar" className="w-8 h-8 rounded bg-gray-800 border border-gray-600" />
+                <span className="text-white font-bold hidden sm:block text-sm">Chào, {user.displayName || user.username}</span>
+              </Link>
+              <button onClick={logout} className="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded text-sm transition whitespace-nowrap ml-2">Đăng xuất</button>
+            </div>
+          ) : (
+            <Link to="/login" className="bg-[#E50914] hover:bg-red-700 text-white font-bold px-4 py-1.5 rounded text-sm transition ml-2 whitespace-nowrap border-l border-gray-600 pl-4">Đăng nhập</Link>
+          )}
         </div>
       </nav>
 
@@ -157,12 +177,18 @@ const Home = () => {
             <p className="text-gray-300 mb-6 text-lg line-clamp-3">
               Cùng rủ bạn bè hoặc nửa kia của bạn vào phòng để thưởng thức siêu phẩm này ngay lập tức. Tính năng đồng bộ thời gian thực siêu mượt mà!
             </p>
-            <div className="flex gap-4">
+            <div className="flex gap-3">
               <button 
-                onClick={() => createRoom(featuredMovie.slug, 'ophim')}
+                onClick={() => navigate(`/watch/${featuredMovie.slug}`)}
                 className="bg-white text-black px-8 py-3 rounded font-bold text-lg hover:bg-gray-200 transition flex items-center gap-2"
               >
-                ▶ Phát ngay
+                ▶ Xem ngay
+              </button>
+              <button 
+                onClick={() => navigate(`/movie/${featuredMovie.slug}`)}
+                className="bg-[#333]/80 hover:bg-[#444] text-white px-8 py-3 rounded font-bold text-lg transition flex items-center gap-2 border border-gray-600"
+              >
+                ℹ Thông tin
               </button>
             </div>
           </div>
@@ -196,8 +222,16 @@ const Home = () => {
         <h3 className="text-xl md:text-2xl font-bold mb-6 text-gray-100">{currentFilter.name}</h3>
         
         {loading ? (
-          <div className="flex justify-center items-center h-64">
-            <span className="animate-spin h-12 w-12 border-4 border-[#E50914] border-t-transparent rounded-full"></span>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 mb-12">
+            {Array.from({ length: 18 }).map((_, i) => (
+              <div key={i} className="rounded-md overflow-hidden">
+                <div className="aspect-[2/3] w-full skeleton-shimmer rounded-md"></div>
+                <div className="pt-3 space-y-2">
+                  <div className="h-3 skeleton-shimmer rounded w-3/4"></div>
+                  <div className="h-2 skeleton-shimmer rounded w-1/2"></div>
+                </div>
+              </div>
+            ))}
           </div>
         ) : movies.length === 0 ? (
           <div className="text-center text-gray-500 py-20 text-lg">Không có phim nào phù hợp.</div>

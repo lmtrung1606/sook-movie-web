@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useContext } from 'react';
 import socket from '../services/socket';
+import { AuthContext } from '../context/AuthContext';
 
 const ChatBox = ({ roomId }) => {
+  const { user } = useContext(AuthContext);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [hearts, setHearts] = useState([]);
@@ -20,7 +22,7 @@ const ChatBox = ({ roomId }) => {
 
   useEffect(() => {
     socket.on('chat-message', (data) => {
-      setMessages((prev) => [...prev, data]);
+      setMessages((prev) => [...prev, { ...data, isMe: false }]);
     });
 
     socket.on('reaction', () => {
@@ -42,12 +44,14 @@ const ChatBox = ({ roomId }) => {
     if (!input.trim()) return;
 
     const newMsg = {
-      senderId: 'me',
+      senderId: user?.displayName || user?.username || 'me',
+      avatarUrl: user?.avatarUrl,
       text: input,
+      isMe: true
     };
     
     setMessages((prev) => [...prev, newMsg]);
-    socket.emit('chat-message', input);
+    socket.emit('chat-message', { text: input, username: user?.username, displayName: user?.displayName, avatarUrl: user?.avatarUrl });
     setInput('');
   };
 
@@ -73,17 +77,26 @@ const ChatBox = ({ roomId }) => {
 
       <div className="flex-1 overflow-y-auto space-y-4 pr-2 scrollbar-thin pb-4">
         {messages.map((msg, i) => {
-          const isMe = msg.senderId === 'me';
           return (
-            <div key={i} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-              <div 
-                className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm shadow-md ${
-                  isMe 
-                    ? 'bg-[#E50914] text-white rounded-br-sm'
-                    : 'bg-gray-800 text-gray-200 border border-gray-700 rounded-bl-sm'
-                }`}
-              >
-                {msg.text}
+            <div key={i} className={`flex ${msg.isMe ? 'justify-end' : 'justify-start'} mb-3 items-end gap-2`}>
+              {!msg.isMe && (
+                <img 
+                  src={msg.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=fallback'} 
+                  alt="avatar" 
+                  className="w-8 h-8 rounded-full bg-gray-800 flex-shrink-0" 
+                />
+              )}
+              <div className="flex flex-col max-w-[75%]">
+                {!msg.isMe && <span className="text-xs text-gray-400 ml-1 mb-1">{msg.senderId}</span>}
+                <div 
+                  className={`rounded-2xl px-4 py-2 text-sm shadow-md ${
+                    msg.isMe 
+                      ? 'bg-[#E50914] text-white rounded-br-sm'
+                      : 'bg-gray-800 text-gray-200 border border-gray-700 rounded-bl-sm'
+                  }`}
+                >
+                  {msg.text}
+                </div>
               </div>
             </div>
           );

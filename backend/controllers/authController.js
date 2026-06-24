@@ -1,0 +1,78 @@
+const User = require('../models/User');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+
+// Register
+exports.register = async (req, res) => {
+  try {
+    const { username, password } = req.body;
+
+    // Check if user exists
+    const existingUser = await User.findOne({ username });
+    if (existingUser) {
+      return res.status(400).json({ message: 'Tài khoản đã tồn tại' });
+    }
+
+    // Hash password
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    // Create new user with default avatar
+    const defaultAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${username}`;
+    const newUser = new User({
+      username,
+      password: hashedPassword,
+      displayName: username,
+      avatarUrl: defaultAvatar
+    });
+
+    await newUser.save();
+
+    res.status(201).json({ message: 'Đăng ký thành công!' });
+  } catch (error) {
+    console.error("Lỗi đăng ký:", error);
+    res.status(500).json({ message: 'Lỗi server' });
+  }
+};
+
+// Login
+exports.login = async (req, res) => {
+  try {
+    const { username, password } = req.body;
+
+    // Find user
+    const user = await User.findOne({ username });
+    if (!user) {
+      return res.status(400).json({ message: 'Tài khoản không tồn tại' });
+    }
+
+    // Check password
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ message: 'Mật khẩu không đúng' });
+    }
+
+    // Generate JWT
+    const payload = {
+      user: {
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        avatarUrl: user.avatarUrl
+      }
+    };
+
+    jwt.sign(
+      payload,
+      process.env.JWT_SECRET || 'fallback_secret_key_sook_movie',
+      { expiresIn: '7d' },
+      (err, token) => {
+        if (err) throw err;
+        res.json({ token, user: payload.user });
+      }
+    );
+  } catch (error) {
+    console.error("Lỗi đăng nhập:", error);
+    res.status(500).json({ message: 'Lỗi server' });
+  }
+};

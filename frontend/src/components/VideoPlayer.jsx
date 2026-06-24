@@ -16,13 +16,13 @@ const VideoPlayer = ({ url, roomId }) => {
   const cleanUrl = url ? url.trim() : '';
   const isHls = cleanUrl.includes('.m3u8');
 
+
   // Socket logic
   useEffect(() => {
-    socket.on('play', (time) => {
+    const onPlay = (time) => {
       isProgrammatic.current = true;
       setPlaying(true);
       
-      // Đồng bộ thời gian
       const myTime = isHls ? videoRef.current?.currentTime : playerRef.current?.getCurrentTime();
       if (myTime !== undefined && Math.abs(myTime - time) > 1) { 
         if (isHls && videoRef.current) {
@@ -31,42 +31,48 @@ const VideoPlayer = ({ url, roomId }) => {
           playerRef.current.seekTo(time, 'seconds');
         }
       }
-    });
+    };
 
-    socket.on('pause', () => {
+    const onPause = () => {
       isProgrammatic.current = true;
       setPlaying(false);
-    });
+    };
 
-    socket.on('seek', (time) => {
+    const onSeek = (time) => {
       isProgrammatic.current = true;
       if (isHls && videoRef.current) {
         videoRef.current.currentTime = time;
       } else if (playerRef.current) {
         playerRef.current.seekTo(time, 'seconds');
       }
-    });
+    };
 
-    socket.on('buffering', (userId) => {
+    const onBuffering = (userId) => {
       if (userId !== socket.id) {
         setBufferingMsg('Bạn kia đang load video, chờ chút nhé...');
         setPlaying(false);
       }
-    });
+    };
 
-    socket.on('buffering_end', (userId) => {
+    const onBufferingEnd = (userId) => {
       if (userId !== socket.id) {
         setBufferingMsg('');
         setPlaying(true);
       }
-    });
+    };
+
+    socket.on('play', onPlay);
+    socket.on('pause', onPause);
+    socket.on('seek', onSeek);
+    socket.on('partner-buffering', onBuffering);
+    socket.on('partner-buffering-complete', onBufferingEnd);
 
     return () => {
-      socket.off('play');
-      socket.off('pause');
-      socket.off('seek');
-      socket.off('buffering');
-      socket.off('buffering_end');
+      socket.off('play', onPlay);
+      socket.off('pause', onPause);
+      socket.off('seek', onSeek);
+      socket.off('partner-buffering', onBuffering);
+      socket.off('partner-buffering-complete', onBufferingEnd);
     };
   }, [isHls]);
 
@@ -145,6 +151,7 @@ const VideoPlayer = ({ url, roomId }) => {
           {bufferingMsg}
         </div>
       )}
+
 
       {isHls ? (
         <video

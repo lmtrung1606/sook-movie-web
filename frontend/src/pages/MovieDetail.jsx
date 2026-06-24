@@ -1,12 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useContext } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { AuthContext } from '../context/AuthContext';
 
 const MovieDetail = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const { user } = useContext(AuthContext);
   const [movie, setMovie] = useState(null);
   const [loading, setLoading] = useState(true);
+  
+  // Modal state
+  const [showModal, setShowModal] = useState(false);
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [roomPassword, setRoomPassword] = useState('');
 
   useEffect(() => {
     const fetchDetail = async () => {
@@ -22,8 +29,24 @@ const MovieDetail = () => {
   }, [slug]);
 
   const createRoom = () => {
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    setShowModal(true);
+  };
+
+  const handleConfirmCreate = () => {
     const roomId = Math.random().toString(36).substring(2, 8);
-    navigate(`/room/${roomId}?slug=${slug}`);
+    const posterUrl = movie.poster_url || movie.thumb_url || '';
+    const params = new URLSearchParams({
+      slug,
+      movieName: movie.name || '',
+      moviePoster: posterUrl,
+      isHost: 'true',
+      ...(isPrivate && { isPrivate: 'true', roomPassword })
+    });
+    navigate(`/room/${roomId}?${params.toString()}`);
   };
 
   if (loading) return <div className="min-h-screen bg-[#141414] text-white flex justify-center items-center">Loading...</div>;
@@ -63,12 +86,20 @@ const MovieDetail = () => {
             dangerouslySetInnerHTML={{ __html: movie.content }}
           ></div>
 
-          <button 
-            onClick={createRoom}
-            className="bg-[#E50914] text-white px-8 py-3 rounded font-bold text-lg hover:bg-red-700 transition flex items-center gap-2 shadow-lg shadow-red-900/50"
-          >
-            ▶ Tạo phòng xem chung ngay
-          </button>
+          <div className="flex items-center gap-3">
+            <button 
+              onClick={() => navigate(`/watch/${slug}`)}
+              className="bg-white text-[#141414] px-8 py-3 rounded font-bold text-lg hover:bg-gray-200 transition flex items-center gap-2"
+            >
+              ▶ Xem ngay
+            </button>
+            <button 
+              onClick={createRoom}
+              className="bg-[#333]/80 hover:bg-[#444] text-white px-8 py-3 rounded font-bold text-lg transition flex items-center gap-2 border border-gray-600"
+            >
+              👥 Xem chung
+            </button>
+          </div>
         </div>
       </div>
 
@@ -93,6 +124,74 @@ const MovieDetail = () => {
           </div>
         </div>
       </div>
+
+      {/* Modal Tạo Phòng */}
+      {showModal && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[100] backdrop-blur-sm">
+          <div className="bg-[#1a1a1a] border border-gray-700 rounded-xl p-8 w-full max-w-md shadow-2xl">
+            <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
+              🎬 Tạo Phòng Xem Chung
+            </h2>
+            <p className="text-gray-400 text-sm mb-6">Phim: <span className="text-white font-semibold">{movie.name}</span></p>
+
+            <div className="mb-6">
+              <label className="text-gray-300 font-semibold block mb-3">Chế độ phòng:</label>
+              <div className="flex gap-3">
+                <button 
+                  type="button"
+                  onClick={() => { setIsPrivate(false); setRoomPassword(''); }}
+                  className={`flex-1 py-3 rounded-lg font-bold transition border ${!isPrivate ? 'bg-[#E50914] border-[#E50914] text-white' : 'bg-gray-800 border-gray-600 text-gray-400 hover:border-gray-400'}`}
+                >
+                  🌐 Công khai
+                </button>
+                <button 
+                  type="button"
+                  onClick={() => setIsPrivate(true)}
+                  className={`flex-1 py-3 rounded-lg font-bold transition border ${isPrivate ? 'bg-[#E50914] border-[#E50914] text-white' : 'bg-gray-800 border-gray-600 text-gray-400 hover:border-gray-400'}`}
+                >
+                  🔒 Riêng tư
+                </button>
+              </div>
+            </div>
+
+            {isPrivate && (
+              <div className="mb-6">
+                <label className="text-gray-400 text-sm block mb-2">Mật khẩu phòng:</label>
+                <input
+                  type="text"
+                  value={roomPassword}
+                  onChange={(e) => setRoomPassword(e.target.value)}
+                  placeholder="Nhập mật khẩu..."
+                  className="w-full bg-[#333] text-white px-4 py-3 rounded outline-none focus:ring-2 focus:ring-[#E50914] transition"
+                  required
+                />
+              </div>
+            )}
+
+            <div className="bg-[#333]/50 rounded-[4px] p-4 mb-6 text-sm text-gray-400 border border-gray-700/50">
+              <p>🍿 Mọi người trong phòng đều có thể điều khiển video</p>
+              <p className="mt-1">👥 Tối đa 3 người trong 1 phòng</p>
+              {!isPrivate && <p className="mt-1">📡 Phòng sẽ hiển thị ở <span className="text-white">Sảnh chờ</span> cho mọi người tham gia</p>}
+            </div>
+
+            <div className="flex gap-3">
+              <button 
+                onClick={handleConfirmCreate}
+                disabled={isPrivate && !roomPassword.trim()}
+                className="flex-1 bg-[#E50914] hover:bg-red-700 text-white font-bold py-3 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                ▶ Tạo phòng
+              </button>
+              <button 
+                onClick={() => setShowModal(false)}
+                className="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-lg transition"
+              >
+                Hủy
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

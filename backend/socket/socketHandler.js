@@ -1,46 +1,169 @@
+// Lưu trữ trạng thái tất cả phòng đang hoạt động (in-memory)
+const activeRooms = {};
+
 module.exports = (io) => {
+  // Hàm helper: Lấy danh sách phòng public
+  const getPublicRooms = () => {
+    return Object.entries(activeRooms)
+      .filter(([_, room]) => !room.isPrivate)
+      .map(([roomId, room]) => ({
+        roomId,
+        hostName: room.hostName,
+        hostAvatar: room.hostAvatar,
+        movieName: room.movieName,
+        movieSlug: room.movieSlug,
+        moviePoster: room.moviePoster,
+        clientCount: room.clients.length,
+        maxClients: 3,
+        createdAt: room.createdAt
+      }));
+  };
+
+  // Expose getPublicRooms cho REST API dùng
+  io.getPublicRooms = getPublicRooms;
+
+  // Admin helpers
+  io.getAllRoomsCount = () => Object.keys(activeRooms).length;
+  io.getTotalOnlineUsers = () => {
+    let total = 0;
+    Object.values(activeRooms).forEach(room => { total += room.clients.length; });
+    return total;
+  };
+
+  // Lấy tất cả phòng (cả private) cho Admin
+  io.getAllRooms = () => {
+    return Object.entries(activeRooms).map(([roomId, room]) => ({
+      roomId,
+      hostName: room.hostName,
+      hostAvatar: room.hostAvatar,
+      movieName: room.movieName,
+      movieSlug: room.movieSlug,
+      moviePoster: room.moviePoster,
+      isPrivate: room.isPrivate,
+      clientCount: room.clients.length,
+      maxClients: 3,
+      clients: room.clients.map(c => ({ displayName: c.displayName, username: c.username })),
+      createdAt: room.createdAt
+    }));
+  };
+
+  // Force đóng phòng từ Admin
+  io.forceCloseRoom = (roomId) => {
+    if (!activeRooms[roomId]) return false;
+    // Thông báo cho tất cả client trong phòng
+    io.to(roomId).emit('notification', {
+      type: 'host',
+      message: '⚠️ Phòng đã bị đóng bởi Admin'
+    });
+    // Ngắt kết nối socket khỏi room
+    io.in(roomId).socketsLeave(roomId);
+    delete activeRooms[roomId];
+    console.log(`🔨 Admin đã force đóng phòng ${roomId}`);
+    return true;
+  };
+
   io.on('connection', (socket) => {
     console.log(`🟢 User kết nối: ${socket.id}`);
 
-    socket.on('join-room', (roomId, callback) => {
-      const room = io.sockets.adapter.rooms.get(roomId);
-      const numClients = room ? room.size : 0;
+    // === JOIN ROOM ===
+    socket.on('join-room', (data, callback) => {
+      const { roomId, password, username, displayName, avatarUrl, movieName, movieSlug, moviePoster, isPrivate, roomPassword } = data;
 
-      if (numClients >= 2) {
-        if (callback) callback({ success: false, message: 'Phòng đã đầy!' });
+      // Nếu phòng chưa tồn tại -> Người này là Host, tạo phòng mới
+      if (!activeRooms[roomId]) {
+        activeRooms[roomId] = {
+          hostId: socket.id,
+          hostName: displayName || username || 'Host',
+          hostAvatar: avatarUrl || '',
+          movieName: movieName || 'Không rõ',
+          movieSlug: movieSlug || '',
+          moviePoster: moviePoster || '',
+          isPrivate: isPrivate || false,
+          password: roomPassword || '',
+          clients: [{ id: socket.id, username, displayName, avatarUrl }],
+          createdAt: new Date()
+        };
+
+        socket.join(roomId);
+        socket.roomId = roomId;
+        socket.displayName = displayName || username || 'Ai đó';
+        socket.avatarUrl = avatarUrl || '';
+
+        console.log(`👑 Host ${socket.displayName} đã tạo phòng ${roomId}`);
+        if (callback) callback({ success: true, isHost: true, message: 'Tạo phòng thành công!' });
         return;
       }
 
+      // Phòng đã tồn tại -> Người này là Khách
+      const room = activeRooms[roomId];
+
+      // Kiểm tra phòng đầy
+      if (room.clients.length >= 3) {
+        if (callback) callback({ success: false, message: 'Phòng đã đầy (tối đa 3 người)!' });
+        return;
+      }
+
+      // Kiểm tra mật khẩu nếu phòng Private
+      if (room.isPrivate && room.password) {
+        if (!password || password !== room.password) {
+          if (callback) callback({ success: false, needPassword: true, message: 'Phòng này yêu cầu mật khẩu!' });
+          return;
+        }
+      }
+
+      // Thêm khách vào phòng
+      room.clients.push({ id: socket.id, username, displayName, avatarUrl });
       socket.join(roomId);
       socket.roomId = roomId;
+      socket.displayName = displayName || username || 'Ai đó';
+      socket.avatarUrl = avatarUrl || '';
 
-      if (callback) callback({ success: true, message: 'Tham gia phòng thành công!' });
+      if (callback) callback({ success: true, isHost: false, message: 'Tham gia phòng thành công!' });
 
+      // Thông báo cho cả phòng
+      io.to(roomId).emit('notification', {
+        type: 'join',
+        message: `${socket.displayName} đã tham gia phòng 🎬`,
+        avatarUrl: socket.avatarUrl
+      });
+
+      // Gửi event user-joined
       socket.to(roomId).emit('user-joined', socket.id);
-      console.log(`👤 User ${socket.id} đã vào phòng ${roomId}`);
+      console.log(`👤 Guest ${socket.displayName} đã vào phòng ${roomId}`);
     });
 
+    // === PLAY (Tất cả đều được Play) ===
     socket.on('play', (currentTime) => {
-      if (socket.roomId) {
-        socket.to(socket.roomId).emit('play', currentTime);
-      }
+      if (!socket.roomId) return;
+      socket.to(socket.roomId).emit('play', currentTime);
     });
 
+    // === PAUSE (Tất cả đều được Pause) ===
     socket.on('pause', () => {
-      if (socket.roomId) {
-        socket.to(socket.roomId).emit('pause');
-      }
+      if (!socket.roomId) return;
+      socket.to(socket.roomId).emit('pause');
     });
 
+    // === SEEK (Tất cả đều được Seek) ===
     socket.on('seek', (currentTime) => {
-      if (socket.roomId) {
-        socket.to(socket.roomId).emit('seek', currentTime);
-      }
+      if (!socket.roomId) return;
+      socket.to(socket.roomId).emit('seek', currentTime);
     });
 
+    // === CHANGE EPISODE (Tất cả đều được đổi tập) ===
+    socket.on('change-episode', (epIndex) => {
+      if (!socket.roomId) return;
+      socket.to(socket.roomId).emit('change-episode', epIndex);
+    });
+
+    // === BUFFERING ===
     socket.on('buffering', () => {
       if (socket.roomId) {
         socket.to(socket.roomId).emit('partner-buffering');
+        io.to(socket.roomId).emit('notification', {
+          type: 'buffering',
+          message: `${socket.displayName} đang tải video... ⏳`
+        });
       }
     });
 
@@ -50,20 +173,66 @@ module.exports = (io) => {
       }
     });
 
-    socket.on('chat-message', (text) => {
+    // === CHAT MESSAGE ===
+    socket.on('chat-message', (data) => {
       if (socket.roomId) {
         socket.to(socket.roomId).emit('chat-message', {
-          senderId: socket.id,
-          text: text,
+          senderId: data.displayName || data.username || 'Khách',
+          avatarUrl: data.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=fallback',
+          text: data.text,
           timestamp: new Date()
         });
       }
     });
 
+    // === REACTION ===
+    socket.on('reaction', () => {
+      if (socket.roomId) {
+        socket.to(socket.roomId).emit('reaction');
+      }
+    });
+
+    // === DISCONNECT ===
     socket.on('disconnect', () => {
       console.log(`🔴 User ngắt kết nối: ${socket.id}`);
-      if (socket.roomId) {
-        socket.to(socket.roomId).emit('user-left', socket.id);
+      const roomId = socket.roomId;
+      if (!roomId || !activeRooms[roomId]) return;
+
+      const room = activeRooms[roomId];
+
+      // Xóa user khỏi danh sách clients
+      room.clients = room.clients.filter(c => c.id !== socket.id);
+
+      // Thông báo cho cả phòng
+      io.to(roomId).emit('notification', {
+        type: 'leave',
+        message: `${socket.displayName || 'Ai đó'} đã rời phòng 👋`
+      });
+
+      socket.to(roomId).emit('user-left', socket.id);
+
+      // Nếu Host rời phòng -> Chuyển Host cho người tiếp theo
+      if (socket.id === room.hostId && room.clients.length > 0) {
+        const newHost = room.clients[0];
+        room.hostId = newHost.id;
+        room.hostName = newHost.displayName || newHost.username || 'Host mới';
+        room.hostAvatar = newHost.avatarUrl || '';
+
+        io.to(roomId).emit('host-changed', {
+          newHostId: newHost.id,
+          hostName: room.hostName
+        });
+        io.to(roomId).emit('notification', {
+          type: 'host',
+          message: `${room.hostName} bây giờ là chủ phòng 👑`
+        });
+        console.log(`👑 Host mới của phòng ${roomId}: ${room.hostName}`);
+      }
+
+      // Nếu không còn ai -> Xóa phòng
+      if (room.clients.length === 0) {
+        delete activeRooms[roomId];
+        console.log(`🗑️ Phòng ${roomId} đã bị xóa (không còn ai)`);
       }
     });
   });

@@ -1,43 +1,128 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useState, useContext, useRef } from 'react';
+import { useParams, useSearchParams, Navigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import socket from '../services/socket';
 import VideoPlayer from '../components/VideoPlayer';
 import ChatBox from '../components/ChatBox';
+import { AuthContext } from '../context/AuthContext';
+import { toast } from 'react-hot-toast';
 
 const Room = () => {
+  const { user } = useContext(AuthContext);
+  const location = useLocation();
   const { roomId } = useParams();
   const [searchParams] = useSearchParams();
   const slug = searchParams.get('slug');
   const customUrl = searchParams.get('custom_url');
+  const movieName = searchParams.get('movieName') || '';
+  const moviePoster = searchParams.get('moviePoster') || '';
+  const isHostFromUrl = searchParams.get('isHost') === 'true';
+  const isPrivateFromUrl = searchParams.get('isPrivate') === 'true';
+  const roomPasswordFromUrl = searchParams.get('roomPassword') || '';
 
   const [videoUrl, setVideoUrl] = useState('');
   const [episodes, setEpisodes] = useState([]);
   const [currentEpIndex, setCurrentEpIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [isHost, setIsHost] = useState(false);
+  
+  // Password form state
+  const [needPassword, setNeedPassword] = useState(false);
+  const [passwordInput, setPasswordInput] = useState('');
+
+  // Chống join 2 lần (React StrictMode gọi useEffect 2 lần)
+  const hasJoined = useRef(false);
+
+  const attemptJoinRoom = (password) => {
+    socket.emit('join-room', {
+      roomId,
+      password: password || roomPasswordFromUrl,
+      username: user?.username,
+      displayName: user?.displayName || user?.username,
+      avatarUrl: user?.avatarUrl,
+      movieName,
+      movieSlug: slug,
+      moviePoster,
+      isPrivate: isPrivateFromUrl,
+      roomPassword: roomPasswordFromUrl
+    }, (response) => {
+      if (!response.success) {
+        if (response.needPassword) {
+          setNeedPassword(true);
+          setLoading(false);
+        } else {
+          setError(response.message);
+          setLoading(false);
+        }
+        return;
+      }
+      setIsHost(response.isHost);
+      setNeedPassword(false);
+    });
+  };
 
   useEffect(() => {
     socket.connect();
     
-    socket.emit('join-room', roomId, (response) => {
-      if (!response.success) {
-        setError(response.message);
-      }
-    });
+    // Chỉ join 1 lần duy nhất
+    if (!hasJoined.current) {
+      hasJoined.current = true;
+      attemptJoinRoom();
+    }
 
-    socket.on('user-joined', (id) => {
-      console.log('🟢 Đối tác đã vào phòng!');
-    });
+    // === Định nghĩa tất cả handlers ===
+    const onUserJoined = () => {};
+    const onUserLeft = () => {};
 
-    socket.on('user-left', (id) => {
-      console.log('🔴 Đối tác đã thoát phòng!');
-    });
-
-    socket.on('change-episode', (epIndex) => {
+    const onChangeEpisode = (epIndex) => {
       setCurrentEpIndex(epIndex);
-    });
+    };
 
+    const onNotification = (data) => {
+      const { type, message } = data;
+      switch (type) {
+        case 'join':
+          toast.success(message, { icon: '🎬', duration: 3000 });
+          break;
+        case 'leave':
+          toast(message, { icon: '👋', duration: 3000 });
+          break;
+        case 'control':
+          toast(message, { duration: 2500, style: { background: '#333', color: '#fff', fontSize: '13px' } });
+          break;
+        case 'buffering':
+          toast(message, { icon: '⏳', duration: 2000, style: { background: '#333', color: '#fff', fontSize: '13px' } });
+          break;
+        case 'host':
+          toast.success(message, { icon: '👑', duration: 4000 });
+          break;
+        default:
+          toast(message);
+      }
+    };
+
+    const onHostChanged = (data) => {
+      if (data.newHostId === socket.id) {
+        setIsHost(true);
+      } else {
+        setIsHost(false);
+      }
+    };
+
+    const onHostOnly = (data) => {
+      toast.error(data.message, { duration: 2000, icon: '🔒' });
+    };
+
+    // === Đăng ký listeners (named functions để cleanup chính xác) ===
+    socket.on('user-joined', onUserJoined);
+    socket.on('user-left', onUserLeft);
+    socket.on('change-episode', onChangeEpisode);
+    socket.on('notification', onNotification);
+    socket.on('host-changed', onHostChanged);
+    socket.on('host-only', onHostOnly);
+
+    // Fetch phim
     if (customUrl) {
       setVideoUrl(customUrl);
       setLoading(false);
@@ -62,8 +147,15 @@ const Room = () => {
       fetchMovieDetail();
     }
 
+    // === CLEANUP: Gỡ chính xác từng listener ===
     return () => {
-      socket.disconnect(); 
+      socket.off('user-joined', onUserJoined);
+      socket.off('user-left', onUserLeft);
+      socket.off('change-episode', onChangeEpisode);
+      socket.off('notification', onNotification);
+      socket.off('host-changed', onHostChanged);
+      socket.off('host-only', onHostOnly);
+      socket.disconnect();
     };
   }, [roomId, slug, customUrl]);
 
@@ -79,8 +171,59 @@ const Room = () => {
     socket.emit('change-episode', idx);
   };
 
+  const handlePasswordSubmit = (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setNeedPassword(false);
+    attemptJoinRoom(passwordInput);
+  };
+
+  if (!user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  // Password gate
+  if (needPassword) {
+    return (
+      <div className="min-h-screen bg-[#141414] flex items-center justify-center px-4">
+        <div className="bg-black/80 p-10 rounded-xl w-full max-w-md border border-gray-700 shadow-2xl">
+          <div className="text-center mb-6">
+            <span className="text-5xl">🔒</span>
+            <h2 className="text-white text-2xl font-bold mt-4">Phòng Riêng Tư</h2>
+            <p className="text-gray-400 mt-2 text-sm">Phòng này yêu cầu mật khẩu để tham gia</p>
+          </div>
+          <form onSubmit={handlePasswordSubmit}>
+            <input
+              type="text"
+              value={passwordInput}
+              onChange={(e) => setPasswordInput(e.target.value)}
+              placeholder="Nhập mật khẩu phòng..."
+              className="w-full bg-[#333] text-white px-4 py-3 rounded outline-none focus:ring-2 focus:ring-[#E50914] transition mb-4"
+              required
+              autoFocus
+            />
+            <button 
+              type="submit"
+              className="w-full bg-[#E50914] hover:bg-red-700 text-white font-bold py-3 rounded transition"
+            >
+              Tham gia phòng
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   if (error) return <div className="text-red-500 font-bold text-center mt-20 text-2xl">{error}</div>;
-  if (loading) return <div className="text-white text-center mt-20 text-2xl flex items-center justify-center"><span className="animate-spin h-8 w-8 border-4 border-red-500 border-t-transparent rounded-full mr-3"></span> Đang tải phòng...</div>;
+  if (loading) return (
+    <div className="min-h-screen bg-[#141414] p-4 md:p-6 flex flex-col xl:flex-row gap-6">
+      <div className="flex-1 flex flex-col gap-6">
+        <div className="h-8 skeleton-shimmer rounded w-64"></div>
+        <div className="aspect-video w-full skeleton-shimmer rounded-xl"></div>
+      </div>
+      <div className="w-full xl:w-[400px] skeleton-shimmer rounded-xl h-[600px]"></div>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-[#141414] p-4 md:p-6 flex flex-col xl:flex-row gap-6">
@@ -90,12 +233,14 @@ const Room = () => {
             <h2 className="text-3xl font-black text-white tracking-wider">
               Phòng chiếu: <span className="text-[#E50914]">{roomId}</span>
             </h2>
-            <p className="text-gray-400 text-sm mt-1">Gửi link này cho bạn bè để cùng xem nhé! 🍿</p>
+            <div className="flex items-center gap-3 mt-1">
+              <p className="text-gray-400 text-sm">Gửi link này cho bạn bè để cùng xem nhé! 🍿</p>
+            </div>
           </div>
           <button 
             onClick={() => {
               navigator.clipboard.writeText(window.location.href);
-              alert('Đã copy link phòng!');
+              toast.success('Đã copy link phòng!', { icon: '📋' });
             }}
             className="mt-3 md:mt-0 bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded font-semibold transition"
           >
