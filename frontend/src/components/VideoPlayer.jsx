@@ -140,7 +140,7 @@ const VideoPlayer = ({ url, roomId }) => {
   };
 
   const handleBufferEnd = () => {
-    socket.emit('buffering_end');
+    socket.emit('buffering-complete');
   };
 
   return (
