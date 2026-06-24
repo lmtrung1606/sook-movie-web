@@ -27,9 +27,13 @@ module.exports = (io) => {
   // Admin helpers
   io.getAllRoomsCount = () => Object.keys(activeRooms).length;
   io.getTotalOnlineUsers = () => {
-    let total = 0;
-    Object.values(activeRooms).forEach(room => { total += room.clients.length; });
-    return total;
+    const uniqueUsers = new Set();
+    Object.values(activeRooms).forEach(room => {
+      room.clients.forEach(client => {
+        if (client.username) uniqueUsers.add(client.username);
+      });
+    });
+    return uniqueUsers.size;
   };
 
   io.getSoloStats = () => {
@@ -105,8 +109,20 @@ module.exports = (io) => {
         return;
       }
 
-      // Phòng đã tồn tại -> Người này là Khách
+      // Phòng đã tồn tại
       const room = activeRooms[roomId];
+
+      // Nếu user đã có trong phòng (cùng username) -> xóa socket cũ để tránh trùng lặp
+      let wasHost = false;
+      if (username) {
+        const existingIndex = room.clients.findIndex(c => c.username === username);
+        if (existingIndex !== -1) {
+          if (room.hostId === room.clients[existingIndex].id) {
+            wasHost = true;
+          }
+          room.clients.splice(existingIndex, 1);
+        }
+      }
 
       // Kiểm tra phòng đầy
       if (room.clients.length >= 3) {
@@ -128,6 +144,13 @@ module.exports = (io) => {
       socket.roomId = roomId;
       socket.displayName = displayName || username || 'Ai đó';
       socket.avatarUrl = avatarUrl || '';
+
+      if (wasHost) {
+        room.hostId = socket.id; // Cập nhật lại hostId cho đúng socket mới
+        console.log(`👑 Host ${socket.displayName} đã reconnect phòng ${roomId}`);
+        if (callback) callback({ success: true, isHost: true, message: 'Tham gia phòng thành công!' });
+        return;
+      }
 
       if (callback) callback({ success: true, isHost: false, message: 'Tham gia phòng thành công!' });
 
