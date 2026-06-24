@@ -9,7 +9,7 @@ const Lobby = () => {
 
   const fetchRooms = async () => {
     try {
-      const res = await axios.get('http://localhost:5000/api/rooms');
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/rooms`);
       setRooms(res.data);
     } catch (err) {
       console.error('Lỗi tải danh sách phòng:', err);

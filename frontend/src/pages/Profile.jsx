@@ -43,7 +43,7 @@ const Profile = () => {
     setLoading(true);
     try {
       const token = localStorage.getItem('token');
-      const res = await axios.put('http://localhost:5000/api/users/profile', 
+      const res = await axios.put(`${import.meta.env.VITE_API_URL}/api/users/profile`, 
         { displayName, avatarUrl: selectedAvatar },
         { headers: { 'x-auth-token': token } }
       );

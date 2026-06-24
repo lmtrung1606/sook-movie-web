@@ -29,7 +29,7 @@ const TABS = [
 const adminApi = () => {
   const token = sessionStorage.getItem('adminToken');
   return axios.create({
-    baseURL: 'http://localhost:5000/api/admin',
+    baseURL: `${import.meta.env.VITE_API_URL}/api/admin`,
     headers: { 'x-admin-token': token }
   });
 };

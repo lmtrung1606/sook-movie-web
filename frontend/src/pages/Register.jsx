@@ -16,7 +16,7 @@ const Register = () => {
     }
     setLoading(true);
     try {
-      const res = await axios.post('http://localhost:5000/api/auth/register', { username, password });
+      const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/auth/register`, { username, password });
       toast.success(res.data.message || 'Đăng ký thành công!');
       navigate('/login');
     } catch (err) {
