@@ -32,6 +32,8 @@ exports.getStats = async (req, res) => {
     const activeRooms = io.getPublicRooms ? io.getPublicRooms() : [];
     const totalActiveRooms = io.getAllRoomsCount ? io.getAllRoomsCount() : activeRooms.length;
     const totalOnlineUsers = io.getTotalOnlineUsers ? io.getTotalOnlineUsers() : 0;
+    
+    const soloStats = io.getSoloStats ? io.getSoloStats() : { count: 0, movies: 0 };
 
     // User đăng ký theo 7 ngày gần nhất
     const sevenDaysAgo = new Date();
@@ -69,6 +71,8 @@ exports.getStats = async (req, res) => {
       totalUsers,
       totalActiveRooms,
       totalOnlineUsers,
+      soloWatchers: soloStats.count,
+      soloMovies: soloStats.movies,
       publicRooms: activeRooms,
       registrationChart: { labels, data },
       recentUsers

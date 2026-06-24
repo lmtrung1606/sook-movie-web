@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import Hls from 'hls.js';
+import socket from '../services/socket';
 
 window.Hls = Hls;
 
@@ -37,6 +38,15 @@ const Watch = () => {
       setLoading(false);
     };
     fetchMovie();
+    
+    // Kết nối socket để báo cho admin biết có người đang xem solo
+    socket.connect();
+    socket.emit('join-solo-watch', slug);
+
+    return () => {
+      // Disconnect socket khi rời khỏi trang Watch
+      socket.disconnect();
+    };
   }, [slug]);
 
   // HLS player

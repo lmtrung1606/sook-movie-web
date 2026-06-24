@@ -243,11 +243,13 @@ const Admin = () => {
         {/* ===================== TAB: DASHBOARD ===================== */}
         {activeTab === 'dashboard' && (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-10">
               <StatCard icon="👥" label="Tổng người dùng" value={stats.totalUsers} sub="Tài khoản đã đăng ký" color="red" />
-              <StatCard icon="🎬" label="Phòng hoạt động" value={stats.totalActiveRooms} sub="Đang chiếu phim" color="green" />
-              <StatCard icon="🟢" label="Đang xem phim" value={stats.totalOnlineUsers} sub="Người trong phòng" color="blue" />
-              <StatCard icon="🌐" label="Phòng công khai" value={publicRoomCount} sub="Hiện trên Sảnh chờ" color="yellow" />
+              <StatCard icon="🎬" label="Phòng hoạt động" value={stats.totalActiveRooms} sub="Đang chiếu chung" color="green" />
+              <StatCard icon="🟢" label="Người trong phòng" value={stats.totalOnlineUsers} sub="Đang xem chung" color="blue" />
+              <StatCard icon="🌐" label="Phòng công khai" value={publicRoomCount} sub="Trên Sảnh chờ" color="yellow" />
+              <StatCard icon="👤" label="Đang xem Solo" value={stats.soloWatchers || 0} sub="Xem cá nhân" color="blue" />
+              <StatCard icon="🎞️" label="Phim chiếu Solo" value={stats.soloMovies || 0} sub="Phim đang được xem" color="red" />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">

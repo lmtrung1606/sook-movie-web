@@ -1,5 +1,7 @@
 // Lưu trữ trạng thái tất cả phòng đang hoạt động (in-memory)
 const activeRooms = {};
+// Lưu trữ người đang xem solo
+const soloWatchers = {};
 
 module.exports = (io) => {
   // Hàm helper: Lấy danh sách phòng public
@@ -28,6 +30,15 @@ module.exports = (io) => {
     let total = 0;
     Object.values(activeRooms).forEach(room => { total += room.clients.length; });
     return total;
+  };
+
+  io.getSoloStats = () => {
+    const watchersCount = Object.keys(soloWatchers).length;
+    const uniqueMovies = new Set(Object.values(soloWatchers).map(w => w.movieSlug));
+    return {
+      count: watchersCount,
+      movies: uniqueMovies.size
+    };
   };
 
   // Lấy tất cả phòng (cả private) cho Admin
@@ -132,6 +143,14 @@ module.exports = (io) => {
       console.log(`👤 Guest ${socket.displayName} đã vào phòng ${roomId}`);
     });
 
+    // === JOIN SOLO WATCH ===
+    socket.on('join-solo-watch', (movieSlug) => {
+      soloWatchers[socket.id] = {
+        movieSlug: movieSlug
+      };
+      console.log(`👁️ User ${socket.id} đang xem solo phim ${movieSlug}`);
+    });
+
     // === PLAY (Tất cả đều được Play) ===
     socket.on('play', (currentTime) => {
       if (!socket.roomId) return;
@@ -195,6 +214,12 @@ module.exports = (io) => {
     // === DISCONNECT ===
     socket.on('disconnect', () => {
       console.log(`🔴 User ngắt kết nối: ${socket.id}`);
+      
+      // Xóa khỏi soloWatchers nếu có
+      if (soloWatchers[socket.id]) {
+        delete soloWatchers[socket.id];
+      }
+
       const roomId = socket.roomId;
       if (!roomId || !activeRooms[roomId]) return;
 
