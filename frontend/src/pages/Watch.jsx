@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import Hls from 'hls.js';
 import socket from '../services/socket';
+import { AuthContext } from '../context/AuthContext';
 
 window.Hls = Hls;
 
@@ -18,6 +19,11 @@ const Watch = () => {
   const videoRef = React.useRef(null);
   const hlsRef = React.useRef(null);
   const savedTimeRef = React.useRef(0);
+  const { user } = React.useContext(AuthContext);
+
+  // Auto-play state
+  const [showNextEpPrompt, setShowNextEpPrompt] = useState(false);
+  const [countdown, setCountdown] = useState(5);
 
   useEffect(() => {
     const fetchMovie = async () => {
@@ -33,14 +39,18 @@ const Watch = () => {
           setEpisodes(eps);
           // Check history
           try {
-            const historyStr = localStorage.getItem('watchHistory');
-            const history = historyStr ? JSON.parse(historyStr) : [];
-            const saved = history.find(h => h.slug === slug);
-            if (saved) {
-              setCurrentEpIndex(saved.episodeIndex || 0);
-              const targetEpUrl = eps[saved.episodeIndex || 0]?.link_m3u8 || eps[0].link_m3u8;
-              setVideoUrl(targetEpUrl);
-              savedTimeRef.current = saved.currentTime || 0;
+            if (user) {
+              const historyStr = localStorage.getItem(`watchHistory_${user.username}`);
+              const history = historyStr ? JSON.parse(historyStr) : [];
+              const saved = history.find(h => h.slug === slug);
+              if (saved) {
+                setCurrentEpIndex(saved.episodeIndex || 0);
+                const targetEpUrl = eps[saved.episodeIndex || 0]?.link_m3u8 || eps[0].link_m3u8;
+                setVideoUrl(targetEpUrl);
+                savedTimeRef.current = saved.currentTime || 0;
+              } else {
+                setVideoUrl(eps[0].link_m3u8);
+              }
             } else {
               setVideoUrl(eps[0].link_m3u8);
             }
@@ -123,12 +133,14 @@ const Watch = () => {
       };
 
       try {
-        const historyStr = localStorage.getItem('watchHistory');
+        if (!user) return;
+        const historyKey = `watchHistory_${user.username}`;
+        const historyStr = localStorage.getItem(historyKey);
         let history = historyStr ? JSON.parse(historyStr) : [];
         history = history.filter(h => h.slug !== movie.slug);
         history.unshift(historyItem);
         history = history.slice(0, 20); // Lưu tối đa 20 phim gần nhất
-        localStorage.setItem('watchHistory', JSON.stringify(history));
+        localStorage.setItem(historyKey, JSON.stringify(history));
       } catch (e) {
         console.error('Failed to save history', e);
       }
@@ -141,9 +153,44 @@ const Watch = () => {
     };
   }, [movie, currentEpIndex, episodes]);
 
+  // Handle auto-play next episode
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const handleEnded = () => {
+      // Chỉ tự động chuyển tập nếu còn tập tiếp theo
+      if (currentEpIndex < episodes.length - 1) {
+        setShowNextEpPrompt(true);
+        setCountdown(5);
+      }
+    };
+
+    video.addEventListener('ended', handleEnded);
+    return () => {
+      video.removeEventListener('ended', handleEnded);
+    };
+  }, [currentEpIndex, episodes]);
+
+  // Countdown logic for auto-play
+  useEffect(() => {
+    let timer;
+    if (showNextEpPrompt && countdown > 0) {
+      timer = setInterval(() => {
+        setCountdown(prev => prev - 1);
+      }, 1000);
+    } else if (showNextEpPrompt && countdown === 0) {
+      setShowNextEpPrompt(false);
+      handleChangeEpisode(currentEpIndex + 1);
+    }
+    return () => clearInterval(timer);
+  }, [showNextEpPrompt, countdown, currentEpIndex]);
+
   const handleChangeEpisode = (idx) => {
     setCurrentEpIndex(idx);
     setVideoUrl(episodes[idx].link_m3u8);
+    savedTimeRef.current = 0; // Reset saved time khi qua tập mới
+    setShowNextEpPrompt(false);
   };
 
   if (loading) {
@@ -190,6 +237,29 @@ const Watch = () => {
           autoPlay
           className="w-full h-full"
         />
+
+        {/* Next Episode Prompt */}
+        {showNextEpPrompt && (
+          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center z-10">
+            <h3 className="text-2xl md:text-4xl font-bold text-white mb-4">Đang chuyển sang tập tiếp theo...</h3>
+            <p className="text-gray-400 text-lg mb-8">Tập {episodes[currentEpIndex + 1]?.name} sẽ bắt đầu sau {countdown} giây</p>
+            <div className="flex gap-4">
+              <button 
+                onClick={() => handleChangeEpisode(currentEpIndex + 1)}
+                className="bg-white text-[#141414] px-8 py-2.5 rounded-md font-bold text-lg hover:bg-white/80 transition flex items-center gap-2"
+              >
+                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                Phát ngay
+              </button>
+              <button 
+                onClick={() => setShowNextEpPrompt(false)}
+                className="bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-8 py-2.5 rounded-md font-bold text-lg transition"
+              >
+                Hủy
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Movie info + Episodes */}
@@ -207,9 +277,10 @@ const Watch = () => {
           </div>
           <button
             onClick={() => navigate(`/movie/${slug}`)}
-            className="text-sm text-gray-400 hover:text-white bg-[#333] hover:bg-[#444] px-4 py-2 rounded transition"
+            className="bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-4 py-2 rounded-md text-sm font-semibold transition flex items-center gap-2"
           >
-            👥 Xem chung với bạn bè
+            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v-2h-2v2zm0-4h2V7h-2v6z"/></svg>
+            Xem chung
           </button>
         </div>
 

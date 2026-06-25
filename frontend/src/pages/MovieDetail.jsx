@@ -2,12 +2,14 @@ import React, { useEffect, useState, useContext } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
+import MovieCarousel from '../components/MovieCarousel';
 
 const MovieDetail = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { user } = useContext(AuthContext);
   const [movie, setMovie] = useState(null);
+  const [relatedMovies, setRelatedMovies] = useState([]);
   const [loading, setLoading] = useState(true);
   
   // Modal state
@@ -19,7 +21,16 @@ const MovieDetail = () => {
     const fetchDetail = async () => {
       try {
         const res = await axios.get(`https://ophim1.com/v1/api/phim/${slug}`);
-        setMovie(res.data.data.item);
+        const fetchedMovie = res.data.data.item;
+        setMovie(fetchedMovie);
+
+        // Lấy phim đề xuất dựa trên thể loại đầu tiên
+        if (fetchedMovie.category && fetchedMovie.category.length > 0) {
+          const catSlug = fetchedMovie.category[0].slug;
+          const relatedRes = await axios.get(`https://ophim1.com/v1/api/the-loai/${catSlug}`);
+          const related = relatedRes.data.data.items.filter(m => m.slug !== slug);
+          setRelatedMovies(related);
+        }
       } catch (err) {
         console.error(err);
       }
@@ -89,15 +100,17 @@ const MovieDetail = () => {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <button 
               onClick={() => navigate(`/watch/${slug}`)}
-              className="w-full sm:w-auto bg-white text-[#141414] px-8 py-3 rounded font-bold text-lg hover:bg-gray-200 transition flex justify-center items-center gap-2"
+              className="w-full sm:w-auto bg-white text-[#141414] px-6 py-2.5 rounded-md font-bold text-lg hover:bg-white/80 transition flex justify-center items-center gap-2"
             >
-              ▶ Xem ngay
+              <svg className="w-7 h-7" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              Phát
             </button>
             <button 
               onClick={createRoom}
-              className="w-full sm:w-auto bg-[#333]/80 hover:bg-[#444] text-white px-8 py-3 rounded font-bold text-lg transition flex justify-center items-center gap-2 border border-gray-600"
+              className="w-full sm:w-auto bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-6 py-2.5 rounded-md font-bold text-lg transition flex justify-center items-center gap-2"
             >
-              👥 Xem chung
+              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v-2h-2v2zm0-4h2V7h-2v6z"/></svg>
+              Xem chung
             </button>
           </div>
         </div>
@@ -124,6 +137,13 @@ const MovieDetail = () => {
           </div>
         </div>
       </div>
+
+      {/* Related Movies */}
+      {relatedMovies.length > 0 && (
+        <div className="max-w-[1600px] mx-auto overflow-hidden pb-12">
+          <MovieCarousel title="Có thể bạn sẽ thích" movies={relatedMovies} />
+        </div>
+      )}
 
       {/* Modal Tạo Phòng */}
       {showModal && (

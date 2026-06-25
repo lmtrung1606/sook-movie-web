@@ -76,3 +76,22 @@ exports.login = async (req, res) => {
     res.status(500).json({ message: 'Lỗi server' });
   }
 };
+
+// Get current user (me)
+exports.me = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select('-password');
+    if (!user) {
+      return res.status(404).json({ message: 'Tài khoản không tồn tại' });
+    }
+    res.json({
+      id: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      avatarUrl: user.avatarUrl
+    });
+  } catch (error) {
+    console.error("Lỗi lấy thông tin user:", error);
+    res.status(500).json({ message: 'Lỗi server' });
+  }
+};

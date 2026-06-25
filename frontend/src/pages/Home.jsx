@@ -35,14 +35,20 @@ const Home = () => {
   // Fetch watch history
   useEffect(() => {
     try {
-      const historyStr = localStorage.getItem('watchHistory');
+      if (!user) {
+        setWatchHistory([]);
+        return;
+      }
+      const historyStr = localStorage.getItem(`watchHistory_${user.username}`);
       if (historyStr) {
         setWatchHistory(JSON.parse(historyStr));
+      } else {
+        setWatchHistory([]);
       }
     } catch (e) {
       console.error('Error loading history', e);
     }
-  }, [currentFilter]);
+  }, [currentFilter, user]);
 
   useEffect(() => {
     const fetchFilters = async () => {
@@ -229,15 +235,17 @@ const Home = () => {
             <div className="flex flex-col sm:flex-row gap-3">
               <button 
                 onClick={() => navigate(`/watch/${featuredMovie.slug}`)}
-                className="w-full sm:w-auto bg-white text-black px-6 md:px-8 py-2 md:py-3 rounded font-bold text-base md:text-lg hover:bg-gray-200 transition flex justify-center items-center gap-2"
+                className="w-full sm:w-auto bg-white text-black px-6 md:px-8 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg hover:bg-white/80 transition flex justify-center items-center gap-2"
               >
-                ▶ Xem ngay
+                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                Phát
               </button>
               <button 
                 onClick={() => navigate(`/movie/${featuredMovie.slug}`)}
-                className="w-full sm:w-auto bg-[#333]/80 hover:bg-[#444] text-white px-6 md:px-8 py-2 md:py-3 rounded font-bold text-base md:text-lg transition flex justify-center items-center gap-2 border border-gray-600"
+                className="w-full sm:w-auto bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-6 md:px-8 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg transition flex justify-center items-center gap-2"
               >
-                ℹ Thông tin
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Thông tin khác
               </button>
             </div>
           </div>
@@ -276,7 +284,9 @@ const Home = () => {
         </div>
       ) : currentFilter.type === 'home' ? (
         <div className="max-w-[1600px] mx-auto overflow-hidden">
-          <MovieCarousel title="⏱️ Tiếp Tục Xem" movies={watchHistory} isContinueWatching={true} />
+          {watchHistory.length > 0 && (
+            <MovieCarousel title="⏱️ Tiếp Tục Xem" movies={watchHistory} isContinueWatching={true} />
+          )}
           <MovieCarousel title="🔥 Top Thịnh Hành" movies={homeData.trending} />
           <MovieCarousel title="📺 Phim Bộ Đang Hot" movies={homeData.series} />
           <MovieCarousel title="🎬 Phim Lẻ Mới Nhất" movies={homeData.movies} />

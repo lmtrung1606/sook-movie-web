@@ -1,4 +1,5 @@
 import { createContext, useState, useEffect } from 'react';
+import axios from 'axios';
 
 export const AuthContext = createContext();
 
@@ -10,6 +11,19 @@ export const AuthProvider = ({ children }) => {
     const savedUser = localStorage.getItem('user');
     if (token && savedUser) {
       setUser(JSON.parse(savedUser));
+      
+      // Verify token and user existence with backend
+      axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/me`, {
+        headers: { 'x-auth-token': token }
+      }).then(res => {
+        setUser(res.data);
+        localStorage.setItem('user', JSON.stringify(res.data));
+      }).catch(err => {
+        console.error('Invalid token or user deleted', err);
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        setUser(null);
+      });
     }
   }, []);
 
