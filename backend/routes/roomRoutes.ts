@@ -1,10 +1,10 @@
-const express = require('express');
+import express  from 'express';
 const router = express.Router();
-const roomController = require('../controllers/roomController');
+import * as roomController from '../controllers/roomController';
 
 // @route   GET api/rooms
 // @desc    Get list of public active rooms
 // @access  Public
 router.get('/', roomController.getPublicRooms);
 
-module.exports = router;
+export default router;

@@ -1,7 +1,7 @@
-const express = require('express');
+import express  from 'express';
 const router = express.Router();
-const userController = require('../controllers/userController');
-const auth = require('../middleware/authMiddleware');
+import * as userController from '../controllers/userController';
+import auth  from '../middleware/authMiddleware';
 
 // @route   PUT api/users/profile
 // @desc    Update user profile
@@ -13,4 +13,4 @@ router.put('/profile', auth, userController.updateProfile);
 // @access  Private
 router.post('/favorites', auth, userController.toggleFavorite);
 
-module.exports = router;
+export default router;

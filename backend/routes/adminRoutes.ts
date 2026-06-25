@@ -1,7 +1,7 @@
-const express = require('express');
+import express  from 'express';
 const router = express.Router();
-const adminController = require('../controllers/adminController');
-const adminAuth = require('../middleware/adminAuthMiddleware');
+import * as adminController from '../controllers/adminController';
+import adminAuth  from '../middleware/adminAuthMiddleware';
 
 // === PUBLIC (không cần auth) ===
 router.post('/login', adminController.login);
@@ -14,4 +14,4 @@ router.delete('/users/:id', adminAuth, adminController.deleteUser);
 router.get('/rooms', adminAuth, adminController.getAllRooms);
 router.delete('/rooms/:roomId', adminAuth, adminController.forceCloseRoom);
 
-module.exports = router;
+export default router;

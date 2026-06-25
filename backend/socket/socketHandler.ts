@@ -1,9 +1,9 @@
 // Lưu trữ trạng thái tất cả phòng đang hoạt động (in-memory)
-const activeRooms = {};
+const activeRooms: Record<string, any> = {};
 // Lưu trữ người đang xem solo
-const soloWatchers = {};
+const soloWatchers: Record<string, any> = {};
 
-module.exports = (io) => {
+export default (io) => {
   // Hàm helper: Lấy danh sách phòng public
   const getPublicRooms = () => {
     return Object.entries(activeRooms)

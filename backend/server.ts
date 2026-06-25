@@ -1,16 +1,16 @@
-const express = require('express');
-const http = require('http');
-const { Server } = require('socket.io');
-const cors = require('cors');
-const helmet = require('helmet');
-const cookieParser = require('cookie-parser');
-const setupSocket = require('./socket/socketHandler');
+import express  from 'express';
+import http  from 'http';
+import { Server }  from 'socket.io';
+import cors  from 'cors';
+import helmet  from 'helmet';
+import cookieParser  from 'cookie-parser';
+import setupSocket  from './socket/socketHandler';
 require('dotenv').config();
-const mongoose = require('mongoose');
-const authRoutes = require('./routes/authRoutes');
-const userRoutes = require('./routes/userRoutes');
-const roomRoutes = require('./routes/roomRoutes');
-const adminRoutes = require('./routes/adminRoutes');
+import mongoose  from 'mongoose';
+import authRoutes  from './routes/authRoutes';
+import userRoutes  from './routes/userRoutes';
+import roomRoutes  from './routes/roomRoutes';
+import adminRoutes  from './routes/adminRoutes';
 const app = express();
 
 const allowedOrigins = [

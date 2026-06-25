@@ -1,6 +1,6 @@
-const User = require('../models/User');
+import User  from '../models/User';
 
-exports.updateProfile = async (req, res) => {
+export const updateProfile = async (req, res) => {
   try {
     const { displayName, avatarUrl } = req.body;
     const user = await User.findById(req.user.id);
@@ -24,7 +24,7 @@ exports.updateProfile = async (req, res) => {
   }
 };
 
-exports.toggleFavorite = async (req, res) => {
+export const toggleFavorite = async (req, res) => {
   try {
     const { slug, name, thumb_url } = req.body;
     const user = await User.findById(req.user.id);

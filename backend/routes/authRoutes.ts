@@ -1,7 +1,7 @@
-const express = require('express');
+import express  from 'express';
 const router = express.Router();
-const authController = require('../controllers/authController');
-const auth = require('../middleware/authMiddleware');
+import * as authController from '../controllers/authController';
+import auth  from '../middleware/authMiddleware';
 
 // @route   POST api/auth/register
 // @desc    Register user
@@ -23,4 +23,4 @@ router.get('/me', auth, authController.me);
 // @access  Public
 router.post('/logout', authController.logout);
 
-module.exports = router;
+export default router;

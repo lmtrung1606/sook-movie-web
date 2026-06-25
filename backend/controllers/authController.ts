@@ -1,9 +1,9 @@
-const User = require('../models/User');
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+import User  from '../models/User';
+import bcrypt  from 'bcryptjs';
+import jwt  from 'jsonwebtoken';
 
 // Register
-exports.register = async (req, res) => {
+export const register = async (req, res) => {
   try {
     const { username, password } = req.body;
 
@@ -36,7 +36,7 @@ exports.register = async (req, res) => {
 };
 
 // Login
-exports.login = async (req, res) => {
+export const login = async (req, res) => {
   try {
     const { username, password } = req.body;
 
@@ -88,7 +88,7 @@ exports.login = async (req, res) => {
 };
 
 // Get current user (me)
-exports.me = async (req, res) => {
+export const me = async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select('-password');
     if (!user) {
@@ -108,7 +108,7 @@ exports.me = async (req, res) => {
 };
 
 // Logout
-exports.logout = (req, res) => {
+export const logout = (req, res) => {
   res.clearCookie('token');
   res.json({ message: 'Đăng xuất thành công' });
 };

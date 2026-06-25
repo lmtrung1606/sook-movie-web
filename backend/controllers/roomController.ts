@@ -1,5 +1,5 @@
 // Lấy danh sách phòng Public đang hoạt động
-exports.getPublicRooms = (req, res) => {
+export const getPublicRooms = (req, res) => {
   try {
     const io = req.app.get('io');
     const rooms = io.getPublicRooms ? io.getPublicRooms() : [];

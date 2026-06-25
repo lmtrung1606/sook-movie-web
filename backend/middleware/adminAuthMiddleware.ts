@@ -1,8 +1,8 @@
-const jwt = require('jsonwebtoken');
+import jwt  from 'jsonwebtoken';
 
 // Middleware xác thực Admin — HOÀN TOÀN ĐỘC LẬP với User auth
 // Dùng JWT secret riêng (ADMIN_JWT_SECRET), lưu trong HttpOnly Cookie
-module.exports = function(req, res, next) {
+export default function(req, res, next) {
   const token = req.cookies.admin_token || req.header('x-admin-token');
   
   if (!token) {
@@ -10,7 +10,7 @@ module.exports = function(req, res, next) {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.ADMIN_JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.ADMIN_JWT_SECRET as string) as any;
     
     // Kiểm tra role phải là 'admin'
     if (decoded.role !== 'admin') {

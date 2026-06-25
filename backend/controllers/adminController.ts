@@ -1,8 +1,8 @@
-const User = require('../models/User');
-const jwt = require('jsonwebtoken');
+import User  from '../models/User';
+import jwt  from 'jsonwebtoken';
 
 // POST /api/admin/login — Admin đăng nhập (tách biệt hoàn toàn khỏi User)
-exports.login = (req, res) => {
+export const login = (req, res) => {
   const { username, password } = req.body;
 
   const adminUsername = process.env.ADMIN_USERNAME;
@@ -30,13 +30,13 @@ exports.login = (req, res) => {
 };
 
 // POST /api/admin/logout
-exports.logout = (req, res) => {
+export const logout = (req, res) => {
   res.clearCookie('admin_token');
   res.json({ message: 'Đăng xuất admin thành công' });
 };
 
 // GET /api/admin/stats
-exports.getStats = async (req, res) => {
+export const getStats = async (req, res) => {
   try {
     const io = req.app.get('io');
 
@@ -97,7 +97,7 @@ exports.getStats = async (req, res) => {
 };
 
 // GET /api/admin/users — Danh sách user có phân trang + tìm kiếm
-exports.getUsers = async (req, res) => {
+export const getUsers = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
@@ -130,7 +130,7 @@ exports.getUsers = async (req, res) => {
 };
 
 // DELETE /api/admin/users/:id — Xóa user
-exports.deleteUser = async (req, res) => {
+export const deleteUser = async (req, res) => {
   try {
     const user = await User.findByIdAndDelete(req.params.id);
     if (!user) return res.status(404).json({ message: 'Không tìm thấy user' });
@@ -142,14 +142,14 @@ exports.deleteUser = async (req, res) => {
 };
 
 // GET /api/admin/rooms — Danh sách tất cả phòng (cả private)
-exports.getAllRooms = (req, res) => {
+export const getAllRooms = (req, res) => {
   const io = req.app.get('io');
   const rooms = io.getAllRooms ? io.getAllRooms() : [];
   res.json(rooms);
 };
 
 // DELETE /api/admin/rooms/:roomId — Force đóng phòng
-exports.forceCloseRoom = (req, res) => {
+export const forceCloseRoom = (req, res) => {
   const io = req.app.get('io');
   const { roomId } = req.params;
   
