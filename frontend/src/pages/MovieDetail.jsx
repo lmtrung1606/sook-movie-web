@@ -4,6 +4,7 @@ import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
 import { toast } from 'react-hot-toast';
 import MovieCarousel from '../components/MovieCarousel';
+import SEO from '../components/SEO';
 
 const MovieDetail = () => {
   const { slug } = useParams();
@@ -85,8 +86,17 @@ const MovieDetail = () => {
   if (loading) return <div className="min-h-screen bg-[#141414] text-white flex justify-center items-center">Loading...</div>;
   if (!movie) return <div className="min-h-screen bg-[#141414] text-white flex justify-center items-center">Phim không tồn tại.</div>;
 
+  const seoDescription = movie.content?.replace(/<[^>]+>/g, '').substring(0, 150) + '...';
+
   return (
-    <div className="min-h-screen bg-[#141414] text-white">
+    <div className="min-h-screen bg-[#141414] text-white flex flex-col font-sans">
+      <SEO 
+        title={movie.name} 
+        description={seoDescription} 
+        image={`https://img.ophim.live/uploads/movies/${movie.poster_url || movie.thumb_url}`}
+        url={`/movie/${slug}`}
+      />
+      
       <nav className="absolute top-0 w-full z-50 px-6 py-4 flex items-center justify-between">
         <img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 cursor-pointer object-contain hover:opacity-80 transition" onClick={() => navigate('/')} />
         <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white font-semibold">Trở về</button>
