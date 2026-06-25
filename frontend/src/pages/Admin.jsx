@@ -319,32 +319,32 @@ const Admin = () => {
                 <div className="text-center py-16 text-gray-600">Không tìm thấy user nào</div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[600px]">
+                  <table className="w-full">
                     <thead>
                       <tr className="border-b border-gray-800">
-                        <th className="text-left text-gray-500 text-xs font-medium uppercase tracking-wider px-6 py-3">User</th>
-                        <th className="text-left text-gray-500 text-xs font-medium uppercase tracking-wider px-6 py-3 hidden md:table-cell">Username</th>
-                        <th className="text-left text-gray-500 text-xs font-medium uppercase tracking-wider px-6 py-3 hidden lg:table-cell">Ngày tạo</th>
-                        <th className="text-right text-gray-500 text-xs font-medium uppercase tracking-wider px-6 py-3">Hành động</th>
+                        <th className="text-left text-gray-500 text-xs font-medium uppercase tracking-wider px-4 md:px-6 py-3">User</th>
+                        <th className="text-left text-gray-500 text-xs font-medium uppercase tracking-wider px-4 md:px-6 py-3 hidden md:table-cell">Username</th>
+                        <th className="text-left text-gray-500 text-xs font-medium uppercase tracking-wider px-4 md:px-6 py-3 hidden lg:table-cell">Ngày tạo</th>
+                        <th className="text-right text-gray-500 text-xs font-medium uppercase tracking-wider px-4 md:px-6 py-3">Hành động</th>
                       </tr>
                     </thead>
                     <tbody>
                       {users.map((u) => (
                         <tr key={u._id} className="border-b border-gray-800/50 hover:bg-[#222] transition">
-                          <td className="px-6 py-4">
+                          <td className="px-4 md:px-6 py-4">
                             <div className="flex items-center gap-3">
-                              <img src={u.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.username}`} alt="" className="w-9 h-9 rounded-full bg-gray-700" />
-                              <div>
-                                <p className="text-white text-sm font-medium">{u.displayName || u.username}</p>
-                                <p className="text-gray-600 text-xs md:hidden">@{u.username}</p>
+                              <img src={u.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.username}`} alt="" className="w-9 h-9 rounded-full bg-gray-700 flex-shrink-0" />
+                              <div className="min-w-0">
+                                <p className="text-white text-sm font-medium truncate max-w-[120px] sm:max-w-[200px] md:max-w-none">{u.displayName || u.username}</p>
+                                <p className="text-gray-600 text-xs md:hidden truncate max-w-[120px] sm:max-w-[200px]">@{u.username}</p>
                               </div>
                             </div>
                           </td>
-                          <td className="px-6 py-4 text-gray-400 text-sm hidden md:table-cell">@{u.username}</td>
-                          <td className="px-6 py-4 text-gray-500 text-sm hidden lg:table-cell">
+                          <td className="px-4 md:px-6 py-4 text-gray-400 text-sm hidden md:table-cell">@{u.username}</td>
+                          <td className="px-4 md:px-6 py-4 text-gray-500 text-sm hidden lg:table-cell">
                             {new Date(u.createdAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                           </td>
-                          <td className="px-6 py-4 text-right">
+                          <td className="px-4 md:px-6 py-4 text-right">
                             <button
                               onClick={() => handleDeleteUser(u._id, u.username)}
                               className="text-red-500 hover:text-red-400 text-xs font-medium bg-red-500/10 hover:bg-red-500/20 px-3 py-1.5 rounded transition"

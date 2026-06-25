@@ -288,8 +288,11 @@ const Home = () => {
           {user ? (
             <div className="w-full md:w-auto flex flex-col md:flex-row items-center gap-3 md:ml-2 md:border-l md:border-gray-600 md:pl-4 pt-2 md:pt-0 border-t border-gray-600 md:border-t-0 mt-2 md:mt-0">
               <Link to="/profile" className="flex items-center justify-center gap-2 hover:opacity-80 transition cursor-pointer">
-                <img src={user.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`} alt="avatar" className="w-8 h-8 rounded bg-gray-800 border border-gray-600" />
-                <span className="text-white font-bold text-sm">Chào, {user.displayName || user.username}</span>
+                <img src={user.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`} alt="avatar" className="w-8 h-8 rounded bg-gray-800 border border-gray-600 flex-shrink-0" />
+                <span className="text-white font-bold text-sm flex items-center gap-1">
+                  <span>Chào,</span>
+                  <span className="truncate max-w-[100px] sm:max-w-[150px] inline-block">{user.displayName || user.username}</span>
+                </span>
               </Link>
               <button onClick={logout} className="w-full md:w-auto bg-gray-800 hover:bg-gray-700 text-white px-3 py-2 rounded text-sm transition whitespace-nowrap md:ml-2">Đăng xuất</button>
             </div>

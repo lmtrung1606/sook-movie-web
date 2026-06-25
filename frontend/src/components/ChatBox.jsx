@@ -129,14 +129,15 @@ const ChatBox = ({ roomId }) => {
                   className="w-8 h-8 rounded-full bg-gray-800 flex-shrink-0" 
                 />
               )}
-              <div className="flex flex-col max-w-[75%]">
-                {!msg.isMe && <span className="text-xs text-gray-400 ml-1 mb-1">{msg.senderId}</span>}
+              <div className="flex flex-col max-w-[75%] min-w-0">
+                {!msg.isMe && <span className="text-xs text-gray-400 ml-1 mb-1 truncate w-full block">{msg.senderId}</span>}
                 <div 
-                  className={`rounded-2xl px-4 py-2 text-sm shadow-md ${
+                  className={`rounded-2xl px-4 py-2 text-sm shadow-md break-words ${
                     msg.isMe 
                       ? 'bg-[#E50914] text-white rounded-br-sm'
                       : 'bg-gray-800 text-gray-200 border border-gray-700 rounded-bl-sm'
                   }`}
+                  style={{ wordBreak: 'break-word' }}
                 >
                   {msg.gifUrl && <img src={msg.gifUrl} alt="GIF" className="w-48 h-auto rounded-lg mb-1 object-cover" />}
                   {msg.text && <div>{msg.text}</div>}

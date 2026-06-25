@@ -113,11 +113,11 @@ const Lobby = () => {
                 {/* Info */}
                 <div className="p-4">
                   <h3 className="text-white font-bold text-base line-clamp-1 mb-2 group-hover:text-[#E50914] transition">{room.movieName}</h3>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     {room.hostAvatar && (
-                      <img src={room.hostAvatar} alt="host" className="w-5 h-5 rounded-full bg-gray-700" />
+                      <img src={room.hostAvatar} alt="host" className="w-5 h-5 rounded-full bg-gray-700 flex-shrink-0" />
                     )}
-                    <span className="text-gray-500 text-xs">
+                    <span className="text-gray-500 text-xs truncate">
                       Host: <span className="text-gray-300">{room.hostName}</span>
                     </span>
                   </div>
