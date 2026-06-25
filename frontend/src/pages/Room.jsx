@@ -13,7 +13,6 @@ const Room = () => {
   const { roomId } = useParams();
   const [searchParams] = useSearchParams();
   const slug = searchParams.get('slug');
-  const customUrl = searchParams.get('custom_url');
   const movieName = searchParams.get('movieName') || '';
   const moviePoster = searchParams.get('moviePoster') || '';
   const isHostFromUrl = searchParams.get('isHost') === 'true';
@@ -123,10 +122,7 @@ const Room = () => {
     socket.on('host-only', onHostOnly);
 
     // Fetch phim
-    if (customUrl) {
-      setVideoUrl(customUrl);
-      setLoading(false);
-    } else if (slug) {
+    if (slug) {
       const fetchMovieDetail = async () => {
         try {
           const res = await axios.get(`https://ophim1.com/v1/api/phim/${slug}`);
@@ -157,7 +153,7 @@ const Room = () => {
       socket.off('host-only', onHostOnly);
       socket.disconnect();
     };
-  }, [roomId, slug, customUrl]);
+  }, [roomId, slug]);
 
   // Update videoUrl when episodes or currentEpIndex changes
   useEffect(() => {

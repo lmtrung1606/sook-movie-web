@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useContext } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
 import MovieCarousel from '../components/MovieCarousel';
@@ -15,11 +15,18 @@ const Home = () => {
   const [countries, setCountries] = useState([]);
   
   const [loading, setLoading] = useState(false);
-  const [customUrl, setCustomUrl] = useState('');
   const [searchInput, setSearchInput] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [isSuggesting, setIsSuggesting] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   
-  const [currentFilter, setCurrentFilter] = useState({ type: 'home', slug: 'home', name: 'Trang Chủ' });
-  const [currentPage, setCurrentPage] = useState(1);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filterType = searchParams.get('type') || 'home';
+  const filterSlug = searchParams.get('slug') || 'home';
+  const filterName = searchParams.get('name') || 'Trang Chủ';
+  const currentFilter = { type: filterType, slug: filterSlug, name: filterName };
+  
+  const currentPage = parseInt(searchParams.get('page') || '1', 10);
   const [totalPages, setTotalPages] = useState(1);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -49,7 +56,7 @@ const Home = () => {
     } catch (e) {
       console.error('Error loading history', e);
     }
-  }, [currentFilter, user]);
+  }, [filterType, filterSlug, user]);
 
   useEffect(() => {
     const fetchFilters = async () => {
@@ -117,31 +124,56 @@ const Home = () => {
       setLoading(false);
     };
     fetchMovies();
-  }, [currentFilter, currentPage]);
+  }, [filterType, filterSlug, filterName, currentPage]);
+
+  // Debounce for Auto-Suggest
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(async () => {
+      if (searchInput.trim().length > 0) {
+        setIsSuggesting(true);
+        try {
+          const res = await axios.get(`https://ophim1.com/v1/api/tim-kiem?keyword=${searchInput.trim()}&limit=5`);
+          setSuggestions((res.data.data.items || []).slice(0, 5));
+          setShowSuggestions(true);
+        } catch (error) {
+          console.error("Lỗi fetch suggest:", error);
+        }
+        setIsSuggesting(false);
+      } else {
+        setSuggestions([]);
+        setShowSuggestions(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchInput]);
+
+  // Sync SearchInput with URL if on search page
+  useEffect(() => {
+    if (filterType === 'tim-kiem') {
+      setSearchInput(filterSlug);
+    } else {
+      setSearchInput('');
+    }
+  }, [filterType, filterSlug]);
 
   const handleSearch = (e) => {
     e.preventDefault();
     if (!searchInput.trim()) return;
-    setCurrentFilter({ type: 'tim-kiem', slug: searchInput.trim(), name: `Kết quả cho "${searchInput}"` });
-    setCurrentPage(1);
+    setSearchParams({ type: 'tim-kiem', slug: searchInput.trim(), name: `Kết quả cho "${searchInput}"`, page: '1' });
+    setShowSuggestions(false);
   };
 
   const handleFilterChange = (e) => {
     const value = e.target.value;
     if (!value) return;
     const [type, slug, name] = value.split('|');
-    setCurrentFilter({ type, slug, name });
-    setCurrentPage(1);
+    setSearchParams({ type, slug, name, page: '1' });
     setSearchInput('');
   };
 
-  const createRoom = (source, type = 'ophim') => {
-    if (type === 'ophim') {
-      navigate(`/movie/${source}`);
-    } else {
-      const roomId = Math.random().toString(36).substring(2, 8);
-      navigate(`/room/${roomId}?custom_url=${encodeURIComponent(source)}`);
-    }
+  const createRoom = (source) => {
+    navigate(`/movie/${source}`);
   };
 
   // For Hero Section, use the first trending movie if home, otherwise first grid movie
@@ -156,7 +188,7 @@ const Home = () => {
       {/* Netflix-style Navbar */}
       <nav className={`fixed top-0 w-full z-50 transition-all duration-300 px-4 md:px-6 py-4 flex flex-wrap items-center justify-between ${isScrolled || isMobileMenuOpen ? 'bg-[#141414] shadow-lg' : 'bg-gradient-to-b from-black/80 to-transparent'}`}>
         <div className="flex items-center justify-between w-full md:w-auto">
-          <h1 className="text-3xl font-black text-[#E50914] tracking-wider cursor-pointer" onClick={() => { setCurrentFilter({ type: 'home', slug: 'home', name: 'Trang Chủ' }); setCurrentPage(1); }}>SOOK</h1>
+          <h1 className="text-3xl font-black text-[#E50914] tracking-wider cursor-pointer" onClick={() => { setSearchParams({ type: 'home', slug: 'home', name: 'Trang Chủ', page: '1' }); }}>SOOK</h1>
           
           {/* Hamburger Icon for Mobile */}
           <button 
@@ -185,16 +217,50 @@ const Home = () => {
             </optgroup>
           </select>
 
-          <form onSubmit={handleSearch} className="w-full md:w-auto flex bg-black/50 border border-gray-600 rounded overflow-hidden hover:border-white transition focus-within:border-white">
-            <input 
-              type="text" 
-              placeholder="Tìm kiếm phim..."
-              className="flex-1 bg-transparent px-3 py-2 text-sm text-white focus:outline-none w-full md:w-48 placeholder-gray-400"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
-            <button type="submit" className="px-3 text-gray-400 hover:text-white">🔍</button>
-          </form>
+          <div className="relative w-full md:w-auto">
+            <form onSubmit={handleSearch} className="flex bg-black/50 border border-gray-600 rounded overflow-hidden hover:border-white transition focus-within:border-white">
+              <input 
+                type="text" 
+                placeholder="Tìm kiếm phim..."
+                className="flex-1 bg-transparent px-3 py-2 text-sm text-white focus:outline-none w-full md:w-48 placeholder-gray-400"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onFocus={() => { if(suggestions.length > 0) setShowSuggestions(true); }}
+                onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+              />
+              <button type="submit" className="px-3 text-gray-400 hover:text-white">🔍</button>
+            </form>
+            
+            {/* Auto-suggest Dropdown */}
+            {showSuggestions && (
+              <div className="absolute top-full left-0 right-0 mt-2 bg-[#181818] border border-gray-700 rounded-md shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto">
+                {isSuggesting ? (
+                  <div className="p-4 text-center text-gray-400 text-sm">Đang tìm...</div>
+                ) : suggestions.length > 0 ? (
+                  suggestions.map(movie => (
+                    <div 
+                      key={movie._id}
+                      onClick={() => createRoom(movie.slug, 'ophim')}
+                      className="flex items-center gap-3 p-3 hover:bg-gray-800 cursor-pointer border-b border-gray-700 last:border-0 transition-colors"
+                    >
+                      <img 
+                        src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`} 
+                        alt={movie.name}
+                        className="w-10 h-14 object-cover rounded shadow-md"
+                        onError={(e) => { e.target.src = 'https://via.placeholder.com/40x56?text=No+Image' }}
+                      />
+                      <div className="flex flex-col">
+                        <span className="text-sm font-bold text-white line-clamp-1">{movie.name}</span>
+                        <span className="text-xs text-gray-400">{movie.origin_name || ''} ({movie.year || 'N/A'})</span>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="p-4 text-center text-gray-400 text-sm">Không tìm thấy phim</div>
+                )}
+              </div>
+            )}
+          </div>
 
           <Link to="/lobby" className="w-full md:w-auto text-center bg-gray-800 hover:bg-gray-700 text-white px-3 py-2 rounded text-sm transition whitespace-nowrap font-semibold flex items-center justify-center gap-1 border border-gray-600">
             🏠 Sảnh Chờ
@@ -254,27 +320,6 @@ const Home = () => {
         </div>
       )}
 
-      {/* Custom Link Strip */}
-      <div className={`max-w-7xl mx-auto px-4 md:px-6 ${(!loading && featuredMovie && currentPage === 1) ? '-mt-8 relative z-10' : 'mt-24'} mb-12`}>
-        <div className="bg-gradient-to-r from-gray-900 to-black border border-gray-800 p-4 md:p-6 rounded-lg shadow-2xl flex flex-col md:flex-row items-stretch md:items-center gap-4">
-          <div className="flex-shrink-0 self-start md:self-center">
-            <span className="bg-[#E50914] text-white text-xs font-bold px-2 py-1 rounded uppercase tracking-wider">Custom Link</span>
-          </div>
-          <input 
-            type="text" 
-            placeholder="Bạn có link YouTube hoặc MP4 riêng? Dán vào đây..."
-            className="flex-1 bg-transparent border-b border-gray-600 px-2 py-2 text-white focus:outline-none focus:border-[#E50914] transition w-full text-sm md:text-base"
-            value={customUrl}
-            onChange={(e) => setCustomUrl(e.target.value)}
-          />
-          <button 
-            onClick={() => createRoom(customUrl, 'custom')}
-            className="bg-[#E50914] hover:bg-red-700 px-6 py-3 md:py-2 rounded font-semibold transition-colors whitespace-nowrap mt-2 md:mt-0"
-          >
-            Tạo phòng
-          </button>
-        </div>
-      </div>
 
       {loading ? (
         <div className="max-w-[1400px] mx-auto px-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 mb-12">
@@ -337,7 +382,11 @@ const Home = () => {
             <div className="flex justify-center items-center gap-6 mt-8 border-t border-gray-800 pt-8">
               <button 
                 disabled={currentPage === 1}
-                onClick={() => { setCurrentPage(p => p - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                onClick={() => { 
+                  searchParams.set('page', currentPage - 1);
+                  setSearchParams(searchParams);
+                  window.scrollTo({ top: 0, behavior: 'smooth' }); 
+                }}
                 className="text-gray-400 hover:text-white disabled:opacity-30 transition font-bold"
               >
                 ← Trang trước
@@ -347,7 +396,11 @@ const Home = () => {
               </span>
               <button 
                 disabled={currentPage === totalPages}
-                onClick={() => { setCurrentPage(p => p + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                onClick={() => { 
+                  searchParams.set('page', currentPage + 1);
+                  setSearchParams(searchParams);
+                  window.scrollTo({ top: 0, behavior: 'smooth' }); 
+                }}
                 className="text-gray-400 hover:text-white disabled:opacity-30 transition font-bold"
               >
                 Trang sau →
