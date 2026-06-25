@@ -287,6 +287,9 @@ const Home = () => {
           {watchHistory.length > 0 && (
             <MovieCarousel title="⏱️ Tiếp Tục Xem" movies={watchHistory} isContinueWatching={true} />
           )}
+          {user?.favorites?.length > 0 && (
+            <MovieCarousel title="📌 Danh Sách Của Tôi" movies={user.favorites} />
+          )}
           <MovieCarousel title="🔥 Top Thịnh Hành" movies={homeData.trending} />
           <MovieCarousel title="📺 Phim Bộ Đang Hot" movies={homeData.series} />
           <MovieCarousel title="🎬 Phim Lẻ Mới Nhất" movies={homeData.movies} />

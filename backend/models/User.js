@@ -20,7 +20,16 @@ const userSchema = new mongoose.Schema({
   avatarUrl: {
     type: String,
     default: 'https://api.dicebear.com/7.x/avataaars/svg?seed=fallback'
-  }
+  },
+  favorites: [{
+    slug: String,
+    name: String,
+    thumb_url: String,
+    addedAt: {
+      type: Date,
+      default: Date.now
+    }
+  }]
 }, {
   timestamps: true
 });

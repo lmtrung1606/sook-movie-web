@@ -8,4 +8,9 @@ const auth = require('../middleware/authMiddleware');
 // @access  Private
 router.put('/profile', auth, userController.updateProfile);
 
+// @route   POST api/users/favorites
+// @desc    Toggle favorite movie
+// @access  Private
+router.post('/favorites', auth, userController.toggleFavorite);
+
 module.exports = router;

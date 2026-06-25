@@ -2,12 +2,13 @@ import React, { useEffect, useState, useContext } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
+import { toast } from 'react-hot-toast';
 import MovieCarousel from '../components/MovieCarousel';
 
 const MovieDetail = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { user } = useContext(AuthContext);
+  const { user, toggleFavorite } = useContext(AuthContext);
   const [movie, setMovie] = useState(null);
   const [relatedMovies, setRelatedMovies] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -41,6 +42,7 @@ const MovieDetail = () => {
 
   const createRoom = () => {
     if (!user) {
+      toast.error('Vui lòng đăng nhập để tạo phòng!');
       navigate('/login');
       return;
     }
@@ -58,6 +60,26 @@ const MovieDetail = () => {
       ...(isPrivate && { isPrivate: 'true', roomPassword })
     });
     navigate(`/room/${roomId}?${params.toString()}`);
+  };
+
+  const isFavorite = user?.favorites?.some(f => f.slug === slug);
+
+  const handleToggleFavorite = async () => {
+    if (!user) {
+      toast.error('Vui lòng đăng nhập để thêm vào danh sách yêu thích!');
+      navigate('/login');
+      return;
+    }
+    try {
+      await toggleFavorite({
+        slug: movie.slug,
+        name: movie.name,
+        thumb_url: movie.thumb_url
+      });
+      toast.success(isFavorite ? 'Đã xóa khỏi danh sách yêu thích' : 'Đã thêm vào danh sách yêu thích');
+    } catch (error) {
+      toast.error('Có lỗi xảy ra!');
+    }
   };
 
   if (loading) return <div className="min-h-screen bg-[#141414] text-white flex justify-center items-center">Loading...</div>;
@@ -111,6 +133,22 @@ const MovieDetail = () => {
             >
               <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v-2h-2v2zm0-4h2V7h-2v6z"/></svg>
               Xem chung
+            </button>
+            <button 
+              onClick={handleToggleFavorite}
+              className="w-full sm:w-auto bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-6 py-2.5 rounded-md font-bold text-lg transition flex justify-center items-center gap-2"
+            >
+              {isFavorite ? (
+                <>
+                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                  Đã thêm
+                </>
+              ) : (
+                <>
+                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                  Danh sách
+                </>
+              )}
             </button>
           </div>
         </div>

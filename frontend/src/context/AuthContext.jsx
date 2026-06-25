@@ -39,6 +39,22 @@ export const AuthProvider = ({ children }) => {
     setUser(newUser);
   };
 
+  const toggleFavorite = async (movieData) => {
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/users/favorites`, movieData, {
+        headers: { 'x-auth-token': token }
+      });
+      const updatedUser = { ...user, favorites: res.data.favorites };
+      setUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      return res.data;
+    } catch (err) {
+      console.error('Error toggling favorite', err);
+      throw err;
+    }
+  };
+
   const logout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
@@ -46,7 +62,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, login, logout, updateProfile, toggleFavorite }}>
       {children}
     </AuthContext.Provider>
   );

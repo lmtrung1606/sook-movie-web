@@ -58,7 +58,8 @@ exports.login = async (req, res) => {
         id: user.id,
         username: user.username,
         displayName: user.displayName,
-        avatarUrl: user.avatarUrl
+        avatarUrl: user.avatarUrl,
+        favorites: user.favorites || []
       }
     };
 
@@ -88,7 +89,8 @@ exports.me = async (req, res) => {
       id: user.id,
       username: user.username,
       displayName: user.displayName,
-      avatarUrl: user.avatarUrl
+      avatarUrl: user.avatarUrl,
+      favorites: user.favorites || []
     });
   } catch (error) {
     console.error("Lỗi lấy thông tin user:", error);
