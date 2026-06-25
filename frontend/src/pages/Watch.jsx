@@ -21,6 +21,7 @@ const Watch = () => {
   const hlsRef = React.useRef(null);
   const savedTimeRef = React.useRef(0);
   const { user } = React.useContext(AuthContext);
+  const [omdbData, setOmdbData] = useState(null);
 
   // Auto-play state
   const [showNextEpPrompt, setShowNextEpPrompt] = useState(false);
@@ -75,6 +76,23 @@ const Watch = () => {
       socket.disconnect();
     };
   }, [slug]);
+
+  // Fetch OMDB data for IMDB Rating and Cast
+  useEffect(() => {
+    if (!movie) return;
+    const fetchOmdb = async () => {
+      try {
+        const query = movie.origin_name || movie.name;
+        const res = await axios.get(`https://www.omdbapi.com/?apikey=b6003d8a&t=${encodeURIComponent(query)}`);
+        if (res.data && res.data.Response === "True") {
+          setOmdbData(res.data);
+        }
+      } catch(e) {
+        console.error('Failed to fetch OMDB data', e);
+      }
+    };
+    fetchOmdb();
+  }, [movie]);
 
   // HLS player
   useEffect(() => {
@@ -298,6 +316,38 @@ const Watch = () => {
         {/* Description */}
         {movie?.content && (
           <div className="text-gray-400 text-sm leading-relaxed mb-8 line-clamp-3 max-w-4xl" dangerouslySetInnerHTML={{ __html: movie.content }}></div>
+        )}
+
+        {/* OMDB Info: IMDB Rating & Cast */}
+        {omdbData && (
+          <div className="mb-8 flex flex-col md:flex-row gap-6 bg-[#1a1a1a]/80 p-5 rounded-lg border border-gray-800 backdrop-blur-sm max-w-4xl shadow-xl">
+            {omdbData.Poster && omdbData.Poster !== 'N/A' && (
+              <img src={omdbData.Poster} alt="Poster" className="w-28 md:w-32 rounded shadow-lg object-cover hidden sm:block border border-gray-700" />
+            )}
+            <div className="flex-1 space-y-2">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="flex items-center gap-1 bg-[#f5c518] text-black px-2.5 py-0.5 rounded font-bold text-sm shadow">
+                  ⭐ IMDB: {omdbData.imdbRating}
+                </div>
+                {omdbData.imdbVotes && omdbData.imdbVotes !== 'N/A' && (
+                  <span className="text-gray-400 text-xs">({omdbData.imdbVotes} đánh giá)</span>
+                )}
+              </div>
+              
+              {omdbData.Actors && omdbData.Actors !== 'N/A' && (
+                <p className="text-sm"><span className="text-gray-500 font-semibold w-20 inline-block">Diễn viên:</span> <span className="text-gray-200">{omdbData.Actors}</span></p>
+              )}
+              {omdbData.Director && omdbData.Director !== 'N/A' && (
+                <p className="text-sm"><span className="text-gray-500 font-semibold w-20 inline-block">Đạo diễn:</span> <span className="text-gray-200">{omdbData.Director}</span></p>
+              )}
+              {omdbData.Genre && omdbData.Genre !== 'N/A' && (
+                <p className="text-sm"><span className="text-gray-500 font-semibold w-20 inline-block">Thể loại:</span> <span className="text-gray-200">{omdbData.Genre}</span></p>
+              )}
+              {omdbData.Awards && omdbData.Awards !== 'N/A' && (
+                <p className="text-sm"><span className="text-gray-500 font-semibold w-20 inline-block">Giải thưởng:</span> <span className="text-yellow-500">{omdbData.Awards} 🏆</span></p>
+              )}
+            </div>
+          </div>
         )}
 
         {/* Episode selector */}

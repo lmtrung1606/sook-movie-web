@@ -222,6 +222,7 @@ module.exports = (io) => {
           senderId: data.displayName || data.username || 'Khách',
           avatarUrl: data.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=fallback',
           text: data.text,
+          gifUrl: data.gifUrl,
           timestamp: new Date()
         });
       }

@@ -1,12 +1,19 @@
 import React, { useState, useEffect, useRef, useCallback, useContext } from 'react';
 import socket from '../services/socket';
 import { AuthContext } from '../context/AuthContext';
+import axios from 'axios';
+import { toast } from 'react-hot-toast';
 
 const ChatBox = ({ roomId }) => {
   const { user } = useContext(AuthContext);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [hearts, setHearts] = useState([]);
+  const [showGifMenu, setShowGifMenu] = useState(false);
+  const [gifSearch, setGifSearch] = useState('');
+  const [gifs, setGifs] = useState([]);
+  const [isTranslating, setIsTranslating] = useState(null);
+  
   const messagesEndRef = useRef(null);
   const heartIdCounter = useRef(0);
 
@@ -22,7 +29,7 @@ const ChatBox = ({ roomId }) => {
 
   useEffect(() => {
     socket.on('chat-message', (data) => {
-      setMessages((prev) => [...prev, { ...data, isMe: false }]);
+      setMessages((prev) => [...prev, { ...data, isMe: false, id: Math.random().toString() }]);
     });
 
     socket.on('reaction', () => {
@@ -39,20 +46,56 @@ const ChatBox = ({ roomId }) => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const sendMessage = (e) => {
-    e.preventDefault();
-    if (!input.trim()) return;
+  const searchGifs = async (query) => {
+    try {
+      const q = query || 'excited';
+      const res = await axios.get(`https://g.tenor.com/v1/search?q=${q}&key=LIVDSRZULELA&limit=12`);
+      setGifs(res.data.results);
+    } catch (e) {
+      console.log('GIF fetch error', e);
+    }
+  };
+
+  useEffect(() => {
+    if (showGifMenu && gifs.length === 0) searchGifs('excited');
+  }, [showGifMenu]);
+
+  useEffect(() => {
+    const delay = setTimeout(() => {
+      if (showGifMenu && gifSearch.trim()) searchGifs(gifSearch);
+    }, 500);
+    return () => clearTimeout(delay);
+  }, [gifSearch]);
+
+  const handleTranslate = async (msgId, text) => {
+    setIsTranslating(msgId);
+    try {
+      const res = await axios.get(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q=${encodeURIComponent(text)}`);
+      const translatedText = res.data[0].map(item => item[0]).join('');
+      setMessages(prev => prev.map(m => m.id === msgId ? { ...m, translatedText } : m));
+    } catch (error) {
+      toast.error('Lỗi dịch thuật');
+    }
+    setIsTranslating(null);
+  };
+
+  const sendMessage = (e, gifUrl = null) => {
+    if (e) e.preventDefault();
+    if (!input.trim() && !gifUrl) return;
 
     const newMsg = {
+      id: Math.random().toString(),
       senderId: user?.displayName || user?.username || 'me',
       avatarUrl: user?.avatarUrl,
       text: input,
+      gifUrl: gifUrl,
       isMe: true
     };
     
     setMessages((prev) => [...prev, newMsg]);
-    socket.emit('chat-message', { text: input, username: user?.username, displayName: user?.displayName, avatarUrl: user?.avatarUrl });
+    socket.emit('chat-message', { text: input, gifUrl: gifUrl, username: user?.username, displayName: user?.displayName, avatarUrl: user?.avatarUrl });
     setInput('');
+    setShowGifMenu(false);
   };
 
   const sendReaction = () => {
@@ -95,8 +138,23 @@ const ChatBox = ({ roomId }) => {
                       : 'bg-gray-800 text-gray-200 border border-gray-700 rounded-bl-sm'
                   }`}
                 >
-                  {msg.text}
+                  {msg.gifUrl && <img src={msg.gifUrl} alt="GIF" className="w-48 h-auto rounded-lg mb-1 object-cover" />}
+                  {msg.text && <div>{msg.text}</div>}
+                  {msg.translatedText && (
+                    <div className="mt-1 pt-1 border-t border-white/20 text-xs opacity-90 italic">
+                      {msg.translatedText}
+                    </div>
+                  )}
                 </div>
+                {!msg.isMe && msg.text && !msg.translatedText && (
+                  <button 
+                    onClick={() => handleTranslate(msg.id, msg.text)}
+                    disabled={isTranslating === msg.id}
+                    className="text-[10px] text-gray-500 hover:text-gray-300 ml-1 mt-1 text-left transition"
+                  >
+                    {isTranslating === msg.id ? 'Đang dịch...' : 'Dịch sang Tiếng Việt'}
+                  </button>
+                )}
               </div>
             </div>
           );
@@ -104,7 +162,39 @@ const ChatBox = ({ roomId }) => {
         <div ref={messagesEndRef} />
       </div>
 
-      <form onSubmit={sendMessage} className="mt-auto flex gap-2 pt-2 border-t border-gray-800 mt-2">
+      <form onSubmit={(e) => sendMessage(e)} className="mt-auto flex gap-2 pt-2 border-t border-gray-800 mt-2 relative">
+        {showGifMenu && (
+          <div className="absolute bottom-full mb-2 left-0 w-64 bg-[#181818] border border-gray-700 rounded-lg shadow-2xl p-2 z-50">
+            <input 
+              type="text" 
+              placeholder="Tìm kiếm GIF..." 
+              value={gifSearch}
+              onChange={(e) => setGifSearch(e.target.value)}
+              className="w-full bg-gray-800 text-white text-xs rounded px-2 py-1.5 mb-2 border border-gray-700 outline-none focus:border-[#E50914]"
+            />
+            <div className="grid grid-cols-3 gap-1 max-h-48 overflow-y-auto scrollbar-thin">
+              {gifs.map(g => (
+                <img 
+                  key={g.id} 
+                  src={g.media[0].gif.url} 
+                  alt="gif" 
+                  className="w-full h-16 object-cover rounded cursor-pointer hover:opacity-80 transition"
+                  onClick={() => sendMessage(null, g.media[0].gif.url)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setShowGifMenu(!showGifMenu)}
+          className="bg-gray-800 hover:bg-gray-700 text-xs px-2 font-bold text-gray-400 rounded-lg border border-gray-700 transition"
+          title="Gửi GIF"
+        >
+          GIF
+        </button>
+
         <button
           type="button"
           onClick={sendReaction}

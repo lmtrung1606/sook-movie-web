@@ -8,24 +8,24 @@ import SEO from '../components/SEO';
 const Home = () => {
   const { user, logout } = useContext(AuthContext);
   const [movies, setMovies] = useState([]); // for grid view
-  const [homeData, setHomeData] = useState({ trending: [], movies: [], series: [], anime: [] });
+  const [homeData, setHomeData] = useState({ trending: [], movies: [], series: [], anime: [], upcoming: [], tvshows: [] });
   const [watchHistory, setWatchHistory] = useState([]);
-  
+
   const [categories, setCategories] = useState([]);
   const [countries, setCountries] = useState([]);
-  
+
   const [loading, setLoading] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  
+
   const [searchParams, setSearchParams] = useSearchParams();
   const filterType = searchParams.get('type') || 'home';
   const filterSlug = searchParams.get('slug') || 'home';
   const filterName = searchParams.get('name') || 'Trang Chủ';
   const currentFilter = { type: filterType, slug: filterSlug, name: filterName };
-  
+
   const currentPage = parseInt(searchParams.get('page') || '1', 10);
   const [totalPages, setTotalPages] = useState(1);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -83,17 +83,21 @@ const Home = () => {
       try {
         if (currentFilter.type === 'home') {
           // Fetch Netflix-style home rows
-          const [trendingRes, moviesRes, seriesRes, animeRes] = await Promise.all([
+          const [trendingRes, moviesRes, seriesRes, animeRes, upcomingRes, tvRes] = await Promise.all([
             axios.get('https://ophim1.com/v1/api/danh-sach/phim-moi-cap-nhat?sortField=view&sortType=desc'),
             axios.get('https://ophim1.com/v1/api/danh-sach/phim-le?sortField=modified.time&sortType=desc'),
             axios.get('https://ophim1.com/v1/api/danh-sach/phim-bo?sortField=view&sortType=desc'),
-            axios.get('https://ophim1.com/v1/api/danh-sach/hoat-hinh?sortField=view&sortType=desc')
+            axios.get('https://ophim1.com/v1/api/danh-sach/hoat-hinh?sortField=view&sortType=desc'),
+            axios.get('https://ophim1.com/v1/api/danh-sach/phim-sap-chieu'),
+            axios.get('https://ophim1.com/v1/api/danh-sach/tv-shows')
           ]);
           setHomeData({
             trending: trendingRes.data.data.items || [],
             movies: moviesRes.data.data.items || [],
             series: seriesRes.data.data.items || [],
-            anime: animeRes.data.data.items || []
+            anime: animeRes.data.data.items || [],
+            upcoming: upcomingRes.data.data.items || [],
+            tvshows: tvRes.data.data.items || []
           });
         } else {
           // Fetch Grid View data
@@ -110,7 +114,7 @@ const Home = () => {
 
           const res = await axios.get(endpoint);
           setMovies(res.data.data.items || []);
-          
+
           const pagination = res.data.data.params?.pagination;
           if (pagination) {
             setTotalPages(Math.ceil(pagination.totalItems / pagination.totalItemsPerPage) || 1);
@@ -177,21 +181,21 @@ const Home = () => {
   };
 
   // For Hero Section, use the first trending movie if home, otherwise first grid movie
-  const featuredMovie = currentFilter.type === 'home' 
-    ? (homeData.trending.length > 0 ? homeData.trending[0] : null) 
+  const featuredMovie = currentFilter.type === 'home'
+    ? (homeData.trending.length > 0 ? homeData.trending[0] : null)
     : (movies.length > 0 ? movies[0] : null);
 
   return (
     <div className="min-h-screen bg-[#141414] text-white font-sans pb-12 overflow-x-hidden">
       <SEO />
-      
+
       {/* Netflix-style Navbar */}
       <nav className={`fixed top-0 w-full z-50 transition-all duration-300 px-4 md:px-6 py-4 flex flex-wrap items-center justify-between ${isScrolled || isMobileMenuOpen ? 'bg-[#141414] shadow-lg' : 'bg-gradient-to-b from-black/80 to-transparent'}`}>
         <div className="flex items-center justify-between w-full md:w-auto">
           <h1 className="text-3xl font-black text-[#E50914] tracking-wider cursor-pointer" onClick={() => { setSearchParams({ type: 'home', slug: 'home', name: 'Trang Chủ', page: '1' }); }}>SOOK</h1>
-          
+
           {/* Hamburger Icon for Mobile */}
-          <button 
+          <button
             className="md:hidden text-white focus:outline-none"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           >
@@ -200,9 +204,9 @@ const Home = () => {
             </svg>
           </button>
         </div>
-        
+
         <div className={`w-full md:w-auto md:flex flex-col md:flex-row items-center gap-4 mt-4 md:mt-0 transition-all duration-300 ${isMobileMenuOpen ? 'flex' : 'hidden'}`}>
-          <select 
+          <select
             className="w-full md:w-auto bg-black/50 text-white text-sm px-3 py-2 border border-gray-600 rounded cursor-pointer hover:bg-black/70 focus:outline-none focus:border-white transition"
             onChange={handleFilterChange}
             value={`${currentFilter.type}|${currentFilter.slug}|${currentFilter.name}`}
@@ -219,18 +223,18 @@ const Home = () => {
 
           <div className="relative w-full md:w-auto">
             <form onSubmit={handleSearch} className="flex bg-black/50 border border-gray-600 rounded overflow-hidden hover:border-white transition focus-within:border-white">
-              <input 
-                type="text" 
+              <input
+                type="text"
                 placeholder="Tìm kiếm phim..."
                 className="flex-1 bg-transparent px-3 py-2 text-sm text-white focus:outline-none w-full md:w-48 placeholder-gray-400"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                onFocus={() => { if(suggestions.length > 0) setShowSuggestions(true); }}
+                onFocus={() => { if (suggestions.length > 0) setShowSuggestions(true); }}
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
               />
               <button type="submit" className="px-3 text-gray-400 hover:text-white">🔍</button>
             </form>
-            
+
             {/* Auto-suggest Dropdown */}
             {showSuggestions && (
               <div className="absolute top-full left-0 right-0 mt-2 bg-[#181818] border border-gray-700 rounded-md shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto">
@@ -238,13 +242,13 @@ const Home = () => {
                   <div className="p-4 text-center text-gray-400 text-sm">Đang tìm...</div>
                 ) : suggestions.length > 0 ? (
                   suggestions.map(movie => (
-                    <div 
+                    <div
                       key={movie._id}
                       onClick={() => createRoom(movie.slug, 'ophim')}
                       className="flex items-center gap-3 p-3 hover:bg-gray-800 cursor-pointer border-b border-gray-700 last:border-0 transition-colors"
                     >
-                      <img 
-                        src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`} 
+                      <img
+                        src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`}
                         alt={movie.name}
                         className="w-10 h-14 object-cover rounded shadow-md"
                         onError={(e) => { e.target.src = 'https://via.placeholder.com/40x56?text=No+Image' }}
@@ -284,8 +288,8 @@ const Home = () => {
       {!loading && featuredMovie && currentPage === 1 && (
         <div className="relative w-full h-[70vh] md:h-[85vh] mb-12">
           <div className="absolute inset-0">
-            <img 
-              src={`https://img.ophim.live/uploads/movies/${featuredMovie.poster_url || featuredMovie.thumb_url}`} 
+            <img
+              src={`https://img.ophim.live/uploads/movies/${featuredMovie.poster_url || featuredMovie.thumb_url}`}
               alt={featuredMovie.name}
               className="w-full h-full object-cover opacity-60"
               onError={(e) => { e.target.src = `https://img.ophim.live/uploads/movies/${featuredMovie.thumb_url}` }}
@@ -294,21 +298,21 @@ const Home = () => {
             <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/40 to-transparent"></div>
             <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/50 to-transparent"></div>
           </div>
-          
+
           <div className="absolute bottom-12 md:bottom-1/4 left-4 md:left-16 max-w-2xl z-10">
             <h2 className="text-4xl md:text-6xl font-black mb-2 md:mb-4 leading-tight shadow-black drop-shadow-2xl">{featuredMovie.name}</h2>
             <p className="text-gray-300 mb-4 md:mb-6 text-sm md:text-lg line-clamp-3">
               Cùng rủ bạn bè hoặc nửa kia của bạn vào phòng để thưởng thức siêu phẩm này ngay lập tức. Tính năng đồng bộ thời gian thực siêu mượt mà!
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
-              <button 
+              <button
                 onClick={() => navigate(`/watch/${featuredMovie.slug}`)}
                 className="w-full sm:w-auto bg-white text-black px-6 md:px-8 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg hover:bg-white/80 transition flex justify-center items-center gap-2"
               >
-                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
                 Phát
               </button>
-              <button 
+              <button
                 onClick={() => navigate(`/movie/${featuredMovie.slug}`)}
                 className="w-full sm:w-auto bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-6 md:px-8 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg transition flex justify-center items-center gap-2"
               >
@@ -332,35 +336,37 @@ const Home = () => {
       ) : currentFilter.type === 'home' ? (
         <div className="max-w-[1600px] mx-auto overflow-hidden">
           {watchHistory.length > 0 && (
-            <MovieCarousel title="⏱️ Tiếp Tục Xem" movies={watchHistory} isContinueWatching={true} />
+            <MovieCarousel title="Tiếp Tục Xem" movies={watchHistory} isContinueWatching={true} />
           )}
           {user?.favorites?.length > 0 && (
-            <MovieCarousel title="📌 Danh Sách Của Tôi" movies={user.favorites} />
+            <MovieCarousel title="Danh Sách Của Tôi" movies={user.favorites} />
           )}
-          <MovieCarousel title="🔥 Top Thịnh Hành" movies={homeData.trending} />
-          <MovieCarousel title="📺 Phim Bộ Đang Hot" movies={homeData.series} />
-          <MovieCarousel title="🎬 Phim Lẻ Mới Nhất" movies={homeData.movies} />
-          <MovieCarousel title="🐼 Hoạt Hình & Anime" movies={homeData.anime} />
+          <MovieCarousel title="Top Thịnh Hành" movies={homeData.trending} />
+          <MovieCarousel title="Phim Sắp Chiếu (Trailer)" movies={homeData.upcoming} />
+          <MovieCarousel title="Phim Bộ Đang Hot" movies={homeData.series} />
+          <MovieCarousel title="TV Shows & Truyền Hình" movies={homeData.tvshows} />
+          <MovieCarousel title="Phim Lẻ Mới Nhất" movies={homeData.movies} />
+          <MovieCarousel title="Hoạt Hình & Anime" movies={homeData.anime} />
         </div>
       ) : (
         /* Grid View for Search/Filters */
         <div className="max-w-[1400px] mx-auto px-6">
           <h3 className="text-xl md:text-2xl font-bold mb-6 text-gray-100">{currentFilter.name}</h3>
-          
+
           {movies.length === 0 ? (
             <div className="text-center text-gray-500 py-20 text-lg">Không có phim nào phù hợp.</div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 mb-12">
               {movies.map((movie) => (
-                <div 
-                  key={movie._id} 
+                <div
+                  key={movie._id}
                   className="cursor-pointer group relative rounded-md overflow-hidden transition-all duration-300 transform hover:scale-110 hover:z-20 shadow-none hover:shadow-2xl hover:shadow-black"
                   onClick={() => createRoom(movie.slug, 'ophim')}
                 >
                   <div className="aspect-[2/3] w-full bg-gray-800">
-                    <img 
-                      src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`} 
-                      alt={movie.name} 
+                    <img
+                      src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`}
+                      alt={movie.name}
                       className="w-full h-full object-cover"
                       onError={(e) => { e.target.src = 'https://via.placeholder.com/200x300?text=No+Image' }}
                     />
@@ -380,12 +386,12 @@ const Home = () => {
           {/* Pagination */}
           {totalPages > 1 && (
             <div className="flex justify-center items-center gap-6 mt-8 border-t border-gray-800 pt-8">
-              <button 
+              <button
                 disabled={currentPage === 1}
-                onClick={() => { 
+                onClick={() => {
                   searchParams.set('page', currentPage - 1);
                   setSearchParams(searchParams);
-                  window.scrollTo({ top: 0, behavior: 'smooth' }); 
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className="text-gray-400 hover:text-white disabled:opacity-30 transition font-bold"
               >
@@ -394,12 +400,12 @@ const Home = () => {
               <span className="text-sm font-semibold text-gray-500">
                 Trang <span className="text-white">{currentPage}</span> trên {totalPages}
               </span>
-              <button 
+              <button
                 disabled={currentPage === totalPages}
-                onClick={() => { 
+                onClick={() => {
                   searchParams.set('page', currentPage + 1);
                   setSearchParams(searchParams);
-                  window.scrollTo({ top: 0, behavior: 'smooth' }); 
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className="text-gray-400 hover:text-white disabled:opacity-30 transition font-bold"
               >
