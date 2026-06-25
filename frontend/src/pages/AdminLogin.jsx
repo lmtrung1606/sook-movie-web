@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import axios from 'axios';
+import apiClient from '../utils/apiClient';
 import { toast } from 'react-hot-toast';
 
 const AdminLogin = () => {
@@ -13,10 +13,9 @@ const AdminLogin = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/admin/login`, { username, password });
-      // Lưu vào sessionStorage (KHÔNG phải localStorage) → tách biệt hoàn toàn với User session
-      // sessionStorage sẽ bị xóa khi đóng tab/trình duyệt
-      sessionStorage.setItem('adminToken', res.data.token);
+      const res = await apiClient.post('/api/admin/login', { username, password });
+      // Lưu adminUsername vào sessionStorage để hiển thị, cookie (admin_token) tự động lưu
+      sessionStorage.setItem('adminUsername', res.data.username);
       sessionStorage.setItem('adminUsername', res.data.username);
       toast.success('Đăng nhập Admin thành công!');
       navigate('/admin');

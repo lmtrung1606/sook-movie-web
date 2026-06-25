@@ -66,12 +66,14 @@ module.exports = (io) => {
   io.forceCloseRoom = (roomId) => {
     if (!activeRooms[roomId]) return false;
     // Thông báo cho tất cả client trong phòng
-    io.to(roomId).emit('notification', {
-      type: 'host',
+    io.to(roomId).emit('room-closed', {
       message: '⚠️ Phòng đã bị đóng bởi Admin'
     });
-    // Ngắt kết nối socket khỏi room
-    io.in(roomId).socketsLeave(roomId);
+    
+    // Đợi 500ms để đảm bảo event room-closed được gửi đi trước khi kick socket
+    setTimeout(() => {
+      io.in(roomId).socketsLeave(roomId);
+    }, 500);
     delete activeRooms[roomId];
     console.log(`🔨 Admin đã force đóng phòng ${roomId}`);
     return true;

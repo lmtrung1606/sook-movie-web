@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import axios from 'axios';
+import apiClient from '../utils/apiClient';
 import { toast } from 'react-hot-toast';
 
 const Register = () => {
@@ -16,7 +16,7 @@ const Register = () => {
     }
     setLoading(true);
     try {
-      const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/auth/register`, { username, password });
+      const res = await apiClient.post('/api/auth/register', { username, password });
       toast.success(res.data.message || 'Đăng ký thành công!');
       navigate('/login');
     } catch (err) {

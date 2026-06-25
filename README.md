@@ -1,37 +1,70 @@
-# Sook Co-watching Movie Platform 🍿
+# Sook Movie Web 🍿
 
-Một nền tảng xem phim trực tuyến đồng bộ thời gian thực (Co-watching) dành cho cặp đôi hoặc nhóm bạn bè, được thiết kế với giao diện chuẩn rạp phim (Netflix-style).
+Sook là một nền tảng xem phim trực tuyến thời gian thực (Co-watching) cho phép bạn xem chung với bạn bè, người yêu, hoặc gia đình một cách đồng bộ hoàn hảo. Với giao diện mang đậm phong cách cao cấp (Netflix-style), Sook đem lại trải nghiệm giải trí trọn vẹn nhất.
 
 ## 🚀 Tính năng nổi bật (Features)
-- **Đồng bộ thời gian thực (Real-time Sync):** Tự động đồng bộ các thao tác Play, Pause, Seek video giữa các máy tính với nhau qua WebSocket. Xử lý triệt để tình trạng vô hạn vòng lặp (infinite loop) nhờ cờ `isProgrammatic`.
-- **Trải nghiệm phim ảnh (Movie API):** Tích hợp trực tiếp OPhim API (`v1/api`), hiển thị hàng ngàn bộ phim đa dạng Thể Loại, Quốc Gia. Hỗ trợ thanh tìm kiếm (Search), phân trang (Pagination).
-- **Giao diện đẳng cấp (Netflix UI):** Sử dụng Tailwind CSS tạo hiệu ứng Dark Mode sâu (`#141414`), thẻ phim scale khi hover, thanh điều hướng trong suốt.
-- **Tính năng trong phòng (Room):**
-  - Giới hạn 2 người / phòng.
-  - Box Chat thời gian thực.
-  - Nút **Thả Tim (Reaction)** với hiệu ứng bay lên màn hình sinh động.
-  - Tính năng **Chọn Tập Phim** ngay trong phòng chiếu.
-- **Hỗ trợ link tự do (Custom Links):** Người dùng có thể tự dán link YouTube (.mp4) hoặc HLS stream (.m3u8) để xem chung với bạn bè.
+
+### 1. Nền tảng Xem Chung Thời Gian Thực (Real-time Co-watching)
+- **Đồng bộ hóa (Sync):** Tự động đồng bộ các thao tác `Play`, `Pause`, `Seek` và chuyển tập giữa các người xem trong phòng thông qua **Socket.io**.
+- **Chống vô hạn vòng lặp:** Xử lý triệt để hiện tượng infinite loop (ping-pong effect) giữa các máy tính khi có nhiều người cùng thao tác.
+- **Phân quyền (Host/Guest):** Người tạo phòng (Host) nắm quyền kiểm soát chính, có thể thiết lập chế độ "Chỉ Host mới được thao tác" để tránh bị loạn.
+
+### 2. Giao Tiếp & Kết Nối (Social & Interactive)
+- **Sảnh chờ (Lobby):** Khu vực chung để mọi người giao lưu, tìm phòng Public đang mở hoặc rủ rê xem chung.
+- **Phòng Public / Private:** Hỗ trợ tạo phòng riêng tư yêu cầu mật khẩu.
+- **Live Chat & Giphy:** Chat thời gian thực trong phòng, tích hợp tìm kiếm ảnh động GIF từ **Giphy API**.
+- **Tương tác (Reaction):** Nút thả tim bay lơ lửng trên màn hình để thể hiện cảm xúc khi xem các cảnh cao trào.
+
+### 3. Kho Nội Dung Khổng Lồ
+- **OPhim API & OMDB/IMDB:** Lấy dữ liệu tự động từ nguồn OPhim, kết hợp với điểm số IMDB, thông tin Diễn viên (Cast) và Đạo diễn từ OMDB.
+- **Tìm kiếm thông minh (Auto-suggest):** Gợi ý kết quả tìm kiếm ngay khi đang gõ phím.
+- **Lưu lịch sử xem (Watch History):** Tự động lưu lại tiến trình xem (Tập đang xem, Số phút đang dừng) vào Profile cá nhân để tiếp tục xem bất cứ lúc nào.
+- **Xem cá nhân (Solo Watch):** Tính năng theo dõi dành cho những ai chỉ muốn "cày" phim một mình.
+
+### 4. Admin Dashboard (Trạm Chỉ Huy)
+- Hệ thống quản lý dành riêng cho Admin với biểu đồ và số liệu thống kê (Metrics).
+- **Quản lý Users:** Xem danh sách, đăng ký mới, phân quyền và khóa tài khoản.
+- **Quản lý Rooms:** Theo dõi các phòng đang hoạt động và có quyền **Ép đóng phòng (Force Close)** nếu vi phạm.
+
+### 5. Giao Diện (UI/UX)
+- Giao diện chuẩn **Netflix** với Dark Mode sâu (nền `#0d0d0d`).
+- SEO Meta Tags động tối ưu hóa trải nghiệm tìm kiếm (`react-helmet-async`).
+- Các chỉ số thiết kế với phong cách Glassmorphism, Gradient Glowing sang trọng.
 
 ## 🛠️ Công nghệ sử dụng (Tech Stack)
-- **Frontend:** React.js (Vite), Tailwind CSS v4, React-Player (cho YouTube/MP4), HLS.js (Native video xử lý m3u8), React Router DOM.
-- **Backend:** Node.js, Express.js.
-- **Real-time:** Socket.io.
+
+### Frontend
+- **Framework:** React.js (Vite)
+- **Styling:** Tailwind CSS v4
+- **Routing:** React Router DOM
+- **Player:** Hls.js (xử lý luồng `.m3u8`) & React-Player
+- **State/SEO:** Context API, React-Helmet-Async
+
+### Backend
+- **Runtime:** Node.js
+- **Framework:** Express.js
+- **Database:** MongoDB (Mongoose)
+- **Authentication:** JWT (JSON Web Tokens), bcryptjs
+- **Real-time:** Socket.io
 
 ## 📦 Hướng dẫn cài đặt (Installation)
 
 Dự án được chia làm 2 phần độc lập: Frontend và Backend. Cần chạy cả 2 để hệ thống hoạt động.
 
-### 1. Khởi động Backend (Socket Server)
+### 1. Cấu hình Môi trường (.env)
+- **Backend:** Tạo file `backend/.env` chứa các biến: `PORT=5000`, `MONGO_URI=your_mongodb_url`, `JWT_SECRET=your_secret`.
+- **Frontend:** Tạo file `frontend/.env` chứa các biến: `VITE_API_URL=http://localhost:5000`, `VITE_OMDB_API_KEY=your_key`, `VITE_GIPHY_API_KEY=your_key`.
+
+### 2. Khởi động Backend (Socket & API Server)
 Mở terminal 1, di chuyển vào thư mục `backend`:
 ```bash
 cd backend
 npm install
-node server.js
+npm start
 ```
 Server sẽ chạy tại `http://localhost:5000`.
 
-### 2. Khởi động Frontend (Giao diện React)
+### 3. Khởi động Frontend (Giao diện React)
 Mở terminal 2, di chuyển vào thư mục `frontend`:
 ```bash
 cd frontend
@@ -39,12 +72,3 @@ npm install
 npm run dev
 ```
 Giao diện sẽ chạy tại `http://localhost:5173`.
-
-## 💡 Lưu ý quan trọng cho Antigravity (Context)
-Dự án này đã hoàn thiện **Giai đoạn 1 (Core MVP)** và **Giai đoạn 2 (UI/UX Netflix)**.
-Các thành phần chính:
-- `Home.jsx`: Nơi gọi API, lọc phim, tìm kiếm, có Hero Banner siêu bự.
-- `MovieDetail.jsx`: Trang chi tiết hiển thị tóm tắt, diễn viên, điểm số.
-- `Room.jsx`: Quản lý logic phòng, danh sách tập phim, đồng bộ.
-- `VideoPlayer.jsx`: Tách biệt HLS/ReactPlayer, xử lý buffering.
-- `socketHandler.js` (Backend): Các event `play`, `pause`, `seek`, `change-episode`, `reaction`, `chat-message`.

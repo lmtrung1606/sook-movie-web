@@ -1,6 +1,6 @@
 import React, { useState, useContext } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import axios from 'axios';
+import apiClient from '../utils/apiClient';
 import { AuthContext } from '../context/AuthContext';
 import { toast } from 'react-hot-toast';
 
@@ -19,8 +19,8 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/auth/login`, { username, password });
-      login(res.data.user, res.data.token);
+      const res = await apiClient.post('/api/auth/login', { username, password });
+      login(res.data.user); // Cookie handled automatically
       toast.success('Đăng nhập thành công!');
       navigate(from, { replace: true });
     } catch (err) {

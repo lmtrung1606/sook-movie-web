@@ -19,7 +19,20 @@ exports.login = (req, res) => {
     { expiresIn: '2h' }
   );
 
-  res.json({ token, username: adminUsername, expiresIn: '2 giờ' });
+  res.cookie('admin_token', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    maxAge: 2 * 60 * 60 * 1000 // 2 hours
+  });
+
+  res.json({ username: adminUsername, expiresIn: '2 giờ' });
+};
+
+// POST /api/admin/logout
+exports.logout = (req, res) => {
+  res.clearCookie('admin_token');
+  res.json({ message: 'Đăng xuất admin thành công' });
 };
 
 // GET /api/admin/stats

@@ -18,4 +18,9 @@ router.post('/login', authController.login);
 // @access  Private
 router.get('/me', auth, authController.me);
 
+// @route   POST api/auth/logout
+// @desc    Logout user
+// @access  Public
+router.post('/logout', authController.logout);
+
 module.exports = router;

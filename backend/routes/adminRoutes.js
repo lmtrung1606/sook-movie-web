@@ -5,6 +5,7 @@ const adminAuth = require('../middleware/adminAuthMiddleware');
 
 // === PUBLIC (không cần auth) ===
 router.post('/login', adminController.login);
+router.post('/logout', adminController.logout);
 
 // === PROTECTED (phải có admin token) ===
 router.get('/stats', adminAuth, adminController.getStats);

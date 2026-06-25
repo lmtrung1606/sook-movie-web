@@ -117,6 +117,15 @@ const Room = () => {
     socket.on('user-joined', onUserJoined);
     socket.on('user-left', onUserLeft);
     socket.on('change-episode', onChangeEpisode);
+    
+    // Xử lý khi Admin force close phòng
+    const onRoomClosed = (data) => {
+      toast.error(data.message || 'Phòng đã bị đóng', { duration: 4000, icon: '🛑' });
+      setTimeout(() => {
+        window.location.href = '/';
+      }, 3000);
+    };
+    socket.on('room-closed', onRoomClosed);
     socket.on('notification', onNotification);
     socket.on('host-changed', onHostChanged);
     socket.on('host-only', onHostOnly);
@@ -148,6 +157,7 @@ const Room = () => {
       socket.off('user-joined', onUserJoined);
       socket.off('user-left', onUserLeft);
       socket.off('change-episode', onChangeEpisode);
+      socket.off('room-closed', onRoomClosed);
       socket.off('notification', onNotification);
       socket.off('host-changed', onHostChanged);
       socket.off('host-only', onHostOnly);

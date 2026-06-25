@@ -1,5 +1,5 @@
 import { createContext, useState, useEffect } from 'react';
-import axios from 'axios';
+import apiClient from '../utils/apiClient';
 
 export const AuthContext = createContext();
 
@@ -7,28 +7,24 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
     const savedUser = localStorage.getItem('user');
-    if (token && savedUser) {
+    if (savedUser) {
       setUser(JSON.parse(savedUser));
       
-      // Verify token and user existence with backend
-      axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/me`, {
-        headers: { 'x-auth-token': token }
-      }).then(res => {
-        setUser(res.data);
-        localStorage.setItem('user', JSON.stringify(res.data));
-      }).catch(err => {
-        console.error('Invalid token or user deleted', err);
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        setUser(null);
-      });
+      // Verify user existence with backend (cookie will be sent automatically)
+      apiClient.get('/api/auth/me')
+        .then(res => {
+          setUser(res.data);
+          localStorage.setItem('user', JSON.stringify(res.data));
+        }).catch(err => {
+          console.error('Invalid token or user deleted', err);
+          localStorage.removeItem('user');
+          setUser(null);
+        });
     }
   }, []);
 
-  const login = (userData, token) => {
-    localStorage.setItem('token', token);
+  const login = (userData) => {
     localStorage.setItem('user', JSON.stringify(userData));
     setUser(userData);
   };
@@ -41,10 +37,7 @@ export const AuthProvider = ({ children }) => {
 
   const toggleFavorite = async (movieData) => {
     try {
-      const token = localStorage.getItem('token');
-      const res = await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/users/favorites`, movieData, {
-        headers: { 'x-auth-token': token }
-      });
+      const res = await apiClient.post('/api/users/favorites', movieData);
       const updatedUser = { ...user, favorites: res.data.favorites };
       setUser(updatedUser);
       localStorage.setItem('user', JSON.stringify(updatedUser));
@@ -55,8 +48,12 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const logout = () => {
-    localStorage.removeItem('token');
+  const logout = async () => {
+    try {
+      await apiClient.post('/api/auth/logout');
+    } catch (err) {
+      console.error('Logout error', err);
+    }
     localStorage.removeItem('user');
     setUser(null);
   };

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import axios from 'axios';
+import apiClient from '../utils/apiClient';
 
 const Lobby = () => {
   const navigate = useNavigate();
@@ -9,7 +9,7 @@ const Lobby = () => {
 
   const fetchRooms = async () => {
     try {
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/rooms`);
+      const res = await apiClient.get('/api/rooms');
       setRooms(res.data);
     } catch (err) {
       console.error('Lỗi tải danh sách phòng:', err);

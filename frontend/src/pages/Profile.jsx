@@ -1,7 +1,7 @@
 import React, { useState, useContext, useEffect } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
-import axios from 'axios';
+import apiClient from '../utils/apiClient';
 import { toast } from 'react-hot-toast';
 
 const AVATAR_STYLES = ['avataaars', 'bottts', 'adventurer', 'fun-emoji', 'micah'];
@@ -42,10 +42,8 @@ const Profile = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const res = await axios.put(`${import.meta.env.VITE_API_URL}/api/users/profile`, 
-        { displayName, avatarUrl: selectedAvatar },
-        { headers: { 'x-auth-token': token } }
+      const res = await apiClient.put('/api/users/profile', 
+        { displayName, avatarUrl: selectedAvatar }
       );
       updateProfile(res.data);
       toast.success('Cập nhật hồ sơ thành công!');

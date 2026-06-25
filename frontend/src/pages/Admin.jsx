@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import apiClient from '../utils/apiClient';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -25,14 +25,7 @@ const TABS = [
   { key: 'rooms', label: '🎬 Phòng chiếu' },
 ];
 
-// Helper: tạo axios instance có gắn admin token từ sessionStorage
-const adminApi = () => {
-  const token = sessionStorage.getItem('adminToken');
-  return axios.create({
-    baseURL: `${import.meta.env.VITE_API_URL}/api/admin`,
-    headers: { 'x-admin-token': token }
-  });
-};
+// Admin requests will automatically send HttpOnly admin_token cookie
 
 const Admin = () => {
   const navigate = useNavigate();
@@ -50,25 +43,27 @@ const Admin = () => {
   const [allRooms, setAllRooms] = useState([]);
   const [roomsLoading, setRoomsLoading] = useState(false);
 
-  // Kiểm tra admin đã login chưa
   useEffect(() => {
-    const token = sessionStorage.getItem('adminToken');
-    if (!token) {
+    const adminUser = sessionStorage.getItem('adminUsername');
+    if (!adminUser) {
       navigate('/admin/login', { replace: true });
     }
   }, [navigate]);
 
   const handleAuthError = (err) => {
     if (err.response?.status === 401 || err.response?.status === 403) {
-      sessionStorage.removeItem('adminToken');
       sessionStorage.removeItem('adminUsername');
       toast.error('Phiên admin hết hạn, vui lòng đăng nhập lại');
       navigate('/admin/login', { replace: true });
     }
   };
 
-  const handleLogout = () => {
-    sessionStorage.removeItem('adminToken');
+  const handleLogout = async () => {
+    try {
+      await apiClient.post('/api/admin/logout');
+    } catch (err) {
+      console.error('Logout error', err);
+    }
     sessionStorage.removeItem('adminUsername');
     toast.success('Đã đăng xuất Admin');
     navigate('/admin/login', { replace: true });
@@ -76,7 +71,7 @@ const Admin = () => {
 
   const fetchStats = async () => {
     try {
-      const res = await adminApi().get('/stats');
+      const res = await apiClient.get('/api/admin/stats');
       setStats(res.data);
     } catch (err) {
       handleAuthError(err);
@@ -87,7 +82,7 @@ const Admin = () => {
   const fetchUsers = useCallback(async () => {
     setUsersLoading(true);
     try {
-      const res = await adminApi().get(`/users?page=${userPage}&limit=10&search=${userSearch}`);
+      const res = await apiClient.get(`/api/admin/users?page=${userPage}&limit=10&search=${userSearch}`);
       setUsers(res.data.users);
       setUserTotal(res.data.total);
       setUserTotalPages(res.data.totalPages);
@@ -100,7 +95,7 @@ const Admin = () => {
   const fetchRooms = async () => {
     setRoomsLoading(true);
     try {
-      const res = await adminApi().get('/rooms');
+      const res = await apiClient.get('/api/admin/rooms');
       setAllRooms(res.data);
     } catch (err) {
       handleAuthError(err);
@@ -111,7 +106,7 @@ const Admin = () => {
   const handleDeleteUser = async (userId, username) => {
     if (!confirm(`Bạn có chắc muốn xóa user "${username}"? Hành động này không thể hoàn tác.`)) return;
     try {
-      const res = await adminApi().delete(`/users/${userId}`);
+      const res = await apiClient.delete(`/api/admin/users/${userId}`);
       toast.success(res.data.message);
       fetchUsers();
       fetchStats();
@@ -124,7 +119,7 @@ const Admin = () => {
   const handleForceCloseRoom = async (roomId) => {
     if (!confirm(`Đóng phòng "${roomId}"? Tất cả người trong phòng sẽ bị ngắt kết nối.`)) return;
     try {
-      const res = await adminApi().delete(`/rooms/${roomId}`);
+      const res = await apiClient.delete(`/api/admin/rooms/${roomId}`);
       toast.success(res.data.message);
       fetchRooms();
       fetchStats();
@@ -243,13 +238,25 @@ const Admin = () => {
         {/* ===================== TAB: DASHBOARD ===================== */}
         {activeTab === 'dashboard' && (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-10">
-              <StatCard icon="👥" label="Tổng người dùng" value={stats.totalUsers} sub="Tài khoản đã đăng ký" color="red" />
-              <StatCard icon="🎬" label="Phòng hoạt động" value={stats.totalActiveRooms} sub="Đang chiếu chung" color="green" />
-              <StatCard icon="🟢" label="Người trong phòng" value={stats.totalOnlineUsers} sub="Đang xem chung" color="blue" />
-              <StatCard icon="🌐" label="Phòng công khai" value={publicRoomCount} sub="Trên Sảnh chờ" color="yellow" />
-              <StatCard icon="👤" label="Đang xem Solo" value={stats.soloWatchers || 0} sub="Xem cá nhân" color="blue" />
-              <StatCard icon="🎞️" label="Phim chiếu Solo" value={stats.soloMovies || 0} sub="Phim đang được xem" color="red" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-10">
+              <StatCard 
+                icon={<svg className="w-5 h-5 text-current" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} 
+                label="Người dùng" value={stats.totalUsers} sub="Tài khoản đã đăng ký" color="red" />
+              <StatCard 
+                icon={<svg className="w-5 h-5 text-current" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" /></svg>} 
+                label="Phòng hoạt động" value={stats.totalActiveRooms} sub="Đang chiếu chung" color="green" />
+              <StatCard 
+                icon={<svg className="w-5 h-5 text-current" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>} 
+                label="Xem chung" value={stats.totalOnlineUsers} sub="Người trong phòng" color="blue" />
+              <StatCard 
+                icon={<svg className="w-5 h-5 text-current" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" /></svg>} 
+                label="Sảnh chờ" value={publicRoomCount} sub="Phòng công khai" color="yellow" />
+              <StatCard 
+                icon={<svg className="w-5 h-5 text-current" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>} 
+                label="Xem cá nhân" value={stats.soloWatchers || 0} sub="Người đang xem Solo" color="purple" />
+              <StatCard 
+                icon={<svg className="w-5 h-5 text-current" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>} 
+                label="Phim Solo" value={stats.soloMovies || 0} sub="Số phim đang phát" color="red" />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
@@ -430,15 +437,28 @@ const Admin = () => {
 };
 
 const StatCard = ({ icon, label, value, sub, color }) => {
-  const bgMap = { red: 'bg-[#E50914]/10', green: 'bg-green-500/10', blue: 'bg-blue-500/10', yellow: 'bg-yellow-500/10' };
+  const themeMap = {
+    red: { bg: 'from-[#E50914]/10 to-[#E50914]/0', text: 'text-[#E50914]', iconBg: 'bg-[#E50914]/20', border: 'border-[#E50914]/30', shadow: 'shadow-[#E50914]/10' },
+    green: { bg: 'from-green-500/10 to-green-500/0', text: 'text-green-500', iconBg: 'bg-green-500/20', border: 'border-green-500/30', shadow: 'shadow-green-500/10' },
+    blue: { bg: 'from-blue-500/10 to-blue-500/0', text: 'text-blue-500', iconBg: 'bg-blue-500/20', border: 'border-blue-500/30', shadow: 'shadow-blue-500/10' },
+    yellow: { bg: 'from-yellow-500/10 to-yellow-500/0', text: 'text-yellow-500', iconBg: 'bg-yellow-500/20', border: 'border-yellow-500/30', shadow: 'shadow-yellow-500/10' },
+    purple: { bg: 'from-purple-500/10 to-purple-500/0', text: 'text-purple-500', iconBg: 'bg-purple-500/20', border: 'border-purple-500/30', shadow: 'shadow-purple-500/10' },
+  };
+  const theme = themeMap[color] || themeMap.red;
+
   return (
-    <div className="bg-[#1a1a1a] border border-gray-800/50 rounded-xl p-6 hover:border-gray-700 transition">
-      <div className="flex items-center justify-between mb-4">
-        <span className="text-gray-500 text-sm font-medium">{label}</span>
-        <span className={`w-10 h-10 rounded-lg ${bgMap[color]} flex items-center justify-center text-lg`}>{icon}</span>
+    <div className={`relative overflow-hidden bg-gradient-to-br bg-[#141414] ${theme.bg} border ${theme.border} rounded-2xl p-5 hover:scale-[1.02] transition-transform duration-300 shadow-xl ${theme.shadow} group`}>
+      <div className={`absolute -right-6 -top-6 w-24 h-24 rounded-full ${theme.iconBg} blur-2xl group-hover:scale-150 transition-transform duration-700 pointer-events-none`}></div>
+      <div className="flex items-start justify-between mb-4">
+        <span className="text-gray-400 text-xs font-semibold uppercase tracking-widest z-10 relative">{label}</span>
+        <span className={`w-8 h-8 rounded-lg bg-[#0d0d0d] border ${theme.border} flex items-center justify-center text-sm z-10 relative shadow-inner ${theme.text}`}>
+          {icon}
+        </span>
       </div>
-      <p className="text-4xl font-black text-white">{value}</p>
-      <p className="text-xs text-gray-600 mt-2">{sub}</p>
+      <div className="mt-2 relative z-10">
+        <p className={`text-3xl md:text-4xl font-black ${theme.text} drop-shadow-md tracking-tighter`}>{value}</p>
+        <p className="text-[10px] text-gray-500 mt-1 uppercase tracking-wider">{sub}</p>
+      </div>
     </div>
   );
 };
