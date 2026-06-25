@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-const MovieCarousel = ({ title, movies, isContinueWatching }) => {
+const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
   const scrollRef = useRef(null);
   const navigate = useNavigate();
 
@@ -41,6 +41,20 @@ const MovieCarousel = ({ title, movies, isContinueWatching }) => {
               className="flex-none w-[140px] sm:w-[160px] md:w-[180px] lg:w-[200px] cursor-pointer group/item relative rounded-md overflow-hidden transition-transform duration-300 hover:scale-105 hover:z-20 shadow-none hover:shadow-2xl snap-start"
               onClick={() => navigate(isContinueWatching ? `/watch/${movie.slug}` : `/movie/${movie.slug}`)}
             >
+              {isContinueWatching && onRemoveItem && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemoveItem(movie.slug);
+                  }}
+                  className="absolute top-2 right-2 z-50 w-6 h-6 bg-black/50 hover:bg-[#E50914] text-white rounded-full flex items-center justify-center opacity-0 group-hover/item:opacity-100 transition-all duration-200 backdrop-blur-sm shadow-md"
+                  title="Xóa khỏi danh sách"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              )}
               <div className="aspect-[2/3] w-full bg-gray-800 relative">
                 <img 
                   src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`} 

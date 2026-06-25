@@ -58,6 +58,21 @@ const Home = () => {
     }
   }, [filterType, filterSlug, user]);
 
+  const handleRemoveHistory = (slug) => {
+    if (!user) return;
+    try {
+      const historyStr = localStorage.getItem(`watchHistory_${user.username}`);
+      if (historyStr) {
+        let history = JSON.parse(historyStr);
+        history = history.filter(movie => movie.slug !== slug);
+        localStorage.setItem(`watchHistory_${user.username}`, JSON.stringify(history));
+        setWatchHistory(history);
+      }
+    } catch (e) {
+      console.error('Error removing history', e);
+    }
+  };
+
   useEffect(() => {
     const fetchFilters = async () => {
       try {
@@ -336,7 +351,7 @@ const Home = () => {
       ) : currentFilter.type === 'home' ? (
         <div className="max-w-[1600px] mx-auto overflow-hidden">
           {watchHistory.length > 0 && (
-            <MovieCarousel title="Tiếp Tục Xem" movies={watchHistory} isContinueWatching={true} />
+            <MovieCarousel title="Tiếp Tục Xem" movies={watchHistory} isContinueWatching={true} onRemoveItem={handleRemoveHistory} />
           )}
           {user?.favorites?.length > 0 && (
             <MovieCarousel title="Danh Sách Của Tôi" movies={user.favorites} />
