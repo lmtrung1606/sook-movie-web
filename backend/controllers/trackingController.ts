@@ -6,7 +6,7 @@ export const trackVisit = async (req, res) => {
     
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown IP';
     const userAgent = req.headers['user-agent'] || 'Unknown Device';
-    const clientIp = Array.isArray(ip) ? ip[0] : ip;
+    const clientIp = (Array.isArray(ip) ? ip[0] : ip).split(',')[0].trim();
     const clientUsername = username || 'Guest';
 
     // Chỉ đếm 1 IP mỗi ngày
