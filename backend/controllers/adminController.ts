@@ -1,4 +1,5 @@
 import User from '../models/User';
+import VisitLog from '../models/VisitLog';
 import jwt from 'jsonwebtoken';
 
 // POST /api/admin/login — Admin đăng nhập (tách biệt hoàn toàn khỏi User)
@@ -80,6 +81,18 @@ export const getStats = async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(5);
 
+    // Get Tracking Stats
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const todayVisits = await VisitLog.countDocuments({ visitedAt: { $gte: today } });
+    const todayGuestVisits = await VisitLog.countDocuments({ visitedAt: { $gte: today }, username: 'Guest' });
+    const todayMemberVisits = todayVisits - todayGuestVisits;
+
+    const recentVisits = await VisitLog.find()
+      .sort({ visitedAt: -1 })
+      .limit(30);
+
     res.json({
       totalUsers,
       totalActiveRooms,
@@ -88,7 +101,13 @@ export const getStats = async (req, res) => {
       soloMovies: soloStats.movies,
       publicRooms: activeRooms,
       registrationChart: { labels, data },
-      recentUsers
+      recentUsers,
+      visitStats: {
+        todayTotal: todayVisits,
+        todayGuests: todayGuestVisits,
+        todayMembers: todayMemberVisits
+      },
+      recentVisits
     });
   } catch (error) {
     console.error('Admin stats error:', error);
