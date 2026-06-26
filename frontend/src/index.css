@@ -9,6 +9,13 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Fix white overscroll (rubber-banding) background on mobile devices */
+@media (max-width: 768px) {
+  html, body {
+    background-color: #141414;
+  }
+}
+
 /* Global Custom Scrollbar for Premium Netflix-like UI */
 ::-webkit-scrollbar {
   width: 10px;
