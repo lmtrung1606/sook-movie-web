@@ -13,21 +13,25 @@ import roomRoutes  from './routes/roomRoutes';
 import adminRoutes  from './routes/adminRoutes';
 const app = express();
 
+const isLocalOrigin = (origin: string) => {
+  return /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+|172\.(1[6-9]|2[0-9]|3[0-1])\.\d+\.\d+):\d+$/.test(origin);
+};
+
 const allowedOrigins = [
-  'http://localhost:5173',
   'https://sook-movie-web.vercel.app',
   process.env.FRONTEND_URL
-].filter(Boolean);
+].filter(Boolean) as string[];
+
+const verifyOrigin = (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+  if (!origin || allowedOrigins.includes(origin) || isLocalOrigin(origin)) {
+    callback(null, true);
+  } else {
+    callback(new Error('Not allowed by CORS'));
+  }
+};
 
 app.use(cors({
-  origin: function (origin, callback) {
-    // allow requests with no origin (like mobile apps or curl requests)
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
+  origin: verifyOrigin,
   credentials: true
 }));
 app.use(helmet());
@@ -49,7 +53,7 @@ app.use('/api/admin', adminRoutes);
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: allowedOrigins,
+    origin: verifyOrigin as any,
     methods: ['GET', 'POST'],
     credentials: true
   }
