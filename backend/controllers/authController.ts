@@ -1,6 +1,6 @@
-import User  from '../models/User';
-import bcrypt  from 'bcryptjs';
-import jwt  from 'jsonwebtoken';
+import User from '../models/User';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 
 // Register
 export const register = async (req, res) => {
@@ -69,7 +69,7 @@ export const login = async (req, res) => {
       { expiresIn: '7d' },
       (err, token) => {
         if (err) throw err;
-        
+
         // Set HttpOnly cookie
         res.cookie('token', token, {
           httpOnly: true,

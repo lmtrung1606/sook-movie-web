@@ -53,14 +53,22 @@ const MovieDetail = () => {
   const handleConfirmCreate = () => {
     const roomId = Math.random().toString(36).substring(2, 8);
     const posterUrl = movie.poster_url || movie.thumb_url || '';
+    
+    // Only non-sensitive data goes to URL
     const params = new URLSearchParams({
       slug,
       movieName: movie.name || '',
-      moviePoster: posterUrl,
-      isHost: 'true',
-      ...(isPrivate && { isPrivate: 'true', roomPassword })
+      moviePoster: posterUrl
     });
-    navigate(`/room/${roomId}?${params.toString()}`);
+    
+    // Sensitive data goes to memory state to prevent URL leakage
+    navigate(`/room/${roomId}?${params.toString()}`, {
+      state: {
+        isHost: true,
+        isPrivate: isPrivate,
+        roomPassword: roomPassword
+      }
+    });
   };
 
   const isFavorite = user?.favorites?.some(f => f.slug === slug);
@@ -198,7 +206,10 @@ const MovieDetail = () => {
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[100] backdrop-blur-sm">
           <div className="bg-[#1a1a1a] border border-gray-700 rounded-xl p-8 w-full max-w-md shadow-2xl">
             <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
-              🎬 Tạo Phòng Xem Chung
+              <svg className="w-7 h-7 text-[#E50914]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
+              </svg>
+              Tạo Phòng Xem Chung
             </h2>
             <p className="text-gray-400 text-sm mb-6">Phim: <span className="text-white font-semibold">{movie.name}</span></p>
 
@@ -208,16 +219,22 @@ const MovieDetail = () => {
                 <button 
                   type="button"
                   onClick={() => { setIsPrivate(false); setRoomPassword(''); }}
-                  className={`flex-1 py-3 rounded-lg font-bold transition border ${!isPrivate ? 'bg-[#E50914] border-[#E50914] text-white' : 'bg-gray-800 border-gray-600 text-gray-400 hover:border-gray-400'}`}
+                  className={`flex-1 py-3 rounded-lg font-bold transition border flex items-center justify-center gap-2 ${!isPrivate ? 'bg-[#E50914] border-[#E50914] text-white' : 'bg-gray-800 border-gray-600 text-gray-400 hover:border-gray-400'}`}
                 >
-                  🌐 Công khai
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+                  </svg>
+                  Công khai
                 </button>
                 <button 
                   type="button"
                   onClick={() => setIsPrivate(true)}
-                  className={`flex-1 py-3 rounded-lg font-bold transition border ${isPrivate ? 'bg-[#E50914] border-[#E50914] text-white' : 'bg-gray-800 border-gray-600 text-gray-400 hover:border-gray-400'}`}
+                  className={`flex-1 py-3 rounded-lg font-bold transition border flex items-center justify-center gap-2 ${isPrivate ? 'bg-[#E50914] border-[#E50914] text-white' : 'bg-gray-800 border-gray-600 text-gray-400 hover:border-gray-400'}`}
                 >
-                  🔒 Riêng tư
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                  Riêng tư
                 </button>
               </div>
             </div>
@@ -236,19 +253,34 @@ const MovieDetail = () => {
               </div>
             )}
 
-            <div className="bg-[#333]/50 rounded-[4px] p-4 mb-6 text-sm text-gray-400 border border-gray-700/50">
-              <p>🍿 Mọi người trong phòng đều có thể điều khiển video</p>
-              <p className="mt-1">👥 Tối đa 3 người trong 1 phòng</p>
-              {!isPrivate && <p className="mt-1">📡 Phòng sẽ hiển thị ở <span className="text-white">Sảnh chờ</span> cho mọi người tham gia</p>}
+            <div className="bg-[#333]/50 rounded-[4px] p-4 mb-6 text-sm text-gray-400 border border-gray-700/50 space-y-2">
+              <div className="flex items-start gap-2">
+                <svg className="w-4 h-4 text-gray-300 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <p>Mọi người trong phòng đều có thể điều khiển video</p>
+              </div>
+              <div className="flex items-start gap-2">
+                <svg className="w-4 h-4 text-gray-300 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                <p>Tối đa 3 người trong 1 phòng</p>
+              </div>
+              {!isPrivate && (
+                <div className="flex items-start gap-2">
+                  <svg className="w-4 h-4 text-gray-300 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                  <p>Phòng sẽ hiển thị ở <span className="text-white">Sảnh chờ</span> cho mọi người tham gia</p>
+                </div>
+              )}
             </div>
 
             <div className="flex gap-3">
               <button 
                 onClick={handleConfirmCreate}
                 disabled={isPrivate && !roomPassword.trim()}
-                className="flex-1 bg-[#E50914] hover:bg-red-700 text-white font-bold py-3 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 bg-[#E50914] hover:bg-red-700 text-white font-bold py-3 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
-                ▶ Tạo phòng
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                Tạo phòng
               </button>
               <button 
                 onClick={() => setShowModal(false)}

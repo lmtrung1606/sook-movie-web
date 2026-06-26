@@ -10,7 +10,7 @@ export const AuthProvider = ({ children }) => {
     const savedUser = localStorage.getItem('user');
     if (savedUser) {
       setUser(JSON.parse(savedUser));
-      
+
       // Verify user existence with backend (cookie will be sent automatically)
       apiClient.get('/api/auth/me')
         .then(res => {

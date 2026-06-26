@@ -6,10 +6,11 @@ const Lobby = () => {
   const navigate = useNavigate();
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const fetchRooms = async () => {
+  const fetchRooms = async (query = searchQuery) => {
     try {
-      const res = await apiClient.get('/api/rooms');
+      const res = await apiClient.get(`/api/rooms?search=${encodeURIComponent(query)}`);
       setRooms(res.data);
     } catch (err) {
       console.error('Lỗi tải danh sách phòng:', err);
@@ -19,9 +20,15 @@ const Lobby = () => {
 
   useEffect(() => {
     fetchRooms();
-    const interval = setInterval(fetchRooms, 10000);
+    const interval = setInterval(() => fetchRooms(searchQuery), 10000);
     return () => clearInterval(interval);
-  }, []);
+  }, [searchQuery]);
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    setLoading(true);
+    fetchRooms(searchQuery);
+  };
 
   return (
     <div className="min-h-screen bg-[#141414] text-white">
@@ -33,12 +40,20 @@ const Lobby = () => {
           <Link to="/"><img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 object-contain hover:opacity-80 transition" /></Link>
           <div className="flex items-center gap-4">
             <button 
-              onClick={fetchRooms} 
+              onClick={() => { setLoading(true); fetchRooms(searchQuery); }} 
               className="text-gray-400 hover:text-white transition text-sm font-medium flex items-center gap-1.5 bg-[#333]/50 hover:bg-[#333] px-4 py-2 rounded-[4px]"
             >
-              🔄 Làm mới
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              Làm mới
             </button>
-            <Link to="/" className="text-gray-400 hover:text-white font-medium text-sm transition">← Trang chủ</Link>
+            <Link to="/" className="text-gray-400 hover:text-white font-medium text-sm transition flex items-center gap-1.5">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+              Trang chủ
+            </Link>
           </div>
         </nav>
 
@@ -46,7 +61,20 @@ const Lobby = () => {
           <h1 className="text-5xl md:text-6xl font-black mb-3 tracking-tight">
             Sảnh Chờ
           </h1>
-          <p className="text-gray-400 text-lg max-w-xl">Tìm một phòng đang chiếu phim để cùng xem với mọi người hoặc tạo phòng riêng cho mình.</p>
+          <p className="text-gray-400 text-lg max-w-xl mb-6">Tìm một phòng đang chiếu phim để cùng xem với mọi người hoặc tạo phòng riêng cho mình.</p>
+          
+          <form onSubmit={handleSearch} className="flex max-w-md bg-[#181818]/80 border border-gray-700 rounded overflow-hidden focus-within:border-[#E50914] transition-colors shadow-lg">
+            <input 
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Nhập chính xác mã phòng..."
+              className="flex-1 bg-transparent px-4 py-3 text-white focus:outline-none placeholder-gray-500"
+            />
+            <button type="submit" className="px-6 bg-[#E50914] hover:bg-red-700 text-white font-bold transition">
+              Tìm
+            </button>
+          </form>
         </div>
       </div>
 
@@ -68,7 +96,9 @@ const Lobby = () => {
         ) : rooms.length === 0 ? (
           <div className="text-center py-24">
             <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-[#333] flex items-center justify-center">
-              <span className="text-4xl">🎬</span>
+              <svg className="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
+              </svg>
             </div>
             <h3 className="text-2xl font-bold text-white mb-2">Chưa có phòng nào đang mở</h3>
             <p className="text-gray-500 mb-8 text-lg">Hãy là người đầu tiên tạo phòng xem chung!</p>
@@ -108,6 +138,12 @@ const Lobby = () => {
                     <span className={`w-1.5 h-1.5 rounded-full ${room.clientCount >= room.maxClients ? 'bg-red-300' : 'bg-green-300'} animate-pulse`}></span>
                     {room.clientCount}/{room.maxClients}
                   </div>
+                  
+                  {room.isPrivate && (
+                    <div className="absolute top-2 right-2 bg-black/70 p-1.5 rounded-full text-[#E50914] border border-gray-700 shadow-md">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                    </div>
+                  )}
                 </div>
 
                 {/* Info */}

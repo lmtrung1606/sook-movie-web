@@ -4,21 +4,39 @@ const activeRooms: Record<string, any> = {};
 const soloWatchers: Record<string, any> = {};
 
 export default (io) => {
-  // Hàm helper: Lấy danh sách phòng public
-  const getPublicRooms = () => {
-    return Object.entries(activeRooms)
-      .filter(([_, room]) => !room.isPrivate)
-      .map(([roomId, room]) => ({
-        roomId,
-        hostName: room.hostName,
-        hostAvatar: room.hostAvatar,
-        movieName: room.movieName,
-        movieSlug: room.movieSlug,
-        moviePoster: room.moviePoster,
-        clientCount: room.clients.length,
-        maxClients: 3,
-        createdAt: room.createdAt
-      }));
+  // Hàm helper: Lấy danh sách phòng public (và private nếu nhập đúng ID)
+  const getPublicRooms = (searchQuery = '') => {
+    const allRooms = Object.entries(activeRooms);
+    
+    const formatRoom = ([id, r]: [string, any]) => ({
+      roomId: id,
+      hostName: r.hostName,
+      hostAvatar: r.hostAvatar,
+      movieName: r.movieName,
+      movieSlug: r.movieSlug,
+      moviePoster: r.moviePoster,
+      clientCount: r.clients.length,
+      maxClients: 3,
+      createdAt: r.createdAt,
+      isPrivate: r.isPrivate
+    });
+
+    if (!searchQuery) {
+      return allRooms
+        .filter(([_, room]) => !room.isPrivate)
+        .map(formatRoom);
+    }
+
+    const query = searchQuery.trim().toLowerCase();
+
+    // Chỉ tìm kiếm theo CHÍNH XÁC mã phòng (cả public và private)
+    const exactMatch = allRooms.find(([id, room]) => id.toLowerCase() === query);
+    
+    if (exactMatch) {
+      return [formatRoom(exactMatch)];
+    }
+
+    return [];
   };
 
   // Expose getPublicRooms cho REST API dùng

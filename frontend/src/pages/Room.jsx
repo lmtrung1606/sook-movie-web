@@ -15,9 +15,10 @@ const Room = () => {
   const slug = searchParams.get('slug');
   const movieName = searchParams.get('movieName') || '';
   const moviePoster = searchParams.get('moviePoster') || '';
-  const isHostFromUrl = searchParams.get('isHost') === 'true';
-  const isPrivateFromUrl = searchParams.get('isPrivate') === 'true';
-  const roomPasswordFromUrl = searchParams.get('roomPassword') || '';
+  // Read sensitive data from state instead of URL to prevent leakage
+  const isHostInitial = location.state?.isHost || false;
+  const isPrivateInitial = location.state?.isPrivate || false;
+  const roomPasswordInitial = location.state?.roomPassword || '';
 
   const [videoUrl, setVideoUrl] = useState('');
   const [episodes, setEpisodes] = useState([]);
@@ -36,15 +37,15 @@ const Room = () => {
   const attemptJoinRoom = (password) => {
     socket.emit('join-room', {
       roomId,
-      password: password || roomPasswordFromUrl,
+      password: password || roomPasswordInitial,
       username: user?.username,
       displayName: user?.displayName || user?.username,
       avatarUrl: user?.avatarUrl,
       movieName,
       movieSlug: slug,
       moviePoster,
-      isPrivate: isPrivateFromUrl,
-      roomPassword: roomPasswordFromUrl
+      isPrivate: isPrivateInitial,
+      roomPassword: roomPasswordInitial
     }, (response) => {
       if (!response.success) {
         if (response.needPassword) {
@@ -58,14 +59,26 @@ const Room = () => {
       }
       setIsHost(response.isHost);
       setNeedPassword(false);
+      setLoading(false);
     });
   };
 
   useEffect(() => {
     socket.connect();
     
-    // Chỉ join 1 lần duy nhất
-    if (!hasJoined.current) {
+    const onConnect = () => {
+      if (!hasJoined.current) {
+        hasJoined.current = true;
+        attemptJoinRoom();
+      } else {
+        // Reconnect sau khi bị ngắt
+        attemptJoinRoom(passwordInput);
+      }
+    };
+    socket.on('connect', onConnect);
+
+    // Nếu socket đã kết nối sẵn từ trước
+    if (socket.connected && !hasJoined.current) {
       hasJoined.current = true;
       attemptJoinRoom();
     }
@@ -161,6 +174,7 @@ const Room = () => {
       socket.off('notification', onNotification);
       socket.off('host-changed', onHostChanged);
       socket.off('host-only', onHostOnly);
+      socket.off('connect', onConnect);
       socket.disconnect();
     };
   }, [roomId, slug]);
@@ -194,8 +208,14 @@ const Room = () => {
       <div className="min-h-screen bg-[#141414] flex items-center justify-center px-4">
         <div className="bg-black/80 p-10 rounded-xl w-full max-w-md border border-gray-700 shadow-2xl">
           <div className="text-center mb-6">
-            <span className="text-5xl">🔒</span>
-            <h2 className="text-white text-2xl font-bold mt-4">Phòng Riêng Tư</h2>
+            <div className="flex justify-center mb-4">
+              <div className="w-20 h-20 bg-red-900/20 rounded-full flex items-center justify-center border border-red-900/50 shadow-lg shadow-red-900/20">
+                <svg className="w-10 h-10 text-[#E50914]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+              </div>
+            </div>
+            <h2 className="text-white text-3xl font-black mt-2">Phòng Riêng Tư</h2>
             <p className="text-gray-400 mt-2 text-sm">Phòng này yêu cầu mật khẩu để tham gia</p>
           </div>
           <form onSubmit={handlePasswordSubmit}>
@@ -246,11 +266,14 @@ const Room = () => {
           <button 
             onClick={() => {
               navigator.clipboard.writeText(window.location.href);
-              toast.success('Đã copy link phòng!', { icon: '📋' });
+              toast.success('Đã copy link phòng!');
             }}
-            className="mt-3 md:mt-0 bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded font-semibold transition"
+            className="mt-3 md:mt-0 bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-[4px] font-semibold transition flex items-center gap-2 text-sm"
           >
-            📋 Copy Link
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            Copy Link
           </button>
         </div>
         

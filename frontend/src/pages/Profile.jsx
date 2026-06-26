@@ -61,7 +61,12 @@ const Profile = () => {
       {/* Navbar */}
       <nav className="bg-[#141414] border-b border-gray-800 px-6 md:px-12 py-5 flex items-center justify-between">
         <Link to="/"><img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 object-contain hover:opacity-80 transition" /></Link>
-        <Link to="/" className="text-gray-400 hover:text-white text-sm font-medium transition">← Trang chủ</Link>
+        <Link to="/" className="text-gray-400 hover:text-white text-sm font-medium transition flex items-center gap-1.5">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          Trang chủ
+        </Link>
       </nav>
 
       <div className="max-w-5xl mx-auto px-6 md:px-12 py-10">
@@ -100,9 +105,12 @@ const Profile = () => {
                 <button 
                   type="button" 
                   onClick={generateAvatars} 
-                  className="text-sm bg-[#333] hover:bg-[#444] text-white px-4 py-2 rounded transition flex items-center gap-1"
+                  className="text-sm bg-[#333] hover:bg-[#444] text-white px-4 py-2 rounded transition flex items-center gap-1.5"
                 >
-                  🔄 Tạo mới
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                  Tạo mới
                 </button>
               </div>
               

@@ -1,5 +1,5 @@
-import User  from '../models/User';
-import jwt  from 'jsonwebtoken';
+import User from '../models/User';
+import jwt from 'jsonwebtoken';
 
 // POST /api/admin/login — Admin đăng nhập (tách biệt hoàn toàn khỏi User)
 export const login = (req, res) => {
@@ -45,7 +45,7 @@ export const getStats = async (req, res) => {
     const activeRooms = io.getPublicRooms ? io.getPublicRooms() : [];
     const totalActiveRooms = io.getAllRoomsCount ? io.getAllRoomsCount() : activeRooms.length;
     const totalOnlineUsers = io.getTotalOnlineUsers ? io.getTotalOnlineUsers() : 0;
-    
+
     const soloStats = io.getSoloStats ? io.getSoloStats() : { count: 0, movies: 0 };
 
     // User đăng ký theo 7 ngày gần nhất
@@ -104,10 +104,12 @@ export const getUsers = async (req, res) => {
     const search = req.query.search || '';
 
     const filter = search
-      ? { $or: [
+      ? {
+        $or: [
           { username: { $regex: search, $options: 'i' } },
           { displayName: { $regex: search, $options: 'i' } }
-        ]}
+        ]
+      }
       : {};
 
     const total = await User.countDocuments(filter);
@@ -152,7 +154,7 @@ export const getAllRooms = (req, res) => {
 export const forceCloseRoom = (req, res) => {
   const io = req.app.get('io');
   const { roomId } = req.params;
-  
+
   if (io.forceCloseRoom) {
     const result = io.forceCloseRoom(roomId);
     if (result) {

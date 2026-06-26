@@ -11,8 +11,8 @@ const Login = () => {
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from?.pathname 
-    ? location.state.from.pathname + (location.state.from.search || '') 
+  const from = location.state?.from?.pathname
+    ? location.state.from.pathname + (location.state.from.search || '')
     : '/';
 
   const handleLogin = async (e) => {
@@ -34,18 +34,18 @@ const Login = () => {
       {/* Background cinematic */}
       <div className="absolute inset-0 bg-[url('https://assets.nflxext.com/ffe/siteui/vlv3/a73c4363-1dcd-4719-b3b1-3725418fd91d/fe1147dd-78be-44aa-a0e5-2d2994305a13/VN-vi-20231016-popsignuptwoweeks-perspective_alpha_website_large.jpg')] bg-cover bg-center"></div>
       <div className="absolute inset-0 bg-black/65"></div>
-      
+
       {/* Logo */}
       <Link to="/" className="absolute top-6 left-8 z-20"><img src="/logo.png" alt="SOOK Logo" className="h-10 md:h-12 object-contain hover:opacity-80 transition" /></Link>
-      
+
       {/* Form */}
       <div className="bg-black/75 backdrop-blur-sm p-16 rounded-lg w-full max-w-[450px] z-10 shadow-2xl">
         <h1 className="text-white text-[32px] font-bold mb-7">Đăng nhập</h1>
         <form onSubmit={handleLogin} className="flex flex-col gap-4">
           <div className="relative">
-            <input 
-              type="text" 
-              placeholder="Tên tài khoản" 
+            <input
+              type="text"
+              placeholder="Tên tài khoản"
               className="w-full bg-[#333] text-white px-4 py-4 rounded-[4px] outline-none border border-transparent focus:border-gray-400 transition text-base"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -53,28 +53,28 @@ const Login = () => {
             />
           </div>
           <div className="relative">
-            <input 
-              type="password" 
-              placeholder="Mật khẩu" 
+            <input
+              type="password"
+              placeholder="Mật khẩu"
               className="w-full bg-[#333] text-white px-4 py-4 rounded-[4px] outline-none border border-transparent focus:border-gray-400 transition text-base"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
           </div>
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={loading}
             className="bg-[#E50914] text-white font-bold py-3 rounded-[4px] mt-6 hover:bg-[#f6121d] transition-all duration-200 disabled:opacity-50 text-base"
           >
             {loading ? 'Đang xử lý...' : 'Đăng Nhập'}
           </button>
         </form>
-        
+
         <div className="mt-12 text-[#8c8c8c] text-base">
           Bạn mới tham gia Sook? <Link to="/register" className="text-white hover:underline font-medium">Đăng ký ngay.</Link>
         </div>
-        
+
         <p className="text-[#8c8c8c] text-xs mt-4 leading-relaxed">
           Trang này được bảo vệ bởi hệ thống xác thực JWT Token để đảm bảo an toàn cho tài khoản của bạn.
         </p>

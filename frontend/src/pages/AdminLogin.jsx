@@ -51,9 +51,9 @@ const AdminLogin = () => {
           <form onSubmit={handleLogin} className="flex flex-col gap-4">
             <div>
               <label className="block text-gray-500 text-xs mb-1.5 font-medium">Tài khoản Admin</label>
-              <input 
-                type="text" 
-                placeholder="Nhập username..." 
+              <input
+                type="text"
+                placeholder="Nhập username..."
                 className="w-full bg-[#0d0d0d] text-white px-4 py-3 rounded-lg outline-none border border-gray-800 focus:border-[#E50914] transition text-sm"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -63,9 +63,9 @@ const AdminLogin = () => {
             </div>
             <div>
               <label className="block text-gray-500 text-xs mb-1.5 font-medium">Mật khẩu</label>
-              <input 
-                type="password" 
-                placeholder="Nhập password..." 
+              <input
+                type="password"
+                placeholder="Nhập password..."
                 className="w-full bg-[#0d0d0d] text-white px-4 py-3 rounded-lg outline-none border border-gray-800 focus:border-[#E50914] transition text-sm"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -73,8 +73,8 @@ const AdminLogin = () => {
                 autoComplete="off"
               />
             </div>
-            <button 
-              type="submit" 
+            <button
+              type="submit"
               disabled={loading}
               className="bg-[#E50914] text-white font-bold py-3 rounded-lg mt-2 hover:bg-[#f6121d] transition-all disabled:opacity-50 text-sm"
             >
