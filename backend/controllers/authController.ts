@@ -70,11 +70,13 @@ export const login = async (req, res) => {
       (err, token) => {
         if (err) throw err;
 
+        const isProduction = process.env.NODE_ENV === 'production' || (req.headers.origin && req.headers.origin.startsWith('https://'));
+
         // Set HttpOnly cookie
         res.cookie('token', token, {
           httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+          secure: !!isProduction,
+          sameSite: isProduction ? 'none' : 'lax',
           maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
         });
 
