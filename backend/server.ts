@@ -11,7 +11,6 @@ import authRoutes  from './routes/authRoutes';
 import userRoutes  from './routes/userRoutes';
 import roomRoutes  from './routes/roomRoutes';
 import adminRoutes  from './routes/adminRoutes';
-import trackingRoutes from './routes/trackingRoutes';
 const app = express();
 
 const allowedOrigins = [
@@ -46,7 +45,6 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/admin', adminRoutes);
-app.use('/api/tracking', trackingRoutes);
 
 const server = http.createServer(app);
 const io = new Server(server, {

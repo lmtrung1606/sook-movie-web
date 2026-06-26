@@ -35,12 +35,12 @@ const Lobby = () => {
       {/* Netflix-style Header */}
       <div className="relative">
         <div className="absolute inset-0 h-[350px] bg-gradient-to-b from-[#E50914]/20 to-[#141414]"></div>
-        
+
         <nav className="relative z-10 px-6 md:px-12 py-5 flex items-center justify-between">
           <Link to="/"><img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 object-contain hover:opacity-80 transition" /></Link>
           <div className="flex items-center gap-4">
-            <button 
-              onClick={() => { setLoading(true); fetchRooms(searchQuery); }} 
+            <button
+              onClick={() => { setLoading(true); fetchRooms(searchQuery); }}
               className="text-gray-400 hover:text-white transition text-sm font-medium flex items-center gap-1.5 bg-[#333]/50 hover:bg-[#333] px-4 py-2 rounded-[4px]"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -58,13 +58,13 @@ const Lobby = () => {
         </nav>
 
         <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-12 pt-12 pb-8">
-          <h1 className="text-5xl md:text-6xl font-black mb-3 tracking-tight">
+          <h1 className="text-4xl md:text-3xl font-black mb-3 tracking-tight">
             Sảnh Chờ
           </h1>
           <p className="text-gray-400 text-lg max-w-xl mb-6">Tìm một phòng đang chiếu phim để cùng xem với mọi người hoặc tạo phòng riêng cho mình.</p>
-          
+
           <form onSubmit={handleSearch} className="flex max-w-md bg-[#181818]/80 border border-gray-700 rounded overflow-hidden focus-within:border-[#c11119] transition-colors shadow-lg">
-            <input 
+            <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -120,25 +120,24 @@ const Lobby = () => {
                 {/* Poster */}
                 <div className="relative aspect-video overflow-hidden">
                   <img
-                    src={room.moviePoster 
-                      ? `https://img.ophim.live/uploads/movies/${room.moviePoster}` 
+                    src={room.moviePoster
+                      ? `https://img.ophim.live/uploads/movies/${room.moviePoster}`
                       : 'https://via.placeholder.com/400x225/1a1a1a/555?text=No+Poster'}
                     alt={room.movieName}
                     className="w-full h-full object-cover group-hover:brightness-125 transition-all duration-500"
                     onError={(e) => { e.target.src = 'https://via.placeholder.com/400x225/1a1a1a/555?text=No+Poster'; }}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-transparent to-transparent"></div>
-                  
+
                   {/* Status Badge */}
-                  <div className={`absolute top-2 left-2 px-2.5 py-1 rounded text-xs font-bold flex items-center gap-1.5 ${
-                    room.clientCount >= room.maxClients 
-                      ? 'bg-red-600/90 text-white' 
-                      : 'bg-green-600/90 text-white'
-                  }`}>
+                  <div className={`absolute top-2 left-2 px-2.5 py-1 rounded text-xs font-bold flex items-center gap-1.5 ${room.clientCount >= room.maxClients
+                    ? 'bg-red-600/90 text-white'
+                    : 'bg-green-600/90 text-white'
+                    }`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${room.clientCount >= room.maxClients ? 'bg-red-300' : 'bg-green-300'} animate-pulse`}></span>
                     {room.clientCount}/{room.maxClients}
                   </div>
-                  
+
                   {room.isPrivate && (
                     <div className="absolute top-2 right-2 bg-black/70 p-1.5 rounded-full text-[#E50914] border border-gray-700 shadow-md">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
@@ -157,7 +156,7 @@ const Lobby = () => {
                       Host: <span className="text-gray-300">{room.hostName}</span>
                     </span>
                   </div>
-                  
+
                   {room.clientCount >= room.maxClients && (
                     <div className="mt-3 text-center text-xs text-red-400 font-semibold bg-red-900/20 py-1.5 rounded">
                       Phòng đã đầy

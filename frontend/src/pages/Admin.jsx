@@ -317,8 +317,8 @@ const Admin = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-1 bg-[#1a1a1a] border border-gray-800/50 rounded-xl p-6">
+            <div className="grid grid-cols-1 gap-6">
+              <div className="bg-[#1a1a1a] border border-gray-800/50 rounded-xl p-6">
                 <h3 className="text-white font-semibold mb-4">{stats.recentUsers.length} người dùng mới nhất</h3>
                 <div className="space-y-2">
                   {stats.recentUsers.map((u, i) => (
@@ -331,64 +331,6 @@ const Admin = () => {
                       <span className="text-gray-600 text-xs">{new Date(u.createdAt).toLocaleDateString('vi-VN')}</span>
                     </div>
                   ))}
-                </div>
-              </div>
-
-              <div className="lg:col-span-2 bg-[#1a1a1a] border border-gray-800/50 rounded-xl p-6">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
-                  <h3 className="text-white font-semibold flex items-center gap-2">
-                    <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                    Lịch sử truy cập Web (7 ngày)
-                  </h3>
-                  <div className="flex gap-3 text-xs bg-[#0d0d0d] px-3 py-1.5 rounded-lg border border-gray-800">
-                    <span className="text-gray-400">Hôm nay: <span className="text-white font-bold">{stats.visitStats?.todayTotal || 0}</span></span>
-                    <span className="text-blue-400">User: <span className="font-bold">{stats.visitStats?.todayMembers || 0}</span></span>
-                    <span className="text-gray-500">Khách: <span className="font-bold">{stats.visitStats?.todayGuests || 0}</span></span>
-                  </div>
-                </div>
-                
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="text-gray-500 border-b border-gray-800">
-                        <th className="pb-2 font-medium w-24">Thời gian</th>
-                        <th className="pb-2 font-medium w-28">Người dùng</th>
-                        <th className="pb-2 font-medium">IP / Trình duyệt</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-800/50">
-                      {stats.recentVisits?.slice(0, 8).map((v, i) => (
-                        <tr key={i} className="hover:bg-[#222] transition">
-                          <td className="py-2.5 text-gray-400 text-xs">
-                            {new Date(v.visitedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                            <span className="block text-[10px] opacity-50">{new Date(v.visitedAt).toLocaleDateString('vi-VN')}</span>
-                          </td>
-                          <td className="py-2.5">
-                            {v.username === 'Guest' ? (
-                              <span className="text-gray-500 text-xs bg-gray-800/50 px-2 py-0.5 rounded border border-gray-700">Khách</span>
-                            ) : (
-                              <span className="text-blue-400 text-xs font-medium bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">{v.username}</span>
-                            )}
-                          </td>
-                          <td className="py-2.5">
-                            <div className="flex items-center gap-2 mb-0.5">
-                              <span className="text-gray-300 font-mono text-[11px] block bg-[#0d0d0d] w-fit px-1.5 rounded border border-gray-800">{v.ip}</span>
-                              {v.location && v.location !== 'Unknown' && v.location !== 'Unknown Location' && (
-                                <span className="text-[#c11119] text-[10px] bg-[#c11119]/10 px-1.5 rounded border border-[#c11119]/20 flex items-center gap-0.5">
-                                  <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                                  {v.location}
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-gray-600 text-[10px] truncate max-w-[150px] sm:max-w-[250px] block mt-0.5" title={v.userAgent}>{v.userAgent}</span>
-                          </td>
-                        </tr>
-                      ))}
-                      {!stats.recentVisits?.length && (
-                        <tr><td colSpan="3" className="text-center py-8 text-gray-600 text-sm">Chưa có dữ liệu truy cập</td></tr>
-                      )}
-                    </tbody>
-                  </table>
                 </div>
               </div>
             </div>
