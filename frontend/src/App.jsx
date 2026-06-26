@@ -13,13 +13,11 @@ import Watch from './pages/Watch';
 import { AuthProvider } from './context/AuthContext';
 import { Toaster } from 'react-hot-toast';
 import { HelmetProvider } from 'react-helmet-async';
-import VisitorTracker from './components/VisitorTracker';
 
 function App() {
   return (
     <HelmetProvider>
       <AuthProvider>
-        <VisitorTracker />
         <BrowserRouter>
           <Toaster position="top-right" />
           <Routes>
