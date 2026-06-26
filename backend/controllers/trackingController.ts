@@ -2,19 +2,20 @@ import VisitLog from '../models/VisitLog';
 
 export const trackVisit = async (req, res) => {
   try {
-    const { username } = req.body;
+    const { username, deviceId } = req.body;
     
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'Unknown IP';
     const userAgent = req.headers['user-agent'] || 'Unknown Device';
     const clientIp = (Array.isArray(ip) ? ip[0] : ip).split(',')[0].trim();
     const clientUsername = username || 'Guest';
+    const clientDeviceId = deviceId || clientIp; // Fallback to IP if no deviceId
 
-    // Chỉ đếm 1 IP mỗi ngày
+    // Chỉ đếm 1 Thiết bị mỗi ngày
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
     let existingLog = await VisitLog.findOne({
-      ip: clientIp,
+      deviceId: clientDeviceId,
       visitedAt: { $gte: today }
     });
 
@@ -44,6 +45,7 @@ export const trackVisit = async (req, res) => {
 
       const newLog = new VisitLog({
         ip: clientIp,
+        deviceId: clientDeviceId,
         userAgent,
         username: clientUsername,
         location

@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 
 const visitLogSchema = new mongoose.Schema({
   ip: { type: String, required: true },
+  deviceId: { type: String, required: true },
   userAgent: { type: String, default: 'Unknown' },
   username: { type: String, default: 'Guest' },
   location: { type: String, default: 'Unknown' },
