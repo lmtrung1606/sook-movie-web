@@ -259,57 +259,58 @@ const Room = () => {
 
   if (error) return <div className="text-red-500 font-bold text-center mt-20 text-2xl">{error}</div>;
   if (loading) return (
-    <div className="min-h-screen bg-[#141414] p-4 md:p-6 flex flex-col xl:flex-row gap-6">
-      <div className="flex-1 flex flex-col gap-6">
+    <div className="min-h-screen bg-[#141414] p-0 md:p-6 flex flex-col xl:flex-row gap-4 md:gap-6">
+      <div className="flex-1 flex flex-col gap-4 md:gap-6 p-4 md:p-0">
         <div className="h-8 skeleton-shimmer rounded w-64"></div>
         <div className="aspect-video w-full skeleton-shimmer rounded-xl"></div>
       </div>
-      <div className="w-full xl:w-[400px] skeleton-shimmer rounded-xl h-[400px] md:h-[600px] xl:h-[calc(100vh-48px)]"></div>
+      <div className="w-full xl:w-[400px] skeleton-shimmer rounded-none md:rounded-xl h-[50vh] md:h-[600px] xl:h-[calc(100vh-48px)]"></div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#141414] p-4 md:p-6 flex flex-col xl:flex-row gap-6">
-      <div className="flex-1 flex flex-col gap-6">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end border-b border-gray-800 pb-3">
+    <div className="min-h-screen bg-[#141414] p-0 md:p-6 flex flex-col xl:flex-row gap-0 md:gap-6">
+      <div className="flex-1 flex flex-col gap-4 md:gap-6">
+        <div className="flex items-center justify-between border-b border-gray-800 pb-2 md:pb-3 px-4 md:px-0 pt-4 md:pt-0">
           <div>
-            <h2 className="text-3xl font-black text-white tracking-wider">
-              Phòng chiếu: <span className="text-[#E50914]">{roomId}</span>
+            <h2 className="text-xl md:text-3xl font-black text-white tracking-wider">
+              Phòng: <span className="text-[#E50914]">{roomId}</span>
             </h2>
-            <div className="flex items-center gap-3 mt-1">
-              <p className="text-gray-400 text-sm">Gửi link này cho bạn bè để cùng xem nhé! 🍿</p>
-            </div>
+            <p className="hidden md:block text-gray-400 text-sm mt-1">Gửi link này cho bạn bè để cùng xem nhé! 🍿</p>
           </div>
           <button 
             onClick={() => {
               navigator.clipboard.writeText(window.location.href);
               toast.success('Đã copy link phòng!');
             }}
-            className="mt-3 md:mt-0 bg-[#2b2b2b] hover:bg-[#3f3f3f] text-white px-4 py-2 rounded font-medium transition flex items-center gap-2 text-sm"
+            className="bg-[#2b2b2b] hover:bg-[#3f3f3f] text-white px-3 md:px-4 py-1.5 md:py-2 rounded font-medium transition flex items-center gap-1.5 md:gap-2 text-xs md:text-sm"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-3.5 h-3.5 md:w-4 md:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
             </svg>
-            Copy Link
+            <span className="hidden sm:inline">Copy Link</span>
+            <span className="sm:hidden">Copy</span>
           </button>
         </div>
         
-        <VideoPlayer url={videoUrl} roomId={roomId} />
+        <div className="sticky top-0 z-50 bg-[#141414] shadow-2xl md:shadow-none md:static">
+          <VideoPlayer url={videoUrl} roomId={roomId} />
+        </div>
 
         {/* Bảng Chọn Tập Phim */}
         {episodes.length > 1 && (
-          <div className="bg-black/50 rounded-xl border border-gray-800 p-5 shadow-2xl">
-            <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-              <span className="w-1 h-6 bg-[#E50914] rounded-full"></span> Chọn Tập Phim
+          <div className="bg-black/50 rounded-none md:rounded-xl border-y md:border border-gray-800 p-3 md:p-5 shadow-2xl mx-0 md:mx-0">
+            <h3 className="text-sm md:text-xl font-bold text-white mb-2 md:mb-4 flex items-center gap-2 px-4 md:px-0">
+              <span className="w-1 h-4 md:h-6 bg-[#E50914] rounded-full"></span> Chọn Tập Phim
             </h3>
-            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 max-h-[200px] overflow-y-auto scrollbar-thin pr-2">
+            <div className="flex overflow-x-auto gap-2 pb-2 scrollbar-hide snap-x px-4 md:px-0 md:grid md:grid-cols-8 lg:grid-cols-10 md:overflow-visible md:pb-0">
               {episodes.map((ep, idx) => (
                 <button
                   key={idx}
                   onClick={() => handleChangeEpisode(idx)}
-                  className={`py-2 px-1 rounded font-bold text-sm transition-all duration-300 ${
+                  className={`flex-none snap-start py-1.5 px-3 md:py-2 md:px-1 rounded font-bold text-xs md:text-sm transition-all duration-300 ${
                     currentEpIndex === idx 
-                    ? 'bg-[#E50914] text-white shadow-lg shadow-red-900/50 scale-105' 
+                    ? 'bg-[#E50914] text-white shadow-lg shadow-red-900/50 md:scale-105' 
                     : 'bg-gray-800 text-gray-400 hover:bg-gray-600 hover:text-white'
                   }`}
                 >
@@ -321,7 +322,7 @@ const Room = () => {
         )}
       </div>
 
-      <div className="w-full xl:w-[400px] bg-black/60 rounded-xl border border-gray-800 p-4 h-[400px] md:h-[600px] xl:h-[calc(100vh-48px)] flex flex-col shadow-2xl backdrop-blur-sm">
+      <div className="w-full xl:w-[400px] bg-black/60 rounded-none md:rounded-xl border-t md:border border-gray-800 p-3 md:p-4 h-[55vh] md:h-[600px] xl:h-[calc(100vh-48px)] flex flex-col shadow-2xl backdrop-blur-sm mt-2 md:mt-0">
         <div className="flex justify-between items-center mb-4 border-b border-gray-800 pb-3">
           <h3 className="text-xl font-bold text-white tracking-wide">Trò chuyện</h3>
           <div className="flex items-center gap-2">

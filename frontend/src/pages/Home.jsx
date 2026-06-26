@@ -324,25 +324,29 @@ const Home = () => {
             <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/50 to-transparent"></div>
           </div>
 
-          <div className="absolute bottom-12 md:bottom-1/4 left-4 md:left-16 max-w-2xl z-10">
+            <div className="absolute bottom-12 md:bottom-1/4 left-0 right-0 px-4 md:px-0 md:left-16 md:right-auto max-w-2xl z-10 text-center md:text-left">
             <h2 className="text-4xl md:text-6xl font-black mb-2 md:mb-4 leading-tight shadow-black drop-shadow-2xl">{featuredMovie.name}</h2>
-            <p className="text-gray-300 mb-4 md:mb-6 text-sm md:text-lg line-clamp-3">
+            <p className="text-gray-300 mb-4 md:mb-6 text-sm md:text-lg line-clamp-3 mx-auto md:mx-0 max-w-lg md:max-w-none">
               Cùng rủ bạn bè hoặc nửa kia của bạn vào phòng để thưởng thức siêu phẩm này ngay lập tức. Tính năng đồng bộ thời gian thực siêu mượt mà!
             </p>
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start justify-center md:justify-start gap-3 w-full">
               <button
                 onClick={() => navigate(`/watch/${featuredMovie.slug}`)}
-                className="w-full sm:w-auto bg-white text-black px-6 md:px-8 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg hover:bg-white/80 transition flex justify-center items-center gap-2"
+                className="w-[85%] max-w-[320px] sm:w-auto bg-white text-black px-4 sm:px-6 md:px-8 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg hover:bg-white/80 transition"
               >
-                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-                Phát
+                <div className="flex items-center justify-center relative w-full sm:w-auto gap-2">
+                  <svg className="w-6 h-6 absolute left-2 sm:static" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                  <span>Phát</span>
+                </div>
               </button>
               <button
                 onClick={() => navigate(`/movie/${featuredMovie.slug}`)}
-                className="w-full sm:w-auto bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-6 md:px-8 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg transition flex justify-center items-center gap-2"
+                className="w-[85%] max-w-[320px] sm:w-auto bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-4 sm:px-6 md:px-8 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg transition"
               >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                Thông tin khác
+                <div className="flex items-center justify-center relative w-full sm:w-auto gap-2">
+                  <svg className="w-6 h-6 absolute left-2 sm:static" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                  <span>Thông tin khác</span>
+                </div>
               </button>
             </div>
           </div>
