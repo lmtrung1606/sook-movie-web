@@ -59,7 +59,7 @@ const Lobby = () => {
 
         <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-12 pt-12 pb-8">
           <h1 className="text-4xl md:text-3xl font-black mb-3 tracking-tight">
-            Sảnh Chờ
+            Sảnh chờ
           </h1>
           <p className="text-gray-400 text-lg max-w-xl mb-6">Tìm một phòng đang chiếu phim để cùng xem với mọi người hoặc tạo phòng riêng cho mình.</p>
 
