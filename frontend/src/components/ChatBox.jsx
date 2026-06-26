@@ -218,9 +218,12 @@ const ChatBox = ({ roomId }) => {
         <button 
           type="submit" 
           disabled={!input.trim()}
-          className="bg-[#c11119] hover:bg-[#9a0e14] disabled:opacity-50 disabled:cursor-not-allowed text-white px-5 py-2.5 rounded-full font-bold transition-colors text-sm flex-shrink-0"
+          className="bg-[#c11119] hover:bg-[#9a0e14] disabled:bg-[#2b2b2b] disabled:text-gray-600 text-white p-2.5 rounded-full transition-colors flex-shrink-0 flex items-center justify-center w-10 h-10"
+          title="Gửi tin nhắn"
         >
-          Gửi
+          <svg className="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+          </svg>
         </button>
       </form>
     </div>

@@ -2,6 +2,8 @@
 const activeRooms: Record<string, any> = {};
 // Lưu trữ người đang xem solo
 const soloWatchers: Record<string, any> = {};
+// Bản đồ lưu trữ socket id theo username để đảm bảo 1 user - 1 kết nối
+const userSocketMap: Record<string, string> = {};
 
 export default (io) => {
   // Hàm helper: Lấy danh sách phòng public (và private nếu nhập đúng ID)
@@ -104,6 +106,23 @@ export default (io) => {
     socket.on('join-room', (data, callback) => {
       const { roomId, password, username, displayName, avatarUrl, movieName, movieSlug, moviePoster, isPrivate, roomPassword } = data;
 
+      // Đảm bảo mỗi user (đã đăng nhập) chỉ có 1 kết nối duy nhất ở bất kỳ phòng nào
+      if (username) {
+        const oldSocketId = userSocketMap[username];
+        if (oldSocketId && oldSocketId !== socket.id) {
+          const oldSocket = io.sockets.sockets.get(oldSocketId);
+          if (oldSocket) {
+            oldSocket.emit('room-closed', { message: 'Tài khoản của bạn đã tham gia phòng ở một nơi khác!' });
+            // Đợi 500ms cho thông báo tới nơi rồi ngắt kết nối
+            setTimeout(() => {
+              oldSocket.disconnect(true);
+            }, 500);
+          }
+        }
+        userSocketMap[username] = socket.id;
+        socket.username = username; // Gắn cờ để dọn dẹp khi disconnect
+      }
+
       // Nếu phòng chưa tồn tại -> Người này là Host, tạo phòng mới
       if (!activeRooms[roomId]) {
         activeRooms[roomId] = {
@@ -116,7 +135,8 @@ export default (io) => {
           isPrivate: isPrivate || false,
           password: roomPassword || '',
           clients: [{ id: socket.id, username, displayName, avatarUrl }],
-          createdAt: new Date()
+          createdAt: new Date(),
+          currentEpIndex: 0
         };
 
         socket.join(roomId);
@@ -125,7 +145,7 @@ export default (io) => {
         socket.avatarUrl = avatarUrl || '';
 
         console.log(`👑 Host ${socket.displayName} đã tạo phòng ${roomId}`);
-        if (callback) callback({ success: true, isHost: true, message: 'Tạo phòng thành công!' });
+        if (callback) callback({ success: true, isHost: true, message: 'Tạo phòng thành công!', currentEpIndex: 0 });
         return;
       }
 
@@ -168,16 +188,16 @@ export default (io) => {
       if (wasHost) {
         room.hostId = socket.id; // Cập nhật lại hostId cho đúng socket mới
         console.log(`👑 Host ${socket.displayName} đã reconnect phòng ${roomId}`);
-        if (callback) callback({ success: true, isHost: true, message: 'Tham gia phòng thành công!' });
+        if (callback) callback({ success: true, isHost: true, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0 });
         return;
       }
 
-      if (callback) callback({ success: true, isHost: false, message: 'Tham gia phòng thành công!' });
+      if (callback) callback({ success: true, isHost: false, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0 });
 
       // Thông báo cho cả phòng
       io.to(roomId).emit('notification', {
         type: 'join',
-        message: `${socket.displayName} đã tham gia phòng 🎬`,
+        message: `${socket.displayName} đã tham gia phòng`,
         avatarUrl: socket.avatarUrl
       });
 
@@ -215,6 +235,9 @@ export default (io) => {
     // === CHANGE EPISODE (Tất cả đều được đổi tập) ===
     socket.on('change-episode', (epIndex) => {
       if (!socket.roomId) return;
+      if (activeRooms[socket.roomId]) {
+        activeRooms[socket.roomId].currentEpIndex = epIndex;
+      }
       socket.to(socket.roomId).emit('change-episode', epIndex);
     });
 
@@ -224,7 +247,7 @@ export default (io) => {
         socket.to(socket.roomId).emit('partner-buffering');
         io.to(socket.roomId).emit('notification', {
           type: 'buffering',
-          message: `${socket.displayName} đang tải video... ⏳`
+          message: `${socket.displayName} đang tải video...`
         });
       }
     });
@@ -259,6 +282,11 @@ export default (io) => {
     socket.on('disconnect', () => {
       console.log(`🔴 User ngắt kết nối: ${socket.id}`);
       
+      // Xóa khỏi userSocketMap nếu socket này đang nắm giữ quyền
+      if (socket.username && userSocketMap[socket.username] === socket.id) {
+        delete userSocketMap[socket.username];
+      }
+
       // Xóa khỏi soloWatchers nếu có
       if (soloWatchers[socket.id]) {
         delete soloWatchers[socket.id];
@@ -275,7 +303,7 @@ export default (io) => {
       // Thông báo cho cả phòng
       io.to(roomId).emit('notification', {
         type: 'leave',
-        message: `${socket.displayName || 'Ai đó'} đã rời phòng 👋`
+        message: `${socket.displayName || 'Ai đó'} đã rời phòng`
       });
 
       socket.to(roomId).emit('user-left', socket.id);
@@ -293,7 +321,7 @@ export default (io) => {
         });
         io.to(roomId).emit('notification', {
           type: 'host',
-          message: `${room.hostName} bây giờ là chủ phòng 👑`
+          message: `${room.hostName} bây giờ là chủ phòng`
         });
         console.log(`👑 Host mới của phòng ${roomId}: ${room.hostName}`);
       }

@@ -58,6 +58,12 @@ const Room = () => {
         return;
       }
       setIsHost(response.isHost);
+      
+      // Khôi phục lại đúng tập phim phòng đang chiếu (nếu có)
+      if (response.currentEpIndex !== undefined && response.currentEpIndex !== null) {
+        setCurrentEpIndex(response.currentEpIndex);
+      }
+      
       setNeedPassword(false);
       setLoading(false);
     });
@@ -84,6 +90,16 @@ const Room = () => {
     }
 
     // === Định nghĩa tất cả handlers ===
+    const netflixStyle = {
+      background: '#2b2b2b',
+      color: '#fff',
+      fontSize: '14px',
+      fontWeight: '500',
+      borderRadius: '4px',
+      borderLeft: '4px solid #E50914',
+      boxShadow: '0 10px 25px rgba(0,0,0,0.5)'
+    };
+
     const onUserJoined = () => {};
     const onUserLeft = () => {};
 
@@ -93,24 +109,25 @@ const Room = () => {
 
     const onNotification = (data) => {
       const { type, message } = data;
+
       switch (type) {
         case 'join':
-          toast.success(message, { icon: '🎬', duration: 3000 });
+          toast(message, { duration: 3000, style: netflixStyle });
           break;
         case 'leave':
-          toast(message, { icon: '👋', duration: 3000 });
+          toast(message, { duration: 3000, style: { ...netflixStyle, borderLeft: '4px solid #666' } });
           break;
         case 'control':
-          toast(message, { duration: 2500, style: { background: '#333', color: '#fff', fontSize: '13px' } });
+          toast(message, { duration: 2500, style: netflixStyle });
           break;
         case 'buffering':
-          toast(message, { icon: '⏳', duration: 2000, style: { background: '#333', color: '#fff', fontSize: '13px' } });
+          toast(message, { duration: 2000, style: { ...netflixStyle, borderLeft: '4px solid #f5c518' } });
           break;
         case 'host':
-          toast.success(message, { icon: '👑', duration: 4000 });
+          toast(message, { duration: 4000, style: { ...netflixStyle, borderLeft: '4px solid #E50914' } });
           break;
         default:
-          toast(message);
+          toast(message, { style: netflixStyle });
       }
     };
 
@@ -123,7 +140,7 @@ const Room = () => {
     };
 
     const onHostOnly = (data) => {
-      toast.error(data.message, { duration: 2000, icon: '🔒' });
+      toast(data.message, { duration: 2000, style: { ...netflixStyle, borderLeft: '4px solid #f5c518' } });
     };
 
     // === Đăng ký listeners (named functions để cleanup chính xác) ===
@@ -133,7 +150,7 @@ const Room = () => {
     
     // Xử lý khi Admin force close phòng
     const onRoomClosed = (data) => {
-      toast.error(data.message || 'Phòng đã bị đóng', { duration: 4000, icon: '🛑' });
+      toast(data.message || 'Phòng đã bị đóng', { duration: 4000, style: netflixStyle });
       setTimeout(() => {
         window.location.href = '/';
       }, 3000);
@@ -210,8 +227,8 @@ const Room = () => {
           <div className="text-center mb-6">
             <div className="flex justify-center mb-4">
               <div className="w-20 h-20 bg-red-900/20 rounded-full flex items-center justify-center border border-red-900/50 shadow-lg shadow-red-900/20">
-                <svg className="w-10 h-10 text-[#E50914]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                <svg className="w-10 h-10 text-[#E50914]" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm9 14H6V10h12v10zm-6-3c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z" />
                 </svg>
               </div>
             </div>
@@ -268,10 +285,10 @@ const Room = () => {
               navigator.clipboard.writeText(window.location.href);
               toast.success('Đã copy link phòng!');
             }}
-            className="mt-3 md:mt-0 bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-[4px] font-semibold transition flex items-center gap-2 text-sm"
+            className="mt-3 md:mt-0 bg-[#2b2b2b] hover:bg-[#3f3f3f] text-white px-4 py-2 rounded font-medium transition flex items-center gap-2 text-sm"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
             </svg>
             Copy Link
           </button>

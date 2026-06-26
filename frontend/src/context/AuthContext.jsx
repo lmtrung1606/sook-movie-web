@@ -4,13 +4,17 @@ import apiClient from '../utils/apiClient';
 export const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    try {
+      const savedUser = localStorage.getItem('user');
+      return savedUser ? JSON.parse(savedUser) : null;
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
-    const savedUser = localStorage.getItem('user');
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
-
+    if (user) {
       // Verify user existence with backend (cookie will be sent automatically)
       apiClient.get('/api/auth/me')
         .then(res => {
