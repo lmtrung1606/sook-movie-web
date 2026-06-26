@@ -14,7 +14,7 @@ const ChatBox = ({ roomId }) => {
   const [gifs, setGifs] = useState([]);
   const [isTranslating, setIsTranslating] = useState(null);
   
-  const messagesEndRef = useRef(null);
+  const chatContainerRef = useRef(null);
   const heartIdCounter = useRef(0);
 
   const spawnHeart = useCallback(() => {
@@ -43,7 +43,12 @@ const ChatBox = ({ roomId }) => {
   }, [spawnHeart]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (chatContainerRef.current) {
+      chatContainerRef.current.scrollTo({
+        top: chatContainerRef.current.scrollHeight,
+        behavior: 'smooth'
+      });
+    }
   }, [messages]);
 
   const searchGifs = async (query) => {
@@ -104,7 +109,7 @@ const ChatBox = ({ roomId }) => {
   };
 
   return (
-    <div className="flex flex-col h-full overflow-hidden relative">
+    <div className="flex flex-col flex-1 min-h-0 overflow-hidden relative">
       {/* Floating Hearts Container */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-50">
         {hearts.map(h => (
@@ -118,7 +123,7 @@ const ChatBox = ({ roomId }) => {
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-4 pr-2 scrollbar-thin pb-4">
+      <div ref={chatContainerRef} className="flex-1 overflow-y-auto space-y-4 pr-2 scrollbar-thin pb-4">
         {messages.map((msg, i) => {
           return (
             <div key={i} className={`flex ${msg.isMe ? 'justify-end' : 'justify-start'} mb-3 items-end gap-2`}>
@@ -132,10 +137,10 @@ const ChatBox = ({ roomId }) => {
               <div className="flex flex-col max-w-[75%] min-w-0">
                 {!msg.isMe && <span className="text-xs text-gray-400 ml-1 mb-1 truncate w-full block">{msg.senderId}</span>}
                 <div 
-                  className={`rounded-2xl px-4 py-2 text-sm shadow-md break-words ${
+                  className={`rounded-2xl px-4 py-2 text-sm shadow-sm break-words ${
                     msg.isMe 
-                      ? 'bg-[#E50914] text-white rounded-br-sm'
-                      : 'bg-gray-800 text-gray-200 border border-gray-700 rounded-bl-sm'
+                      ? 'bg-[#c11119] text-white rounded-br-sm'
+                      : 'bg-[#2a2a2a] text-gray-200 rounded-bl-sm'
                   }`}
                   style={{ wordBreak: 'break-word' }}
                 >
@@ -160,18 +165,17 @@ const ChatBox = ({ roomId }) => {
             </div>
           );
         })}
-        <div ref={messagesEndRef} />
       </div>
 
-      <form onSubmit={(e) => sendMessage(e)} className="mt-auto flex gap-2 pt-2 border-t border-gray-800 mt-2 relative">
+      <form onSubmit={(e) => sendMessage(e)} className="mt-2 flex gap-2 items-center relative pb-1">
         {showGifMenu && (
-          <div className="absolute bottom-full mb-2 left-0 w-64 bg-[#181818] border border-gray-700 rounded-lg shadow-2xl p-2 z-50">
+          <div className="absolute bottom-full mb-2 left-0 w-64 bg-[#181818] border border-gray-700 rounded-xl shadow-2xl p-2 z-50">
             <input 
               type="text" 
               placeholder="Tìm kiếm GIF..." 
               value={gifSearch}
               onChange={(e) => setGifSearch(e.target.value)}
-              className="w-full bg-gray-800 text-white text-xs rounded px-2 py-1.5 mb-2 border border-gray-700 outline-none focus:border-[#E50914]"
+              className="w-full bg-[#2a2a2a] text-white text-xs rounded-lg px-3 py-2 mb-2 outline-none focus:ring-1 focus:ring-[#c11119]"
             />
             <div className="grid grid-cols-3 gap-1 max-h-48 overflow-y-auto scrollbar-thin">
               {gifs.map(g => (
@@ -190,7 +194,7 @@ const ChatBox = ({ roomId }) => {
         <button
           type="button"
           onClick={() => setShowGifMenu(!showGifMenu)}
-          className="bg-gray-800 hover:bg-gray-700 text-xs px-2 font-bold text-gray-400 rounded-lg border border-gray-700 transition"
+          className="text-gray-400 hover:text-white hover:bg-[#333] p-2 rounded-full font-bold text-xs transition-colors flex-shrink-0"
           title="Gửi GIF"
         >
           GIF
@@ -199,7 +203,7 @@ const ChatBox = ({ roomId }) => {
         <button
           type="button"
           onClick={sendReaction}
-          className="bg-gray-800 hover:bg-gray-700 text-xl px-3 rounded-lg border border-gray-700 transition"
+          className="text-xl hover:bg-[#333] p-1.5 rounded-full transition-colors flex-shrink-0"
           title="Thả tim"
         >
           ❤️
@@ -208,13 +212,13 @@ const ChatBox = ({ roomId }) => {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Nhắn tin..."
-          className="flex-1 bg-gray-800 text-white rounded-lg px-3 py-3 border border-gray-700 focus:outline-none focus:border-[#E50914] transition-all text-sm"
+          placeholder="Nhập tin nhắn..."
+          className="flex-1 bg-[#2a2a2a] text-white rounded-full px-4 py-2.5 outline-none focus:ring-1 focus:ring-[#c11119] transition-all text-sm placeholder-gray-500 min-w-0"
         />
         <button 
           type="submit" 
           disabled={!input.trim()}
-          className="bg-[#E50914] hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg font-bold transition-colors"
+          className="bg-[#c11119] hover:bg-[#9a0e14] disabled:opacity-50 disabled:cursor-not-allowed text-white px-5 py-2.5 rounded-full font-bold transition-colors text-sm flex-shrink-0"
         >
           Gửi
         </button>

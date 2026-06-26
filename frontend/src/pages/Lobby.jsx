@@ -63,7 +63,7 @@ const Lobby = () => {
           </h1>
           <p className="text-gray-400 text-lg max-w-xl mb-6">Tìm một phòng đang chiếu phim để cùng xem với mọi người hoặc tạo phòng riêng cho mình.</p>
           
-          <form onSubmit={handleSearch} className="flex max-w-md bg-[#181818]/80 border border-gray-700 rounded overflow-hidden focus-within:border-[#E50914] transition-colors shadow-lg">
+          <form onSubmit={handleSearch} className="flex max-w-md bg-[#181818]/80 border border-gray-700 rounded overflow-hidden focus-within:border-[#c11119] transition-colors shadow-lg">
             <input 
               type="text"
               value={searchQuery}
@@ -71,7 +71,7 @@ const Lobby = () => {
               placeholder="Nhập chính xác mã phòng..."
               className="flex-1 bg-transparent px-4 py-3 text-white focus:outline-none placeholder-gray-500"
             />
-            <button type="submit" className="px-6 bg-[#E50914] hover:bg-red-700 text-white font-bold transition">
+            <button type="submit" className="px-6 bg-[#c11119] hover:bg-[#9a0e14] text-white font-bold transition">
               Tìm
             </button>
           </form>
@@ -102,7 +102,7 @@ const Lobby = () => {
             </div>
             <h3 className="text-2xl font-bold text-white mb-2">Chưa có phòng nào đang mở</h3>
             <p className="text-gray-500 mb-8 text-lg">Hãy là người đầu tiên tạo phòng xem chung!</p>
-            <Link to="/" className="bg-[#E50914] hover:bg-[#f6121d] text-white font-bold px-8 py-3 rounded-[4px] transition inline-block text-sm tracking-wide">
+            <Link to="/" className="bg-[#c11119] hover:bg-[#9a0e14] text-white font-bold px-8 py-3 rounded-[4px] transition inline-block text-sm tracking-wide">
               CHỌN PHIM & TẠO PHÒNG
             </Link>
           </div>
