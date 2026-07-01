@@ -80,7 +80,7 @@ export const login = async (req, res) => {
           maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
         });
 
-        res.json({ user: payload.user });
+        res.json({ user: payload.user, token });
       }
     );
   } catch (error) {

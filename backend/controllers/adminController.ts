@@ -28,7 +28,7 @@ export const login = (req, res) => {
     maxAge: 2 * 60 * 60 * 1000 // 2 hours
   });
 
-  res.json({ username: adminUsername, expiresIn: '2 giờ' });
+  res.json({ username: adminUsername, expiresIn: '2 giờ', token });
 };
 
 // POST /api/admin/logout

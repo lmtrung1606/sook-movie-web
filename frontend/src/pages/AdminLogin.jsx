@@ -16,7 +16,9 @@ const AdminLogin = () => {
       const res = await apiClient.post('/api/admin/login', { username, password });
       // Lưu adminUsername vào sessionStorage để hiển thị, cookie (admin_token) tự động lưu
       sessionStorage.setItem('adminUsername', res.data.username);
-      sessionStorage.setItem('adminUsername', res.data.username);
+      if (res.data.token) {
+        localStorage.setItem('admin_token', res.data.token);
+      }
       toast.success('Đăng nhập Admin thành công!');
       navigate('/admin');
     } catch (err) {

@@ -1,3 +1,5 @@
+import dotenv from 'dotenv';
+dotenv.config();
 import express  from 'express';
 import http  from 'http';
 import { Server }  from 'socket.io';
@@ -5,7 +7,6 @@ import cors  from 'cors';
 import helmet  from 'helmet';
 import cookieParser  from 'cookie-parser';
 import setupSocket  from './socket/socketHandler';
-require('dotenv').config();
 import mongoose  from 'mongoose';
 import authRoutes  from './routes/authRoutes';
 import userRoutes  from './routes/userRoutes';

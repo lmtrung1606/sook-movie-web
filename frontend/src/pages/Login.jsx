@@ -20,6 +20,9 @@ const Login = () => {
     setLoading(true);
     try {
       const res = await apiClient.post('/api/auth/login', { username, password });
+      if (res.data.token) {
+        localStorage.setItem('token', res.data.token);
+      }
       login(res.data.user); // Cookie handled automatically
       toast.success('Đăng nhập thành công!');
       navigate(from, { replace: true });

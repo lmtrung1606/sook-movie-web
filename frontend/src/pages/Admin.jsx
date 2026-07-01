@@ -77,6 +77,7 @@ const Admin = () => {
   const handleAuthError = (err) => {
     if (err.response?.status === 401 || err.response?.status === 403) {
       sessionStorage.removeItem('adminUsername');
+      localStorage.removeItem('admin_token');
       toast.error('Phiên admin hết hạn, vui lòng đăng nhập lại');
       navigate('/admin/login', { replace: true });
     }
@@ -89,6 +90,7 @@ const Admin = () => {
       console.error('Logout error', err);
     }
     sessionStorage.removeItem('adminUsername');
+    localStorage.removeItem('admin_token');
     toast.success('Đã đăng xuất Admin');
     navigate('/admin/login', { replace: true });
   };
