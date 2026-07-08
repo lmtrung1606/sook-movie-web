@@ -139,14 +139,16 @@ const ChatBox = ({ roomId }) => {
               <div className="flex flex-col max-w-[75%] min-w-0">
                 {!msg.isMe && <span className="text-xs text-gray-400 ml-1 mb-1 truncate w-full block">{msg.senderId}</span>}
                 <div 
-                  className={`rounded-2xl px-4 py-2 text-sm shadow-sm break-words ${
-                    msg.isMe 
-                      ? 'bg-[#c11119] text-white rounded-br-sm'
-                      : 'bg-[#2a2a2a] text-gray-200 rounded-bl-sm'
-                  }`}
+                  className={`rounded-2xl text-sm break-words ${
+                    msg.gifUrl && !msg.text 
+                      ? 'bg-transparent p-0' 
+                      : (msg.isMe 
+                          ? 'bg-[#c11119] text-white px-4 py-2 shadow-sm'
+                          : 'bg-[#2a2a2a] text-gray-200 px-4 py-2 shadow-sm')
+                  } ${msg.isMe ? 'rounded-br-sm' : 'rounded-bl-sm'}`}
                   style={{ wordBreak: 'break-word' }}
                 >
-                  {msg.gifUrl && <img src={msg.gifUrl} alt="GIF" className="w-48 h-auto rounded-lg mb-1 object-cover" />}
+                  {msg.gifUrl && <img src={msg.gifUrl} alt="GIF" className={`w-48 h-auto object-cover ${msg.gifUrl && !msg.text ? 'rounded-2xl ' + (msg.isMe ? 'rounded-br-sm' : 'rounded-bl-sm') : 'rounded-lg mb-1'}`} />}
                   {msg.text && <div>{msg.text}</div>}
                   {msg.translatedText && (
                     <div className="mt-1 pt-1 border-t border-white/20 text-xs opacity-90 italic">
