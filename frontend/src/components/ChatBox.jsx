@@ -54,8 +54,10 @@ const ChatBox = ({ roomId }) => {
   const searchGifs = async (query) => {
     try {
       const q = query || 'excited';
-      const res = await axios.get(`https://g.tenor.com/v1/search?q=${q}&key=LIVDSRZULELA&limit=12`);
-      setGifs(res.data.results);
+      // Lấy API Key từ biến môi trường (cần thêm VITE_GIPHY_API_KEY vào .env)
+      const apiKey = import.meta.env.VITE_GIPHY_API_KEY || 'YOUR_GIPHY_API_KEY';
+      const res = await axios.get(`https://api.giphy.com/v1/gifs/search?api_key=${apiKey}&q=${q}&limit=12`);
+      setGifs(res.data.data || []);
     } catch (e) {
       console.log('GIF fetch error', e);
     }
@@ -178,15 +180,19 @@ const ChatBox = ({ roomId }) => {
               className="w-full bg-[#2a2a2a] text-white text-xs rounded-lg px-3 py-2 mb-2 outline-none focus:ring-1 focus:ring-[#c11119]"
             />
             <div className="grid grid-cols-3 gap-1 max-h-48 overflow-y-auto scrollbar-thin">
-              {gifs.map(g => (
-                <img 
-                  key={g.id} 
-                  src={g.media[0].gif.url} 
-                  alt="gif" 
-                  className="w-full h-16 object-cover rounded cursor-pointer hover:opacity-80 transition"
-                  onClick={() => sendMessage(null, g.media[0].gif.url)}
-                />
-              ))}
+              {gifs.map(g => {
+                const gifUrl = g.images?.fixed_height?.url || g.images?.original?.url || '';
+                if (!gifUrl) return null;
+                return (
+                  <img 
+                    key={g.id} 
+                    src={gifUrl} 
+                    alt="gif" 
+                    className="w-full h-16 object-cover rounded cursor-pointer hover:opacity-80 transition"
+                    onClick={() => sendMessage(null, gifUrl)}
+                  />
+                );
+              })}
             </div>
           </div>
         )}
