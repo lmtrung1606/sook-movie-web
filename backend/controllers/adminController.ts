@@ -1,5 +1,15 @@
 import User from '../models/User';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
+
+// Timing-safe string comparison to prevent timing attacks (OWASP A04)
+const safeCompare = (a: string, b: string): boolean => {
+  try {
+    return crypto.timingSafeEqual(Buffer.from(a, 'utf-8'), Buffer.from(b, 'utf-8'));
+  } catch {
+    return false; // Different lengths
+  }
+};
 
 // POST /api/admin/login — Admin đăng nhập (tách biệt hoàn toàn khỏi User)
 export const login = (req, res) => {
@@ -8,7 +18,7 @@ export const login = (req, res) => {
   const adminUsername = process.env.ADMIN_USERNAME;
   const adminPassword = process.env.ADMIN_PASSWORD;
 
-  if (username !== adminUsername || password !== adminPassword) {
+  if (!safeCompare(username, adminUsername) || !safeCompare(password, adminPassword)) {
     return res.status(401).json({ message: 'Sai tài khoản hoặc mật khẩu admin' });
   }
 
@@ -28,13 +38,19 @@ export const login = (req, res) => {
     maxAge: 2 * 60 * 60 * 1000 // 2 hours
   });
 
-  res.json({ username: adminUsername, expiresIn: '2 giờ', token });
+  res.json({ username: adminUsername, expiresIn: '2 giờ' });
 };
 
 // POST /api/admin/logout
 export const logout = (req, res) => {
   res.clearCookie('admin_token');
   res.json({ message: 'Đăng xuất admin thành công' });
+};
+
+// GET /api/admin/verify — Verify admin session is valid (server-side check)
+export const verify = (req, res) => {
+  // If adminAuth middleware passes, admin is authenticated
+  res.json({ authenticated: true, username: req.admin.username });
 };
 
 // GET /api/admin/stats
@@ -108,8 +124,8 @@ export const getUsers = async (req, res) => {
     const filter = search
       ? {
         $or: [
-          { username: { $regex: search, $options: 'i' } },
-          { displayName: { $regex: search, $options: 'i' } }
+          { username: { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } },
+          { displayName: { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } }
         ]
       }
       : {};

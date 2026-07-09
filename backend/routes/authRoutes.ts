@@ -2,16 +2,18 @@ import express  from 'express';
 const router = express.Router();
 import * as authController from '../controllers/authController';
 import auth  from '../middleware/authMiddleware';
+import { loginLimiter, registerLimiter }  from '../middleware/rateLimiter';
+import { loginValidation, registerValidation }  from '../middleware/inputValidation';
 
 // @route   POST api/auth/register
 // @desc    Register user
 // @access  Public
-router.post('/register', authController.register);
+router.post('/register', registerLimiter, registerValidation, authController.register);
 
 // @route   POST api/auth/login
 // @desc    Login user & get token
 // @access  Public
-router.post('/login', authController.login);
+router.post('/login', loginLimiter, loginValidation, authController.login);
 
 // @route   GET api/auth/me
 // @desc    Get current user profile

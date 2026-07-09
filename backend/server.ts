@@ -1,6 +1,16 @@
 import dotenv from 'dotenv';
 dotenv.config();
+
+// Validate required environment variables at startup
+const requiredEnvVars = ['JWT_SECRET', 'ADMIN_JWT_SECRET', 'ADMIN_USERNAME', 'ADMIN_PASSWORD'];
+for (const envVar of requiredEnvVars) {
+  if (!process.env[envVar]) {
+    console.error(`❌ Missing required environment variable: ${envVar}`);
+    process.exit(1);
+  }
+}
 import express  from 'express';
+import { apiLimiter }  from './middleware/rateLimiter';
 import http  from 'http';
 import { Server }  from 'socket.io';
 import cors  from 'cors';
@@ -46,11 +56,24 @@ mongoose.connect(mongoURI)
   .then(() => console.log('✅ MongoDB Connected'))
   .catch(err => console.error('❌ MongoDB Connection Error:', err));
 
+// Rate limiting (OWASP A06)
+app.use('/api/', apiLimiter);
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/admin', adminRoutes);
+
+// Global error handler — doesn't leak stack traces in production (OWASP A02)
+app.use((err, req, res, next) => {
+  console.error('Unhandled error:', err.message);
+  const statusCode = err.statusCode || 500;
+  const message = process.env.NODE_ENV === 'production'
+    ? 'Lỗi server nội bộ'
+    : err.message || 'Lỗi server nội bộ';
+  res.status(statusCode).json({ message });
+});
 
 const server = http.createServer(app);
 const io = new Server(server, {

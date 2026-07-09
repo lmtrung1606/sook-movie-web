@@ -7,18 +7,7 @@ const apiClient = axios.create({
   withCredentials: true
 });
 
-apiClient.interceptors.request.use(config => {
-  const token = localStorage.getItem('token');
-  const adminToken = localStorage.getItem('admin_token');
-  
-  if (token) {
-    config.headers['x-auth-token'] = token;
-  }
-  if (adminToken) {
-    config.headers['x-admin-token'] = adminToken;
-  }
-  
-  return config;
-});
+// Authentication relies solely on HttpOnly cookies (sent automatically with withCredentials: true)
+// No tokens are stored in localStorage to prevent XSS attacks
 
 export default apiClient;

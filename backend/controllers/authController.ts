@@ -65,7 +65,7 @@ export const login = async (req, res) => {
 
     jwt.sign(
       payload,
-      process.env.JWT_SECRET || 'fallback_secret_key_sook_movie',
+      process.env.JWT_SECRET as string,
       { expiresIn: '7d' },
       (err, token) => {
         if (err) throw err;
@@ -80,7 +80,7 @@ export const login = async (req, res) => {
           maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
         });
 
-        res.json({ user: payload.user, token });
+        res.json({ user: payload.user });
       }
     );
   } catch (error) {

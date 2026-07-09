@@ -222,7 +222,8 @@ const Home = () => {
 
         <div className={`w-full md:w-auto md:flex flex-col md:flex-row items-center gap-4 mt-4 md:mt-0 transition-all duration-300 ${isMobileMenuOpen ? 'flex' : 'hidden'}`}>
           <select
-            className="w-full md:w-auto bg-black/50 text-white text-sm px-3 py-2 border border-gray-600 rounded cursor-pointer hover:bg-black/70 focus:outline-none focus:border-white transition"
+            className="w-full md:w-auto bg-black/50 text-white text-sm pl-3 pr-8 py-2 border border-gray-600 rounded cursor-pointer hover:bg-black/70 focus:outline-none focus:border-white transition appearance-none bg-no-repeat bg-[length:18px] bg-[position:right_0.75rem_center]"
+            style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='white'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z'/%3E%3C/svg%3E")` }}
             onChange={handleFilterChange}
             value={`${currentFilter.type}|${currentFilter.slug}|${currentFilter.name}`}
           >
@@ -324,7 +325,7 @@ const Home = () => {
             <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/50 to-transparent"></div>
           </div>
 
-            <div className="absolute bottom-12 md:bottom-1/4 left-0 right-0 px-4 md:px-0 md:left-16 md:right-auto max-w-2xl z-10 text-center md:text-left">
+          <div className="absolute bottom-12 md:bottom-1/4 left-0 right-0 px-4 md:px-0 md:left-16 md:right-auto max-w-2xl z-10 text-center md:text-left">
             <h2 className="text-4xl md:text-6xl font-black mb-2 md:mb-4 leading-tight shadow-black drop-shadow-2xl">{featuredMovie.name}</h2>
             <p className="text-gray-300 mb-4 md:mb-6 text-sm md:text-lg line-clamp-3 mx-auto md:mx-0 max-w-lg md:max-w-none">
               Cùng rủ bạn bè hoặc nửa kia của bạn vào phòng để thưởng thức siêu phẩm này ngay lập tức. Tính năng đồng bộ thời gian thực siêu mượt mà!

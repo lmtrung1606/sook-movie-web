@@ -56,6 +56,7 @@ const Admin = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [authVerified, setAuthVerified] = useState(false);
 
   const [users, setUsers] = useState([]);
   const [userSearch, setUserSearch] = useState('');
@@ -67,17 +68,24 @@ const Admin = () => {
   const [allRooms, setAllRooms] = useState([]);
   const [roomsLoading, setRoomsLoading] = useState(false);
 
+  // Verify admin session with server (not just sessionStorage)
   useEffect(() => {
-    const adminUser = sessionStorage.getItem('adminUsername');
-    if (!adminUser) {
-      navigate('/admin/login', { replace: true });
-    }
+    const verifyAdmin = async () => {
+      try {
+        const res = await apiClient.get('/api/admin/verify');
+        sessionStorage.setItem('adminUsername', res.data.username);
+        setAuthVerified(true);
+      } catch (err) {
+        sessionStorage.removeItem('adminUsername');
+        navigate('/admin/login', { replace: true });
+      }
+    };
+    verifyAdmin();
   }, [navigate]);
 
   const handleAuthError = (err) => {
     if (err.response?.status === 401 || err.response?.status === 403) {
       sessionStorage.removeItem('adminUsername');
-      localStorage.removeItem('admin_token');
       toast.error('Phiên admin hết hạn, vui lòng đăng nhập lại');
       navigate('/admin/login', { replace: true });
     }
@@ -90,7 +98,6 @@ const Admin = () => {
       console.error('Logout error', err);
     }
     sessionStorage.removeItem('adminUsername');
-    localStorage.removeItem('admin_token');
     toast.success('Đã đăng xuất Admin');
     navigate('/admin/login', { replace: true });
   };
@@ -156,10 +163,11 @@ const Admin = () => {
   };
 
   useEffect(() => {
+    if (!authVerified) return;
     fetchStats();
     const interval = setInterval(fetchStats, 15000);
     return () => clearInterval(interval);
-  }, []);
+  }, [authVerified]);
 
   useEffect(() => {
     if (activeTab === 'users') fetchUsers();

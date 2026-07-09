@@ -3,7 +3,7 @@ import jwt  from 'jsonwebtoken';
 // Middleware xác thực Admin — HOÀN TOÀN ĐỘC LẬP với User auth
 // Dùng JWT secret riêng (ADMIN_JWT_SECRET), lưu trong HttpOnly Cookie
 export default function(req, res, next) {
-  const token = req.cookies.admin_token || req.header('x-admin-token');
+  const token = req.cookies.admin_token;
   
   if (!token) {
     return res.status(401).json({ message: 'Không có admin token, từ chối truy cập' });

@@ -23,7 +23,6 @@ export const AuthProvider = ({ children }) => {
         }).catch(err => {
           console.error('Invalid token or user deleted', err);
           localStorage.removeItem('user');
-          localStorage.removeItem('token');
           setUser(null);
         });
     }
@@ -60,7 +59,6 @@ export const AuthProvider = ({ children }) => {
       console.error('Logout error', err);
     }
     localStorage.removeItem('user');
-    localStorage.removeItem('token');
     setUser(null);
   };
 
