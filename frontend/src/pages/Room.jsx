@@ -26,7 +26,7 @@ const Room = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isHost, setIsHost] = useState(false);
-  
+
   // Password form state
   const [needPassword, setNeedPassword] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
@@ -58,12 +58,12 @@ const Room = () => {
         return;
       }
       setIsHost(response.isHost);
-      
+
       // Khôi phục lại đúng tập phim phòng đang chiếu (nếu có)
       if (response.currentEpIndex !== undefined && response.currentEpIndex !== null) {
         setCurrentEpIndex(response.currentEpIndex);
       }
-      
+
       setNeedPassword(false);
       setLoading(false);
     });
@@ -71,7 +71,7 @@ const Room = () => {
 
   useEffect(() => {
     socket.connect();
-    
+
     const onConnect = () => {
       if (!hasJoined.current) {
         hasJoined.current = true;
@@ -100,8 +100,8 @@ const Room = () => {
       boxShadow: '0 10px 25px rgba(0,0,0,0.5)'
     };
 
-    const onUserJoined = () => {};
-    const onUserLeft = () => {};
+    const onUserJoined = () => { };
+    const onUserLeft = () => { };
 
     const onChangeEpisode = (epIndex) => {
       setCurrentEpIndex(epIndex);
@@ -147,7 +147,7 @@ const Room = () => {
     socket.on('user-joined', onUserJoined);
     socket.on('user-left', onUserLeft);
     socket.on('change-episode', onChangeEpisode);
-    
+
     // Xử lý khi Admin force close phòng
     const onRoomClosed = (data) => {
       toast(data.message || 'Phòng đã bị đóng', { duration: 4000, style: netflixStyle });
@@ -166,7 +166,7 @@ const Room = () => {
         try {
           const res = await axios.get(`https://ophim1.com/v1/api/phim/${slug}`);
           const eps = res.data.data.item.episodes[0].server_data;
-          
+
           if (!eps || eps.length === 0 || !eps[0].link_m3u8) {
             setError('Phim này chưa có bản vietsub hoặc đang cập nhật, vui lòng chọn phim khác!');
           } else {
@@ -245,7 +245,7 @@ const Room = () => {
               required
               autoFocus
             />
-            <button 
+            <button
               type="submit"
               className="w-full bg-[#E50914] hover:bg-red-700 text-white font-bold py-3 rounded transition"
             >
@@ -278,7 +278,7 @@ const Room = () => {
             </h2>
             <p className="hidden md:block text-gray-400 text-sm mt-1">Gửi link này cho bạn bè để cùng xem nhé! 🍿</p>
           </div>
-          <button 
+          <button
             onClick={() => {
               navigator.clipboard.writeText(window.location.href);
               toast.success('Đã copy link phòng!');
@@ -292,7 +292,7 @@ const Room = () => {
             <span className="sm:hidden">Copy</span>
           </button>
         </div>
-        
+
         <div className="sticky top-0 z-50 bg-[#141414] shadow-2xl md:shadow-none md:static">
           <VideoPlayer url={videoUrl} roomId={roomId} />
         </div>
@@ -308,11 +308,10 @@ const Room = () => {
                 <button
                   key={idx}
                   onClick={() => handleChangeEpisode(idx)}
-                  className={`flex-none snap-start py-1.5 px-3 md:py-2 md:px-1 rounded font-bold text-xs md:text-sm transition-all duration-300 ${
-                    currentEpIndex === idx 
-                    ? 'bg-[#E50914] text-white shadow-lg shadow-red-900/50 md:scale-105' 
-                    : 'bg-gray-800 text-gray-400 hover:bg-gray-600 hover:text-white'
-                  }`}
+                  className={`flex-none snap-start py-1.5 px-3 md:py-2 md:px-1 rounded font-bold text-xs md:text-sm transition-all duration-300 ${currentEpIndex === idx
+                      ? 'bg-[#E50914] text-white shadow-lg shadow-red-900/50 md:scale-105'
+                      : 'bg-gray-800 text-gray-400 hover:bg-gray-600 hover:text-white'
+                    }`}
                 >
                   {ep.name}
                 </button>

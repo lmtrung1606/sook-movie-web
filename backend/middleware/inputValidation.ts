@@ -75,3 +75,56 @@ export const userSearchValidation = [
     .isInt({ min: 1, max: 50 }).withMessage('Limit phải từ 1-50'),
   validate
 ];
+
+// =============================================
+// Validation rules cho Blacklist
+// =============================================
+export const blacklistAddValidation = [
+  body('type')
+    .trim()
+    .notEmpty().withMessage('type không được để trống')
+    .isIn(['movie', 'category', 'country']).withMessage('type phải là movie, category hoặc country'),
+  body('slug')
+    .trim()
+    .notEmpty().withMessage('slug không được để trống')
+    .isLength({ max: 200 }).withMessage('slug quá dài')
+    .customSanitizer(sanitizeMongoQuery),
+  body('name')
+    .trim()
+    .notEmpty().withMessage('name không được để trống')
+    .isLength({ max: 300 }).withMessage('name quá dài'),
+  body('thumb_url')
+    .optional()
+    .isLength({ max: 500 }).withMessage('thumb_url quá dài'),
+  validate
+];
+
+// Validation cho keyword tìm kiếm phim (admin autocomplete)
+export const movieSearchValidation = [
+  query('keyword')
+    .trim()
+    .notEmpty().withMessage('keyword không được để trống')
+    .isLength({ max: 200 }).withMessage('keyword quá dài')
+    .customSanitizer(sanitizeMongoQuery),
+  validate
+];
+
+// =============================================
+// Validation rules cho Per-User Blacklist
+// =============================================
+export const userBlacklistAddValidation = [
+  body('type')
+    .trim()
+    .notEmpty().withMessage('type không được để trống')
+    .isIn(['movie', 'category', 'country']).withMessage('type phải là movie, category hoặc country'),
+  body('slug')
+    .trim()
+    .notEmpty().withMessage('slug không được để trống')
+    .isLength({ max: 200 }).withMessage('slug quá dài')
+    .customSanitizer(sanitizeMongoQuery),
+  body('name')
+    .trim()
+    .notEmpty().withMessage('name không được để trống')
+    .isLength({ max: 300 }).withMessage('name quá dài'),
+  validate
+];

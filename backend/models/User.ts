@@ -29,7 +29,14 @@ const userSchema = new mongoose.Schema({
       type: Date,
       default: Date.now
     }
-  }]
+  }],
+
+  // Personal blacklist — áp dụng riêng cho từng user (quản lý bởi Admin)
+  personalBlacklist: {
+    movieSlugs:    { type: [String], default: [] },
+    categorySlugs: { type: [String], default: [] },
+    countrySlugs:  { type: [String], default: [] },
+  }
 }, {
   timestamps: true
 });

@@ -1,6 +1,15 @@
 import User from '../models/User';
+import Blacklist from '../models/Blacklist';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import axios from 'axios';
+
+// Cache blacklist in-memory (TTL 5 phút) để giảm query MongoDB lặp lại
+let publicBlacklistCache: { data: object; expiry: number } | null = null;
+const BLACKLIST_CACHE_TTL_MS = 5 * 60 * 1000; // 5 phút
+
+const invalidatePublicBlacklistCache = () => { publicBlacklistCache = null; };
+
 
 // Timing-safe string comparison to prevent timing attacks (OWASP A04)
 const safeCompare = (a: string, b: string): boolean => {
@@ -180,4 +189,175 @@ export const forceCloseRoom = (req, res) => {
     }
   }
   res.status(404).json({ message: 'Không tìm thấy phòng' });
+};
+
+// =========================================================
+// BLACKLIST (Kiểm duyệt)
+// =========================================================
+
+// GET /api/admin/blacklist?type=movie|category|country
+export const getBlacklist = async (req, res) => {
+  try {
+    const { type } = req.query;
+    const filter = type ? { type } : {};
+    const items = await Blacklist.find(filter).sort({ createdAt: -1 });
+    res.json(items);
+  } catch (error) {
+    console.error('Admin getBlacklist error:', error);
+    res.status(500).json({ message: 'Lỗi server' });
+  }
+};
+
+// POST /api/admin/blacklist
+export const addToBlacklist = async (req, res) => {
+  try {
+    const { type, slug, name, thumb_url } = req.body;
+    const item = await Blacklist.findOneAndUpdate(
+      { type, slug },
+      { type, slug, name, thumb_url: thumb_url || '' },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    invalidatePublicBlacklistCache();
+    res.status(201).json(item);
+  } catch (error: any) {
+    // Duplicate key — upsert sẽ không throw, nhưng phòng trường hợp race condition
+    if (error.code === 11000) {
+      return res.status(409).json({ message: 'Mục này đã có trong danh sách chặn' });
+    }
+    console.error('Admin addToBlacklist error:', error);
+    res.status(500).json({ message: 'Lỗi server' });
+  }
+};
+
+// DELETE /api/admin/blacklist/:id
+export const removeFromBlacklist = async (req, res) => {
+  try {
+    const item = await Blacklist.findByIdAndDelete(req.params.id);
+    if (!item) return res.status(404).json({ message: 'Không tìm thấy mục trong blacklist' });
+    invalidatePublicBlacklistCache();
+    res.json({ message: `Đã xóa "${item.name}" khỏi danh sách chặn` });
+  } catch (error) {
+    console.error('Admin removeFromBlacklist error:', error);
+    res.status(500).json({ message: 'Lỗi server' });
+  }
+};
+
+// GET /api/admin/movies/search?keyword=xxx  (Proxy tìm kiếm cho autocomplete Admin)
+export const searchMovieSuggest = async (req, res) => {
+  try {
+    const { keyword } = req.query;
+    const response = await axios.get(
+      `https://ophim1.com/v1/api/tim-kiem?keyword=${encodeURIComponent(String(keyword))}&limit=8`,
+      { timeout: 5000 }
+    );
+    const items = response.data?.data?.items || [];
+    res.json(items);
+  } catch (error) {
+    console.error('Admin searchMovieSuggest error:', error);
+    res.status(502).json({ message: 'Không thể kết nối tới nguồn dữ liệu phim' });
+  }
+};
+
+// GET /api/admin/blacklist/public  (PUBLIC — user frontend dùng để lọc)
+// Trả về { movieSlugs: [...], categorySlugs: [...], countrySlugs: [...] }
+// Có server-side in-memory cache 5 phút để tránh query MongoDB mỗi page load
+// Nếu request có userId header (từ JWT user), merge personal BL vào kết quả
+export const getPublicBlacklist = async (req, res) => {
+  try {
+    const now = Date.now();
+
+    // --- Global BL (cached) ---
+    if (!publicBlacklistCache || now >= publicBlacklistCache.expiry) {
+      const all = await Blacklist.find({}, 'type slug').lean();
+      const movieSlugs    = all.filter(i => i.type === 'movie').map(i => i.slug);
+      const categorySlugs = all.filter(i => i.type === 'category').map(i => i.slug);
+      const countrySlugs  = all.filter(i => i.type === 'country').map(i => i.slug);
+      publicBlacklistCache = { data: { movieSlugs, categorySlugs, countrySlugs }, expiry: now + BLACKLIST_CACHE_TTL_MS };
+    }
+
+    const globalBl = publicBlacklistCache.data as any;
+
+    // --- Personal BL (nếu có userId trong header) ---
+    const userId = req.headers['x-user-id'];
+    if (userId) {
+      try {
+        const user = await User.findById(userId).select('personalBlacklist').lean();
+        if (user?.personalBlacklist) {
+          const pbl = user.personalBlacklist as any;
+          return res.json({
+            movieSlugs:    [...new Set([...globalBl.movieSlugs,    ...(pbl.movieSlugs    || [])])],
+            categorySlugs: [...new Set([...globalBl.categorySlugs, ...(pbl.categorySlugs || [])])],
+            countrySlugs:  [...new Set([...globalBl.countrySlugs,  ...(pbl.countrySlugs  || [])])],
+          });
+        }
+      } catch { /* Nếu userId không hợp lệ, trả global BL bình thường */ }
+    }
+
+    res.json(globalBl);
+  } catch (error) {
+    console.error('getPublicBlacklist error:', error);
+    res.json({ movieSlugs: [], categorySlugs: [], countrySlugs: [] });
+  }
+};
+
+// =========================================================
+// PER-USER PERSONAL BLACKLIST
+// =========================================================
+
+// GET /api/admin/users/:userId/blacklist — Lấy personal BL của 1 user
+export const getUserPersonalBlacklist = async (req, res) => {
+  try {
+    const user = await User.findById(req.params.userId)
+      .select('username displayName avatarUrl personalBlacklist').lean();
+    if (!user) return res.status(404).json({ message: 'Không tìm thấy user' });
+    res.json(user);
+  } catch (error) {
+    console.error('getUserPersonalBlacklist error:', error);
+    res.status(500).json({ message: 'Lỗi server' });
+  }
+};
+
+// POST /api/admin/users/:userId/blacklist — Thêm item vào personal BL
+// Body: { type: 'movie'|'category'|'country', slug, name, thumb_url? }
+export const addToUserBlacklist = async (req, res) => {
+  try {
+    const { type, slug, name, thumb_url } = req.body;
+    const user = await User.findById(req.params.userId);
+    if (!user) return res.status(404).json({ message: 'Không tìm thấy user' });
+
+    const fieldMap = { movie: 'movieSlugs', category: 'categorySlugs', country: 'countrySlugs' };
+    const field = `personalBlacklist.${fieldMap[type as string]}`;
+
+    // $addToSet — idempotent, tự tránh duplicate
+    await User.findByIdAndUpdate(req.params.userId, {
+      $addToSet: { [field]: slug },
+    });
+
+    res.status(201).json({ message: `Đã thêm "${name}" vào BL cá nhân của ${user.username}` });
+  } catch (error) {
+    console.error('addToUserBlacklist error:', error);
+    res.status(500).json({ message: 'Lỗi server' });
+  }
+};
+
+// DELETE /api/admin/users/:userId/blacklist — Xóa item khỏi personal BL
+// Body: { type, slug }
+export const removeFromUserBlacklist = async (req, res) => {
+  try {
+    const { type, slug } = req.body;
+    const user = await User.findById(req.params.userId);
+    if (!user) return res.status(404).json({ message: 'Không tìm thấy user' });
+
+    const fieldMap = { movie: 'movieSlugs', category: 'categorySlugs', country: 'countrySlugs' };
+    const field = `personalBlacklist.${fieldMap[type as string]}`;
+
+    await User.findByIdAndUpdate(req.params.userId, {
+      $pull: { [field]: slug },
+    });
+
+    res.json({ message: `Đã xóa "${slug}" khỏi BL cá nhân của ${user.username}` });
+  } catch (error) {
+    console.error('removeFromUserBlacklist error:', error);
+    res.status(500).json({ message: 'Lỗi server' });
+  }
 };

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
+import apiClient from '../utils/apiClient';
 import Hls from 'hls.js';
 import socket from '../services/socket';
 import { AuthContext } from '../context/AuthContext';
@@ -30,8 +31,54 @@ const Watch = () => {
   useEffect(() => {
     const fetchMovie = async () => {
       try {
+        // Kiểm tra blacklist — luôn fetch API mới nhất (merge Personal BL nếu user đã login)
+        let bl = null;
+        const blHeaders = user?.id ? { 'x-user-id': user.id } : {};
+        try {
+          const blRes = await apiClient.get('/api/admin/blacklist/public', { headers: blHeaders });
+          bl = blRes.data;
+          try { localStorage.setItem('sook_blacklist_cache', JSON.stringify({ data: bl, expiry: Date.now() + 5 * 60 * 1000 })); } catch {}
+          // Check if movie slug is directly blacklisted
+          if (bl?.movieSlugs?.includes(slug)) {
+            navigate('/404', { replace: true });
+            return;
+          }
+        } catch {
+          try {
+            const blRaw = localStorage.getItem('sook_blacklist_cache');
+            if (blRaw) {
+              const blParsed = JSON.parse(blRaw);
+              bl = blParsed.data;
+              if (bl?.movieSlugs?.includes(slug)) {
+                navigate('/404', { replace: true });
+                return;
+              }
+            }
+          } catch {}
+        }
+
         const res = await axios.get(`https://ophim1.com/v1/api/phim/${slug}`);
         const item = res.data.data.item;
+
+        // Cần lấy blacklist hiện tại từ biến bl hoặc cache
+        let activeBl = bl;
+        if (!activeBl) {
+          try {
+            const blRaw = localStorage.getItem('sook_blacklist_cache');
+            if (blRaw) activeBl = JSON.parse(blRaw).data;
+          } catch {}
+        }
+
+        // Kiểm tra chặn Thể loại / Quốc gia sau khi có thông tin phim
+        if (activeBl) {
+          const isCatBlocked = item.category?.some(c => activeBl.categorySlugs.includes(c.slug));
+          const isCountryBlocked = item.country?.some(c => activeBl.countrySlugs.includes(c.slug));
+          if (isCatBlocked || isCountryBlocked) {
+            navigate('/404', { replace: true });
+            return;
+          }
+        }
+
         setMovie(item);
 
         const eps = item.episodes?.[0]?.server_data || [];
@@ -56,8 +103,9 @@ const Watch = () => {
             } else {
               setVideoUrl(eps[0].link_m3u8);
             }
-          } catch(e) {
-             setVideoUrl(eps[0].link_m3u8);
+          } catch (e) {
+            setVideoUrl(eps[0].link_m3u8);
+
           }
         }
       } catch (err) {
@@ -66,7 +114,7 @@ const Watch = () => {
       setLoading(false);
     };
     fetchMovie();
-    
+
     // Kết nối socket để báo cho admin biết có người đang xem solo
     socket.connect();
     socket.emit('join-solo-watch', slug);
@@ -87,7 +135,7 @@ const Watch = () => {
         if (res.data && res.data.Response === "True") {
           setOmdbData(res.data);
         }
-      } catch(e) {
+      } catch (e) {
         console.error('Failed to fetch OMDB data', e);
       }
     };
@@ -97,7 +145,7 @@ const Watch = () => {
   // HLS player
   useEffect(() => {
     if (!videoUrl || !videoRef.current) return;
-    
+
     if (hlsRef.current) {
       hlsRef.current.destroy();
     }
@@ -237,8 +285,8 @@ const Watch = () => {
 
   return (
     <div className="min-h-screen bg-black text-white flex flex-col">
-      <SEO 
-        title={`Đang xem ${movie?.name} Tập ${currentEpName}`} 
+      <SEO
+        title={`Đang xem ${movie?.name} Tập ${currentEpName}`}
         description={seoDescription}
         image={`https://img.ophim.live/uploads/movies/${movie?.thumb_url}`}
         url={`/watch/${slug}`}
@@ -273,14 +321,14 @@ const Watch = () => {
             <h3 className="text-2xl md:text-4xl font-bold text-white mb-4">Đang chuyển sang tập tiếp theo...</h3>
             <p className="text-gray-400 text-lg mb-8">Tập {episodes[currentEpIndex + 1]?.name} sẽ bắt đầu sau {countdown} giây</p>
             <div className="flex gap-4">
-              <button 
+              <button
                 onClick={() => handleChangeEpisode(currentEpIndex + 1)}
                 className="bg-white text-[#141414] px-8 py-2.5 rounded-md font-bold text-lg hover:bg-white/80 transition flex items-center gap-2"
               >
-                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
                 Phát ngay
               </button>
-              <button 
+              <button
                 onClick={() => setShowNextEpPrompt(false)}
                 className="bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-8 py-2.5 rounded-md font-bold text-lg transition"
               >
@@ -308,7 +356,7 @@ const Watch = () => {
             onClick={() => navigate(`/movie/${slug}`)}
             className="bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-4 py-2 rounded-md text-sm font-semibold transition flex items-center gap-2"
           >
-            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v-2h-2v2zm0-4h2V7h-2v6z"/></svg>
+            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v-2h-2v2zm0-4h2V7h-2v6z" /></svg>
             Xem chung
           </button>
         </div>
@@ -333,7 +381,7 @@ const Watch = () => {
                   <span className="text-gray-400 text-xs">({omdbData.imdbVotes} đánh giá)</span>
                 )}
               </div>
-              
+
               {omdbData.Actors && omdbData.Actors !== 'N/A' && (
                 <p className="text-sm"><span className="text-gray-500 font-semibold w-20 inline-block">Diễn viên:</span> <span className="text-gray-200">{omdbData.Actors}</span></p>
               )}
@@ -359,11 +407,10 @@ const Watch = () => {
                 <button
                   key={idx}
                   onClick={() => handleChangeEpisode(idx)}
-                  className={`py-2 px-1 rounded text-sm font-semibold transition-all ${
-                    currentEpIndex === idx
+                  className={`py-2 px-1 rounded text-sm font-semibold transition-all ${currentEpIndex === idx
                       ? 'bg-[#E50914] text-white'
                       : 'bg-[#1a1a1a] text-gray-400 hover:bg-[#333] hover:text-white'
-                  }`}
+                    }`}
                 >
                   {ep.name}
                 </button>

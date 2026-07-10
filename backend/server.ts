@@ -9,19 +9,19 @@ for (const envVar of requiredEnvVars) {
     process.exit(1);
   }
 }
-import express  from 'express';
-import { apiLimiter }  from './middleware/rateLimiter';
-import http  from 'http';
-import { Server }  from 'socket.io';
-import cors  from 'cors';
-import helmet  from 'helmet';
-import cookieParser  from 'cookie-parser';
-import setupSocket  from './socket/socketHandler';
-import mongoose  from 'mongoose';
-import authRoutes  from './routes/authRoutes';
-import userRoutes  from './routes/userRoutes';
-import roomRoutes  from './routes/roomRoutes';
-import adminRoutes  from './routes/adminRoutes';
+import express from 'express';
+import { apiLimiter } from './middleware/rateLimiter';
+import http from 'http';
+import { Server } from 'socket.io';
+import cors from 'cors';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import setupSocket from './socket/socketHandler';
+import mongoose from 'mongoose';
+import authRoutes from './routes/authRoutes';
+import userRoutes from './routes/userRoutes';
+import roomRoutes from './routes/roomRoutes';
+import adminRoutes from './routes/adminRoutes';
 const app = express();
 app.set('trust proxy', 1);
 

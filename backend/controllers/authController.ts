@@ -101,7 +101,8 @@ export const me = async (req, res) => {
       username: user.username,
       displayName: user.displayName,
       avatarUrl: user.avatarUrl,
-      favorites: user.favorites || []
+      favorites: user.favorites || [],
+      personalBlacklist: user.personalBlacklist || { movieSlugs: [], categorySlugs: [], countrySlugs: [] },
     });
   } catch (error) {
     console.error("Lỗi lấy thông tin user:", error);

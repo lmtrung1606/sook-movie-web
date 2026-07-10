@@ -1,9 +1,26 @@
-import React, { useEffect, useState, useContext } from 'react';
+import React, { useEffect, useState, useContext, useMemo, useCallback } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
+import apiClient from '../utils/apiClient';
 import { AuthContext } from '../context/AuthContext';
 import MovieCarousel from '../components/MovieCarousel';
 import SEO from '../components/SEO';
+
+// Helpers cho cache blacklist localStorage (TTL 5 phút)
+const BL_CACHE_KEY = 'sook_blacklist_cache';
+const BL_CACHE_TTL = 5 * 60 * 1000;
+const loadBlacklistCache = () => {
+  try {
+    const raw = localStorage.getItem(BL_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Date.now() > parsed.expiry) { localStorage.removeItem(BL_CACHE_KEY); return null; }
+    return parsed.data;
+  } catch { return null; }
+};
+const saveBlacklistCache = (data) => {
+  try { localStorage.setItem(BL_CACHE_KEY, JSON.stringify({ data, expiry: Date.now() + BL_CACHE_TTL })); } catch {}
+};
 
 const Home = () => {
   const { user, logout } = useContext(AuthContext);
@@ -13,6 +30,9 @@ const Home = () => {
 
   const [categories, setCategories] = useState([]);
   const [countries, setCountries] = useState([]);
+
+  // Blacklist state — fetch once on mount, cache localStorage 5 phút
+  const [blacklist, setBlacklist] = useState(() => loadBlacklistCache() || { movieSlugs: [], categorySlugs: [], countrySlugs: [] });
 
   const [loading, setLoading] = useState(false);
   const [searchInput, setSearchInput] = useState('');
@@ -32,6 +52,40 @@ const Home = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const navigate = useNavigate();
+
+  // Fetch blacklist (với localStorage cache 5 phút)
+  // Nếu user đã login, truyền userId để server merge Personal BL vào Global BL
+  useEffect(() => {
+    const headers = user?.id ? { 'x-user-id': user.id } : {};
+    apiClient.get('/api/admin/blacklist/public', { headers })
+      .then(res => { setBlacklist(res.data); saveBlacklistCache(res.data); })
+      .catch(() => {
+        const cached = loadBlacklistCache();
+        if (cached) setBlacklist(cached);
+      });
+  }, [user?.id]);
+
+  // Helper để kiểm tra 1 phim có bị chặn (theo phim/thể loại/quốc gia)
+  const isMovieAllowed = useCallback((m) => {
+    if (blacklist.movieSlugs.includes(m.slug)) return false;
+    if (m.category && m.category.some(c => blacklist.categorySlugs.includes(c.slug))) return false;
+    if (m.country && m.country.some(c => blacklist.countrySlugs.includes(c.slug))) return false;
+    return true;
+  }, [blacklist]);
+
+  // Derived filtered data (tính lại khi blacklist hoặc data thay đổi)
+  const filteredHomeData = useMemo(() => ({
+    trending:  homeData.trending.filter(isMovieAllowed),
+    movies:    homeData.movies.filter(isMovieAllowed),
+    series:    homeData.series.filter(isMovieAllowed),
+    anime:     homeData.anime.filter(isMovieAllowed),
+    upcoming:  homeData.upcoming.filter(isMovieAllowed),
+    tvshows:   homeData.tvshows.filter(isMovieAllowed),
+  }), [homeData, isMovieAllowed]);
+
+  const filteredMovies     = useMemo(() => movies.filter(isMovieAllowed), [movies, isMovieAllowed]);
+  const filteredCategories = useMemo(() => categories.filter(c => !blacklist.categorySlugs.includes(c.slug)), [categories, blacklist.categorySlugs]);
+  const filteredCountries  = useMemo(() => countries.filter(c => !blacklist.countrySlugs.includes(c.slug)), [countries, blacklist.countrySlugs]);
 
   // Scroll listener for Navbar
   useEffect(() => {
@@ -151,8 +205,10 @@ const Home = () => {
       if (searchInput.trim().length > 0) {
         setIsSuggesting(true);
         try {
-          const res = await axios.get(`https://ophim1.com/v1/api/tim-kiem?keyword=${searchInput.trim()}&limit=5`);
-          setSuggestions((res.data.data.items || []).slice(0, 5));
+          const res = await axios.get(`https://ophim1.com/v1/api/tim-kiem?keyword=${searchInput.trim()}&limit=8`);
+          // Lọc suggest theo blacklist
+          const filtered = (res.data.data.items || []).filter(isMovieAllowed);
+          setSuggestions(filtered.slice(0, 5));
           setShowSuggestions(true);
         } catch (error) {
           console.error("Lỗi fetch suggest:", error);
@@ -196,9 +252,10 @@ const Home = () => {
   };
 
   // For Hero Section, use the first trending movie if home, otherwise first grid movie
+  // Lấy từ filtered list để không vô tình feature phim bị chặn
   const featuredMovie = currentFilter.type === 'home'
-    ? (homeData.trending.length > 0 ? homeData.trending[0] : null)
-    : (movies.length > 0 ? movies[0] : null);
+    ? (filteredHomeData.trending.length > 0 ? filteredHomeData.trending[0] : null)
+    : (filteredMovies.length > 0 ? filteredMovies[0] : null);
 
   return (
     <div className="min-h-screen bg-[#141414] text-white font-sans pb-12 overflow-x-hidden">
@@ -230,10 +287,10 @@ const Home = () => {
             <option value="home|home|Trang Chủ">Trang Chủ</option>
             <option value="danh-sach|phim-moi-cap-nhat|Mới Cập Nhật">Mới Cập Nhật</option>
             <optgroup label="Thể Loại">
-              {categories.map(c => <option key={c._id} value={`the-loai|${c.slug}|${c.name}`}>{c.name}</option>)}
+              {filteredCategories.map(c => <option key={c._id} value={`the-loai|${c.slug}|${c.name}`}>{c.name}</option>)}
             </optgroup>
             <optgroup label="Quốc Gia">
-              {countries.map(c => <option key={c._id} value={`quoc-gia|${c.slug}|${c.name}`}>{c.name}</option>)}
+              {filteredCountries.map(c => <option key={c._id} value={`quoc-gia|${c.slug}|${c.name}`}>{c.name}</option>)}
             </optgroup>
           </select>
 
@@ -371,23 +428,23 @@ const Home = () => {
           {user?.favorites?.length > 0 && (
             <MovieCarousel title="Danh Sách Của Tôi" movies={user.favorites} />
           )}
-          <MovieCarousel title="Top Thịnh Hành" movies={homeData.trending} />
-          <MovieCarousel title="Phim Sắp Chiếu (Trailer)" movies={homeData.upcoming} />
-          <MovieCarousel title="Phim Bộ Đang Hot" movies={homeData.series} />
-          <MovieCarousel title="TV Shows & Truyền Hình" movies={homeData.tvshows} />
-          <MovieCarousel title="Phim Lẻ Mới Nhất" movies={homeData.movies} />
-          <MovieCarousel title="Hoạt Hình & Anime" movies={homeData.anime} />
+          <MovieCarousel title="Top Thịnh Hành" movies={filteredHomeData.trending} />
+          <MovieCarousel title="Phim Sắp Chiếu (Trailer)" movies={filteredHomeData.upcoming} />
+          <MovieCarousel title="Phim Bộ Đang Hot" movies={filteredHomeData.series} />
+          <MovieCarousel title="TV Shows & Truyền Hình" movies={filteredHomeData.tvshows} />
+          <MovieCarousel title="Phim Lẻ Mới Nhất" movies={filteredHomeData.movies} />
+          <MovieCarousel title="Hoạt Hình & Anime" movies={filteredHomeData.anime} />
         </div>
       ) : (
         /* Grid View for Search/Filters */
         <div className="max-w-[1400px] mx-auto px-6">
           <h3 className="text-xl md:text-2xl font-bold mb-6 text-gray-100">{currentFilter.name}</h3>
 
-          {movies.length === 0 ? (
+          {filteredMovies.length === 0 ? (
             <div className="text-center text-gray-500 py-20 text-lg">Không có phim nào phù hợp.</div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 mb-12">
-              {movies.map((movie) => (
+              {filteredMovies.map((movie) => (
                 <div
                   key={movie._id}
                   className="cursor-pointer group relative rounded-md overflow-hidden transition-all duration-300 transform hover:scale-110 hover:z-20 shadow-none hover:shadow-2xl hover:shadow-black"

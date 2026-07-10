@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useContext } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import apiClient from '../utils/apiClient';
 import { AuthContext } from '../context/AuthContext';
 import { toast } from 'react-hot-toast';
 import MovieCarousel from '../components/MovieCarousel';
@@ -22,15 +23,74 @@ const MovieDetail = () => {
   useEffect(() => {
     const fetchDetail = async () => {
       try {
+        // Kiểm tra blacklist trước khi render
+        // Luôn fetch từ API để có danh sách mới nhất (merge Personal BL nếu user đã login)
+        let bl = null;
+        const blHeaders = user?.id ? { 'x-user-id': user.id } : {};
+        try {
+          const blRes = await apiClient.get('/api/admin/blacklist/public', { headers: blHeaders });
+          bl = blRes.data;
+          // Cập nhật cache
+          try { localStorage.setItem('sook_blacklist_cache', JSON.stringify({ data: bl, expiry: Date.now() + 5 * 60 * 1000 })); } catch {}
+          // Check if movie slug is directly blacklisted
+          if (bl?.movieSlugs?.includes(slug)) {
+            navigate('/404', { replace: true });
+            return;
+          }
+        } catch {
+          // Lấy từ cache nếu API lỗi
+          try {
+            const blRaw = localStorage.getItem('sook_blacklist_cache');
+            if (blRaw) {
+              const blParsed = JSON.parse(blRaw);
+              bl = blParsed.data;
+              if (bl?.movieSlugs?.includes(slug)) {
+                navigate('/404', { replace: true });
+                return;
+              }
+            }
+          } catch {}
+        }
+
         const res = await axios.get(`https://ophim1.com/v1/api/phim/${slug}`);
         const fetchedMovie = res.data.data.item;
+        
+        // Cần lấy blacklist hiện tại từ biến bl hoặc cache
+        let activeBl = bl;
+        if (!activeBl) {
+          try {
+            const blRaw = localStorage.getItem('sook_blacklist_cache');
+            if (blRaw) activeBl = JSON.parse(blRaw).data;
+          } catch {}
+        }
+
+        // Kiểm tra chặn Thể loại / Quốc gia sau khi có thông tin phim
+        if (activeBl) {
+          const isCatBlocked = fetchedMovie.category?.some(c => activeBl.categorySlugs.includes(c.slug));
+          const isCountryBlocked = fetchedMovie.country?.some(c => activeBl.countrySlugs.includes(c.slug));
+          if (isCatBlocked || isCountryBlocked) {
+            navigate('/404', { replace: true });
+            return;
+          }
+        }
+
         setMovie(fetchedMovie);
 
         // Lấy phim đề xuất dựa trên thể loại đầu tiên
         if (fetchedMovie.category && fetchedMovie.category.length > 0) {
           const catSlug = fetchedMovie.category[0].slug;
           const relatedRes = await axios.get(`https://ophim1.com/v1/api/the-loai/${catSlug}`);
-          const related = relatedRes.data.data.items.filter(m => m.slug !== slug);
+          let related = relatedRes.data.data.items.filter(m => m.slug !== slug);
+          
+          if (activeBl) {
+            related = related.filter(m => {
+              if (activeBl.movieSlugs.includes(m.slug)) return false;
+              if (m.category?.some(c => activeBl.categorySlugs.includes(c.slug))) return false;
+              if (m.country?.some(c => activeBl.countrySlugs.includes(c.slug))) return false;
+              return true;
+            });
+          }
+          
           setRelatedMovies(related);
         }
       } catch (err) {
@@ -40,6 +100,7 @@ const MovieDetail = () => {
     };
     fetchDetail();
   }, [slug]);
+
 
   const createRoom = () => {
     if (!user) {
@@ -125,7 +186,7 @@ const MovieDetail = () => {
         <div className="absolute bottom-12 md:bottom-1/4 left-0 right-0 px-4 md:px-0 md:left-16 md:right-auto max-w-3xl z-10 text-center md:text-left">
           <h1 className="text-4xl md:text-7xl font-black mb-2 shadow-black drop-shadow-2xl mx-auto">{movie.name}</h1>
           <h2 className="text-lg md:text-2xl text-gray-300 font-semibold mb-6">{movie.origin_name} ({movie.year})</h2>
-          
+
           <div className="flex flex-wrap justify-center md:justify-start items-center gap-2 md:gap-4 mb-6">
             <span className="text-[#46d369] font-bold text-sm md:text-base">{movie.quality} {movie.lang}</span>
             <span className="border border-gray-500 px-2 rounded text-xs md:text-sm">{movie.time}</span>
