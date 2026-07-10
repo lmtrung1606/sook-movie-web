@@ -1,3 +1,5 @@
+import { isEnabled, getState } from '../middleware/maintenanceState';
+
 // Lưu trữ trạng thái tất cả phòng đang hoạt động (in-memory)
 const activeRooms: Record<string, any> = {};
 // Lưu trữ người đang xem solo
@@ -101,11 +103,37 @@ export default (io) => {
     return true;
   };
 
+  // Broadcast maintenance mode đến TẤT CẢ socket đang kết nối
+  // Gọi từ adminController khi admin bật/tắt maintenance
+  io.broadcastMaintenance = (enabled: boolean, message: string) => {
+    const state = getState();
+    io.emit('maintenance-mode', {
+      enabled,
+      message: message || state.message,
+    });
+    console.log(`🔧 Broadcast maintenance-mode (enabled=${enabled}) to all sockets`);
+  };
+
   io.on('connection', (socket) => {
     console.log(`🟢 User kết nối: ${socket.id}`);
 
+    // Nếu maintenance đang bật → thông báo cho socket mới biết ngay
+    if (isEnabled()) {
+      const state = getState();
+      socket.emit('maintenance-mode', {
+        enabled: true,
+        message: state.message,
+      });
+    }
+
     // === JOIN ROOM ===
     socket.on('join-room', (data, callback) => {
+      // Chặn tham gia phòng khi đang bảo trì
+      if (isEnabled()) {
+        if (callback) callback({ success: false, message: 'Hệ thống đang bảo trì, không thể tham gia phòng.' });
+        return;
+      }
+
       const { roomId, password, username, displayName, avatarUrl, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword } = data;
 
       // Đảm bảo mỗi user (đã đăng nhập) chỉ có 1 kết nối duy nhất ở bất kỳ phòng nào

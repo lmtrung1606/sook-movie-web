@@ -10,4 +10,26 @@ const apiClient = axios.create({
 // Authentication relies solely on HttpOnly cookies (sent automatically with withCredentials: true)
 // No tokens are stored in localStorage to prevent XSS attacks
 
+// Interceptor: bắt response 503 maintenance từ BẤT KỲ API nào
+// → dispatch event để App.jsx chuyển sang trang bảo trì NGAY LẬP TỨC
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (
+      error.response?.status === 503 &&
+      error.response?.data?.maintenance === true
+    ) {
+      window.dispatchEvent(
+        new CustomEvent('maintenance-detected', {
+          detail: {
+            enabled: true,
+            message: error.response.data.message || '',
+          },
+        })
+      );
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default apiClient;

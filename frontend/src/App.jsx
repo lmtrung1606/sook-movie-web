@@ -16,6 +16,7 @@ import { AuthProvider } from './context/AuthContext';
 import { Toaster } from 'react-hot-toast';
 import { HelmetProvider } from 'react-helmet-async';
 import apiClient from './utils/apiClient';
+import socket from './services/socket';
 
 // Inner component cần useLocation (phải ở trong BrowserRouter)
 function AppRoutes({ maintenance, maintenanceLoading, onRetry }) {
@@ -71,10 +72,35 @@ function App() {
 
   useEffect(() => {
     checkMaintenance();
-    // Poll mỗi 30 giây để tự phát hiện khi admin tắt bảo trì
-    const interval = setInterval(checkMaintenance, 30000);
+    // Poll mỗi 15 giây để tự phát hiện khi admin bật/tắt bảo trì
+    const interval = setInterval(checkMaintenance, 15000);
     return () => clearInterval(interval);
   }, [checkMaintenance]);
+
+  // Lắng nghe event từ apiClient interceptor — phản ứng NGAY khi bất kỳ API nào bị 503 maintenance
+  useEffect(() => {
+    const handleMaintenanceDetected = (e) => {
+      setMaintenance({ enabled: true, message: e.detail?.message || '' });
+      setMaintenanceLoading(false);
+    };
+    window.addEventListener('maintenance-detected', handleMaintenanceDetected);
+    return () => window.removeEventListener('maintenance-detected', handleMaintenanceDetected);
+  }, []);
+
+  // Lắng nghe event từ Socket.IO — cho user đang trong Room/Watch biết NGAY khi admin bật/tắt bảo trì
+  useEffect(() => {
+    const handleSocketMaintenance = (data) => {
+      if (data.enabled) {
+        setMaintenance({ enabled: true, message: data.message || '' });
+      } else {
+        // Admin tắt bảo trì → cho phép truy cập lại
+        setMaintenance({ enabled: false, message: '' });
+      }
+      setMaintenanceLoading(false);
+    };
+    socket.on('maintenance-mode', handleSocketMaintenance);
+    return () => socket.off('maintenance-mode', handleSocketMaintenance);
+  }, []);
 
   return (
     <HelmetProvider>

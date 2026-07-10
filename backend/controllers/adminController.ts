@@ -383,6 +383,13 @@ export const enableMaintenance = (req, res) => {
   maintenance.enable(message || '', req.admin.username);
   const state = maintenance.getState();
   console.log(`🔧 Admin ${req.admin.username} đã BẬT chế độ bảo trì`);
+
+  // Broadcast tới tất cả socket đang kết nối → user thấy trang bảo trì NGAY LẬP TỨC
+  const io = req.app.get('io');
+  if (io?.broadcastMaintenance) {
+    io.broadcastMaintenance(true, state.message);
+  }
+
   res.json({
     enabled: state.enabled,
     message: state.message,
@@ -395,5 +402,12 @@ export const enableMaintenance = (req, res) => {
 export const disableMaintenance = (req, res) => {
   maintenance.disable();
   console.log(`✅ Admin ${req.admin.username} đã TẮT chế độ bảo trì`);
+
+  // Broadcast tới tất cả socket → user có thể truy cập lại
+  const io = req.app.get('io');
+  if (io?.broadcastMaintenance) {
+    io.broadcastMaintenance(false, '');
+  }
+
   res.json({ enabled: false, message: '' });
 };
