@@ -3,6 +3,7 @@ import Blacklist from '../models/Blacklist';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import axios from 'axios';
+import * as maintenance from '../middleware/maintenanceState';
 
 // Cache blacklist in-memory (TTL 5 phút) để giảm query MongoDB lặp lại
 let publicBlacklistCache: { data: object; expiry: number } | null = null;
@@ -360,4 +361,39 @@ export const removeFromUserBlacklist = async (req, res) => {
     console.error('removeFromUserBlacklist error:', error);
     res.status(500).json({ message: 'Lỗi server' });
   }
+};
+
+// =========================================================
+// MAINTENANCE MODE
+// =========================================================
+
+// GET /api/admin/maintenance — PUBLIC (frontend cần check trạng thái)
+export const getMaintenanceStatus = (req, res) => {
+  const state = maintenance.getState();
+  res.json({
+    enabled: state.enabled,
+    message: state.message,
+    enabledAt: state.enabledAt,
+  });
+};
+
+// POST /api/admin/maintenance — PROTECTED (bật maintenance)
+export const enableMaintenance = (req, res) => {
+  const { message } = req.body;
+  maintenance.enable(message || '', req.admin.username);
+  const state = maintenance.getState();
+  console.log(`🔧 Admin ${req.admin.username} đã BẬT chế độ bảo trì`);
+  res.json({
+    enabled: state.enabled,
+    message: state.message,
+    enabledAt: state.enabledAt,
+    enabledBy: state.enabledBy,
+  });
+};
+
+// DELETE /api/admin/maintenance — PROTECTED (tắt maintenance)
+export const disableMaintenance = (req, res) => {
+  maintenance.disable();
+  console.log(`✅ Admin ${req.admin.username} đã TẮT chế độ bảo trì`);
+  res.json({ enabled: false, message: '' });
 };

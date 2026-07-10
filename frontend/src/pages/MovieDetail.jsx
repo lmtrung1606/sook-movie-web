@@ -122,12 +122,18 @@ const MovieDetail = () => {
       moviePoster: posterUrl
     });
 
+    // Extract category/country slugs for blacklist filtering in lobby
+    const movieCategories = (movie.category || []).map(c => c.slug).filter(Boolean);
+    const movieCountry = (movie.country || []).map(c => c.slug).filter(Boolean);
+
     // Sensitive data goes to memory state to prevent URL leakage
     navigate(`/room/${roomId}?${params.toString()}`, {
       state: {
         isHost: true,
         isPrivate: isPrivate,
-        roomPassword: roomPassword
+        roomPassword: roomPassword,
+        movieCategories,
+        movieCountry
       }
     });
   };

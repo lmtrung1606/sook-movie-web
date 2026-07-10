@@ -19,6 +19,9 @@ router.post('/logout', adminController.logout);
 // PHẢI khai báo trước /blacklist/:id để tránh Express match "public" như một :id
 router.get('/blacklist/public', adminController.getPublicBlacklist);
 
+// PUBLIC — frontend check trạng thái maintenance mode
+router.get('/maintenance', adminController.getMaintenanceStatus);
+
 // === PROTECTED (phải có admin token) ===
 router.get('/verify', adminAuth, adminController.verify);
 router.get('/stats', adminAuth, adminController.getStats);
@@ -26,6 +29,10 @@ router.get('/users', adminAuth, userSearchValidation, adminController.getUsers);
 router.delete('/users/:id', adminAuth, adminController.deleteUser);
 router.get('/rooms', adminAuth, adminController.getAllRooms);
 router.delete('/rooms/:roomId', adminAuth, adminController.forceCloseRoom);
+
+// Maintenance mode toggle (PROTECTED)
+router.post('/maintenance', adminAuth, adminController.enableMaintenance);
+router.delete('/maintenance', adminAuth, adminController.disableMaintenance);
 
 // Global Blacklist routes (PROTECTED)
 router.get('/blacklist', adminAuth, adminController.getBlacklist);

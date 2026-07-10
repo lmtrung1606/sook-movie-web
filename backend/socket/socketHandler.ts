@@ -17,6 +17,8 @@ export default (io) => {
       movieName: r.movieName,
       movieSlug: r.movieSlug,
       moviePoster: r.moviePoster,
+      movieCategories: r.movieCategories || [],
+      movieCountry: r.movieCountry || [],
       clientCount: r.clients.length,
       maxClients: 3,
       createdAt: r.createdAt,
@@ -104,7 +106,7 @@ export default (io) => {
 
     // === JOIN ROOM ===
     socket.on('join-room', (data, callback) => {
-      const { roomId, password, username, displayName, avatarUrl, movieName, movieSlug, moviePoster, isPrivate, roomPassword } = data;
+      const { roomId, password, username, displayName, avatarUrl, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword } = data;
 
       // Đảm bảo mỗi user (đã đăng nhập) chỉ có 1 kết nối duy nhất ở bất kỳ phòng nào
       if (username) {
@@ -132,6 +134,8 @@ export default (io) => {
           movieName: movieName || 'Không rõ',
           movieSlug: movieSlug || '',
           moviePoster: moviePoster || '',
+          movieCategories: movieCategories || [],
+          movieCountry: movieCountry || [],
           isPrivate: isPrivate || false,
           password: roomPassword || '',
           clients: [{ id: socket.id, username, displayName, avatarUrl }],

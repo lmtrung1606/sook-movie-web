@@ -59,6 +59,10 @@ mongoose.connect(mongoURI)
 // Rate limiting (OWASP A06)
 app.use('/api/', apiLimiter);
 
+// Maintenance mode — chặn tất cả request trừ /api/admin/*
+import maintenanceMiddleware from './middleware/maintenanceMiddleware';
+app.use(maintenanceMiddleware);
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);

@@ -20,6 +20,9 @@ const Admin = () => {
   const [loading, setLoading] = useState(true);
   const [authVerified, setAuthVerified] = useState(false);
 
+  // Maintenance mode state
+  const [maintenanceStatus, setMaintenanceStatus] = useState({ enabled: false, message: '' });
+
   // Trigger to manually refresh data in child tabs
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
@@ -67,15 +70,43 @@ const Admin = () => {
     setLoading(false);
   }, [handleAuthError]);
 
+  const fetchMaintenanceStatus = useCallback(async () => {
+    try {
+      const res = await apiClient.get('/api/admin/maintenance');
+      setMaintenanceStatus(res.data);
+    } catch (err) {
+      // Nếu lỗi thì giữ nguyên state
+    }
+  }, []);
+
   useEffect(() => {
     if (!authVerified) return;
     fetchStats();
+    fetchMaintenanceStatus();
     const interval = setInterval(fetchStats, 15000);
     return () => clearInterval(interval);
-  }, [authVerified, fetchStats]);
+  }, [authVerified, fetchStats, fetchMaintenanceStatus]);
+
+  const toggleMaintenance = async (enable, message = '') => {
+    try {
+      if (enable) {
+        const res = await apiClient.post('/api/admin/maintenance', { message });
+        setMaintenanceStatus(res.data);
+        toast.success('Đã BẬT chế độ bảo trì');
+      } else {
+        const res = await apiClient.delete('/api/admin/maintenance');
+        setMaintenanceStatus(res.data);
+        toast.success('Đã TẮT chế độ bảo trì — Website đã hoạt động lại');
+      }
+    } catch (err) {
+      handleAuthError(err);
+      toast.error('Lỗi khi thay đổi chế độ bảo trì');
+    }
+  };
 
   const handleRefresh = () => {
     fetchStats();
+    fetchMaintenanceStatus();
     setRefreshTrigger(prev => prev + 1);
   };
 
@@ -100,7 +131,9 @@ const Admin = () => {
       <AdminHeader 
         adminName={adminName} 
         onRefresh={handleRefresh} 
-        onLogout={handleLogout} 
+        onLogout={handleLogout}
+        maintenanceStatus={maintenanceStatus}
+        onToggleMaintenance={toggleMaintenance}
       />
 
       <div className="max-w-7xl mx-auto px-6 md:px-10 py-8">

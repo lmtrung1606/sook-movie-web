@@ -19,6 +19,8 @@ const Room = () => {
   const isHostInitial = location.state?.isHost || false;
   const isPrivateInitial = location.state?.isPrivate || false;
   const roomPasswordInitial = location.state?.roomPassword || '';
+  const movieCategoriesInitial = location.state?.movieCategories || [];
+  const movieCountryInitial = location.state?.movieCountry || [];
 
   const [videoUrl, setVideoUrl] = useState('');
   const [episodes, setEpisodes] = useState([]);
@@ -44,6 +46,8 @@ const Room = () => {
       movieName,
       movieSlug: slug,
       moviePoster,
+      movieCategories: movieCategoriesInitial,
+      movieCountry: movieCountryInitial,
       isPrivate: isPrivateInitial,
       roomPassword: roomPasswordInitial
     }, (response) => {

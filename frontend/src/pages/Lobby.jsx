@@ -1,16 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import apiClient from '../utils/apiClient';
+import { AuthContext } from '../context/AuthContext';
 
 const Lobby = () => {
   const navigate = useNavigate();
+  const { user } = useContext(AuthContext);
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
   const fetchRooms = async (query = searchQuery) => {
     try {
-      const res = await apiClient.get(`/api/rooms?search=${encodeURIComponent(query)}`);
+      const headers = user?.id ? { 'x-user-id': user.id } : {};
+      const res = await apiClient.get(`/api/rooms?search=${encodeURIComponent(query)}`, { headers });
       setRooms(res.data);
     } catch (err) {
       console.error('Lỗi tải danh sách phòng:', err);
