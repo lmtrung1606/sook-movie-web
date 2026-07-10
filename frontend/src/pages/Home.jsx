@@ -134,9 +134,7 @@ const Home = () => {
           axios.get('https://ophim1.com/v1/api/the-loai'),
           axios.get('https://ophim1.com/v1/api/quoc-gia')
         ]);
-        const allCategories = catRes.data.data.items || [];
-        const safeCategories = allCategories.filter(c => !c.name.includes('18+') && c.slug !== 'phim-18');
-        setCategories(safeCategories);
+        setCategories(catRes.data.data.items || []);
         setCountries(countRes.data.data.items || []);
       } catch (err) {
         console.error("Lỗi fetch filters:", err);
