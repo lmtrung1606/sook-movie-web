@@ -16,7 +16,6 @@ const Room = () => {
   const movieName = searchParams.get('movieName') || '';
   const moviePoster = searchParams.get('moviePoster') || '';
   // Read sensitive data from state instead of URL to prevent leakage
-  const isHostInitial = location.state?.isHost || false;
   const isPrivateInitial = location.state?.isPrivate || false;
   const roomPasswordInitial = location.state?.roomPassword || '';
   const movieCategoriesInitial = location.state?.movieCategories || [];
@@ -125,7 +124,13 @@ const Room = () => {
           toast(message, { duration: 2500, style: netflixStyle });
           break;
         case 'buffering':
-          toast(message, { duration: 2000, style: { ...netflixStyle, borderLeft: '4px solid #f5c518' } });
+          // Dùng toastId cố định để các toast buffering liên tiếp thay thế nhau
+          // thay vì xếp chồng thành một hàng dài
+          toast(message, {
+            id: 'buffering-notification',
+            duration: 3000,
+            style: { ...netflixStyle, borderLeft: '4px solid #f5c518' }
+          });
           break;
         case 'host':
           toast(message, { duration: 4000, style: { ...netflixStyle, borderLeft: '4px solid #E50914' } });
@@ -179,6 +184,7 @@ const Room = () => {
           }
           setLoading(false);
         } catch (err) {
+          console.error('Lỗi fetch phim từ OPhim:', err);
           setError('Không thể tải dữ liệu phim từ OPhim.');
           setLoading(false);
         }
@@ -198,6 +204,9 @@ const Room = () => {
       socket.off('connect', onConnect);
       socket.disconnect();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Intentional: attemptJoinRoom và passwordInput bị exclude để tránh
+  // re-register listeners và re-join phòng mỗi khi user gõ password
   }, [roomId, slug]);
 
   // Update videoUrl when episodes or currentEpIndex changes

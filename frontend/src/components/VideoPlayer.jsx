@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import ReactPlayer from 'react-player';
 import socket from '../services/socket';
 import Hls from 'hls.js';
@@ -6,7 +6,7 @@ import Hls from 'hls.js';
 // Gắn Hls vào window để react-player dùng luôn bản local, không tải từ CDN (tránh bị nhà mạng VN chặn jsdelivr)
 window.Hls = Hls;
 
-const VideoPlayer = ({ url, roomId }) => {
+const VideoPlayer = ({ url }) => {
   const playerRef = useRef(null);
   const videoRef = useRef(null);
   const [playing, setPlaying] = useState(false);
@@ -135,13 +135,26 @@ const VideoPlayer = ({ url, roomId }) => {
     socket.emit('seek', time);
   };
 
-  const handleBuffer = () => {
-    socket.emit('buffering');
-  };
+  // Debounce buffering emit: chỉ gửi socket sau 500ms không có thêm event nào
+  // Tránh gửi hàng loạt 'buffering' liên tiếp khi video đang load
+  const bufferDebounceRef = useRef(null);
 
-  const handleBufferEnd = () => {
+  const handleBuffer = useCallback(() => {
+    if (bufferDebounceRef.current) return; // Đã đang chờ, bỏ qua
+    bufferDebounceRef.current = setTimeout(() => {
+      socket.emit('buffering');
+      bufferDebounceRef.current = null;
+    }, 500);
+  }, []);
+
+  const handleBufferEnd = useCallback(() => {
+    // Hủy debounce nếu video đã resume trước khi 500ms
+    if (bufferDebounceRef.current) {
+      clearTimeout(bufferDebounceRef.current);
+      bufferDebounceRef.current = null;
+    }
     socket.emit('buffering-complete');
-  };
+  }, []);
 
   return (
     <div className="relative w-full aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border border-gray-800">
