@@ -366,10 +366,10 @@ const Home = () => {
                   <span className="truncate max-w-[100px] sm:max-w-[150px]">{user.displayName || user.username}</span>
                 </span>
               </Link>
-              <button onClick={logout} className="bg-gray-800 hover:bg-gray-700 text-white px-4 py-1.5 rounded-full text-xs transition whitespace-nowrap">Đăng xuất</button>
+              <button onClick={logout} className="bg-gray-800 hover:bg-gray-700 text-white px-6 md:px-4 py-1.5 rounded-full text-xs transition whitespace-nowrap">Đăng xuất</button>
             </div>
           ) : (
-            <Link to="/login" className="bg-[#E50914] hover:bg-red-700 text-white font-bold px-5 py-1.5 rounded-full text-sm transition whitespace-nowrap mt-2 md:mt-0 md:ml-2">Đăng nhập</Link>
+            <Link to="/login" className="bg-[#E50914] hover:bg-red-700 text-white font-bold px-8 md:px-5 py-1.5 rounded-full text-sm transition whitespace-nowrap mt-2 md:mt-0 md:ml-2">Đăng nhập</Link>
           )}
         </div>
       </nav>
