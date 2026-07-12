@@ -52,6 +52,32 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const addFavorite = async (movieData) => {
+    try {
+      const res = await apiClient.post('/api/users/favorites/add', movieData);
+      const updatedUser = { ...user, favorites: res.data.favorites };
+      setUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      return res.data;
+    } catch (err) {
+      console.error('Error adding favorite', err);
+      throw err;
+    }
+  };
+
+  const removeFavorite = async (slug) => {
+    try {
+      const res = await apiClient.delete(`/api/users/favorites/${slug}`);
+      const updatedUser = { ...user, favorites: res.data.favorites };
+      setUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      return res.data;
+    } catch (err) {
+      console.error('Error removing favorite', err);
+      throw err;
+    }
+  };
+
   const logout = async () => {
     try {
       await apiClient.post('/api/auth/logout');
@@ -63,7 +89,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, updateProfile, toggleFavorite }}>
+    <AuthContext.Provider value={{ user, login, logout, updateProfile, toggleFavorite, addFavorite, removeFavorite }}>
       {children}
     </AuthContext.Provider>
   );

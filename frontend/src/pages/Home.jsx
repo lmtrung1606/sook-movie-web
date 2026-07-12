@@ -23,7 +23,7 @@ const saveBlacklistCache = (data) => {
 };
 
 const Home = () => {
-  const { user, logout } = useContext(AuthContext);
+  const { user, logout, removeFavorite } = useContext(AuthContext);
   const [movies, setMovies] = useState([]); // for grid view
   const [homeData, setHomeData] = useState({ trending: [], movies: [], series: [], anime: [], upcoming: [], tvshows: [] });
   const [watchHistory, setWatchHistory] = useState([]);
@@ -129,13 +129,10 @@ const Home = () => {
 
   const handleRemoveFavorite = async (slug) => {
     if (!user) return;
-    const movie = user.favorites?.find(f => f.slug === slug);
-    if (movie) {
-      try {
-        await toggleFavorite({ slug: movie.slug, name: movie.name, thumb_url: movie.thumb_url });
-      } catch (e) {
-        console.error('Error removing favorite', e);
-      }
+    try {
+      await removeFavorite(slug);
+    } catch (e) {
+      console.error('Error removing favorite', e);
     }
   };
 

@@ -9,8 +9,23 @@ import auth  from '../middleware/authMiddleware';
 router.put('/profile', auth, userController.updateProfile);
 
 // @route   POST api/users/favorites
-// @desc    Toggle favorite movie
+// @desc    Toggle favorite movie (legacy — kept for backward compatibility)
 // @access  Private
 router.post('/favorites', auth, userController.toggleFavorite);
+
+// @route   GET api/users/favorites
+// @desc    Get all favorite movies
+// @access  Private
+router.get('/favorites', auth, userController.getFavorites);
+
+// @route   POST api/users/favorites/add
+// @desc    Add a movie to favorites
+// @access  Private
+router.post('/favorites/add', auth, userController.addFavorite);
+
+// @route   DELETE api/users/favorites/:slug
+// @desc    Remove a movie from favorites by slug
+// @access  Private
+router.delete('/favorites/:slug', auth, userController.removeFavorite);
 
 export default router;
