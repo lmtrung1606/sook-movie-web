@@ -7,8 +7,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Fix white overscroll (rubber-banding) background on all devices */
-html, body {
+/* Fix overscroll background to match dark banner on all devices */
+html {
+  background-color: #000;
+  overscroll-behavior-y: none;
+}
+body {
   background-color: #141414;
 }
 
