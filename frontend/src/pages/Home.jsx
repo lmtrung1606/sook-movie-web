@@ -357,10 +357,10 @@ const Home = () => {
                   <span className="truncate max-w-[100px] sm:max-w-[150px] inline-block">{user.displayName || user.username}</span>
                 </span>
               </Link>
-              <button onClick={logout} className="w-full md:w-auto bg-gray-800 hover:bg-gray-700 text-white px-3 py-2 rounded text-sm transition whitespace-nowrap md:ml-2">Đăng xuất</button>
+              <button onClick={logout} className="w-full md:w-auto bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-full text-sm transition whitespace-nowrap md:ml-2">Đăng xuất</button>
             </div>
           ) : (
-            <Link to="/login" className="w-full md:w-auto text-center bg-[#E50914] hover:bg-red-700 text-white font-bold px-4 py-2 rounded text-sm transition md:ml-2 whitespace-nowrap md:border-l md:border-gray-600 md:pl-4 mt-2 md:mt-0">Đăng nhập</Link>
+            <Link to="/login" className="w-full md:w-auto text-center bg-[#E50914] hover:bg-red-700 text-white font-bold px-5 py-2 rounded-full text-sm transition md:ml-2 whitespace-nowrap md:border-l md:border-gray-600 md:pl-4 mt-2 md:mt-0">Đăng nhập</Link>
           )}
         </div>
       </nav>
@@ -388,7 +388,7 @@ const Home = () => {
             <div className="flex flex-col sm:flex-row items-center sm:items-start justify-center md:justify-start gap-3 w-full">
               <button
                 onClick={() => navigate(`/watch/${featuredMovie.slug}`)}
-                className="w-[85%] max-w-[320px] sm:w-auto bg-white text-black px-4 sm:px-6 md:px-8 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg hover:bg-white/80 transition"
+                className="w-[85%] max-w-[320px] sm:w-auto bg-white text-black px-4 sm:px-6 md:px-8 py-2 md:py-2.5 rounded-full font-bold text-base md:text-lg hover:bg-white/80 transition"
               >
                 <div className="flex items-center justify-center relative w-full sm:w-auto gap-2">
                   <svg className="w-6 h-6 absolute left-2 sm:static" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
@@ -397,7 +397,7 @@ const Home = () => {
               </button>
               <button
                 onClick={() => navigate(`/movie/${featuredMovie.slug}`)}
-                className="w-[85%] max-w-[320px] sm:w-auto bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-4 sm:px-6 md:px-8 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg transition"
+                className="w-[85%] max-w-[320px] sm:w-auto bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-4 sm:px-6 md:px-8 py-2 md:py-2.5 rounded-full font-bold text-base md:text-lg transition"
               >
                 <div className="flex items-center justify-center relative w-full sm:w-auto gap-2">
                   <svg className="w-6 h-6 absolute left-2 sm:static" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -478,7 +478,7 @@ const Home = () => {
                   setSearchParams(searchParams);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="text-gray-400 hover:text-white disabled:opacity-30 transition font-bold"
+                className="text-gray-400 hover:text-white disabled:opacity-30 transition font-bold bg-gray-800/50 px-4 py-2 rounded-full"
               >
                 ← Trang trước
               </button>
@@ -492,7 +492,7 @@ const Home = () => {
                   setSearchParams(searchParams);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="text-gray-400 hover:text-white disabled:opacity-30 transition font-bold"
+                className="text-gray-400 hover:text-white disabled:opacity-30 transition font-bold bg-gray-800/50 px-4 py-2 rounded-full"
               >
                 Trang sau →
               </button>

@@ -323,14 +323,14 @@ const Watch = () => {
             <div className="flex gap-4">
               <button
                 onClick={() => handleChangeEpisode(currentEpIndex + 1)}
-                className="bg-white text-[#141414] px-8 py-2.5 rounded-md font-bold text-lg hover:bg-white/80 transition flex items-center gap-2"
+                className="bg-white text-[#141414] px-8 py-2.5 rounded-full font-bold text-lg hover:bg-white/80 transition flex items-center gap-2"
               >
                 <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
                 Phát ngay
               </button>
               <button
                 onClick={() => setShowNextEpPrompt(false)}
-                className="bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-8 py-2.5 rounded-md font-bold text-lg transition"
+                className="bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-8 py-2.5 rounded-full font-bold text-lg transition"
               >
                 Hủy
               </button>
@@ -354,7 +354,7 @@ const Watch = () => {
           </div>
           <button
             onClick={() => navigate(`/movie/${slug}`)}
-            className="bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-4 py-2 rounded-md text-sm font-semibold transition flex items-center gap-2"
+            className="bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-4 py-2 rounded-full text-sm font-semibold transition flex items-center gap-2"
           >
             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v-2h-2v2zm0-4h2V7h-2v6z" /></svg>
             Xem chung

@@ -207,7 +207,7 @@ const MovieDetail = () => {
           <div className="flex flex-col sm:flex-row items-center sm:items-start justify-center md:justify-start gap-3 w-full">
             <button
               onClick={() => navigate(`/watch/${slug}`)}
-              className="w-[85%] max-w-[320px] sm:w-auto bg-white text-[#141414] px-4 sm:px-6 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg hover:bg-white/80 transition"
+              className="w-[85%] max-w-[320px] sm:w-auto bg-white text-[#141414] px-4 sm:px-6 py-2 md:py-2.5 rounded-full font-bold text-base md:text-lg hover:bg-white/80 transition"
             >
               <div className="flex items-center justify-center relative w-full sm:w-auto gap-2">
                 <svg className="w-6 h-6 absolute left-2 sm:static" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
@@ -216,7 +216,7 @@ const MovieDetail = () => {
             </button>
             <button
               onClick={createRoom}
-              className="w-[85%] max-w-[320px] sm:w-auto bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-4 sm:px-6 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg transition"
+              className="w-[85%] max-w-[320px] sm:w-auto bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-4 sm:px-6 py-2 md:py-2.5 rounded-full font-bold text-base md:text-lg transition"
             >
               <div className="flex items-center justify-center relative w-full sm:w-auto gap-2">
                 <svg className="w-6 h-6 absolute left-2 sm:static" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v-2h-2v2zm0-4h2V7h-2v6z" /></svg>
@@ -225,7 +225,7 @@ const MovieDetail = () => {
             </button>
             <button
               onClick={handleToggleFavorite}
-              className="w-[85%] max-w-[320px] sm:w-auto bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-4 sm:px-6 py-2 md:py-2.5 rounded-md font-bold text-base md:text-lg transition"
+              className="w-[85%] max-w-[320px] sm:w-auto bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-4 sm:px-6 py-2 md:py-2.5 rounded-full font-bold text-base md:text-lg transition"
             >
               <div className="flex items-center justify-center relative w-full sm:w-auto gap-2">
                 {isFavorite ? (
@@ -292,7 +292,7 @@ const MovieDetail = () => {
                 <button
                   type="button"
                   onClick={() => { setIsPrivate(false); setRoomPassword(''); }}
-                  className={`flex-1 py-2 md:py-3 rounded-lg font-bold transition border flex items-center justify-center gap-2 text-sm md:text-base ${!isPrivate ? 'bg-[#c11119] border-[#c11119] text-white' : 'bg-gray-800 border-gray-600 text-gray-400 hover:border-gray-400'}`}
+                  className={`flex-1 py-2 md:py-3 rounded-full font-bold transition border flex items-center justify-center gap-2 text-sm md:text-base ${!isPrivate ? 'bg-[#c11119] border-[#c11119] text-white' : 'bg-gray-800 border-gray-600 text-gray-400 hover:border-gray-400'}`}
                 >
                   <svg className="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
@@ -302,7 +302,7 @@ const MovieDetail = () => {
                 <button
                   type="button"
                   onClick={() => setIsPrivate(true)}
-                  className={`flex-1 py-2 md:py-3 rounded-lg font-bold transition border flex items-center justify-center gap-2 text-sm md:text-base ${isPrivate ? 'bg-[#c11119] border-[#c11119] text-white' : 'bg-gray-800 border-gray-600 text-gray-400 hover:border-gray-400'}`}
+                  className={`flex-1 py-2 md:py-3 rounded-full font-bold transition border flex items-center justify-center gap-2 text-sm md:text-base ${isPrivate ? 'bg-[#c11119] border-[#c11119] text-white' : 'bg-gray-800 border-gray-600 text-gray-400 hover:border-gray-400'}`}
                 >
                   <svg className="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -347,7 +347,7 @@ const MovieDetail = () => {
               <button
                 onClick={handleConfirmCreate}
                 disabled={isPrivate && !roomPassword.trim()}
-                className="flex-1 bg-[#c11119] hover:bg-[#9a0e14] text-white font-bold py-2.5 md:py-3 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm md:text-base"
+                className="flex-1 bg-[#c11119] hover:bg-[#9a0e14] text-white font-bold py-2.5 md:py-3 rounded-full transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm md:text-base"
               >
                 <svg className="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
@@ -357,7 +357,7 @@ const MovieDetail = () => {
               </button>
               <button
                 onClick={() => setShowModal(false)}
-                className="bg-gray-700 hover:bg-gray-600 text-white font-bold py-2.5 md:py-3 px-5 md:px-6 rounded-lg transition text-sm md:text-base"
+                className="bg-gray-700 hover:bg-gray-600 text-white font-bold py-2.5 md:py-3 px-5 md:px-6 rounded-full transition text-sm md:text-base"
               >
                 Hủy
               </button>
