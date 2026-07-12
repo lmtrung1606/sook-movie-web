@@ -19,7 +19,7 @@ const loadBlacklistCache = () => {
   } catch { return null; }
 };
 const saveBlacklistCache = (data) => {
-  try { localStorage.setItem(BL_CACHE_KEY, JSON.stringify({ data, expiry: Date.now() + BL_CACHE_TTL })); } catch {}
+  try { localStorage.setItem(BL_CACHE_KEY, JSON.stringify({ data, expiry: Date.now() + BL_CACHE_TTL })); } catch { }
 };
 
 const Home = () => {
@@ -75,17 +75,17 @@ const Home = () => {
 
   // Derived filtered data (tính lại khi blacklist hoặc data thay đổi)
   const filteredHomeData = useMemo(() => ({
-    trending:  homeData.trending.filter(isMovieAllowed),
-    movies:    homeData.movies.filter(isMovieAllowed),
-    series:    homeData.series.filter(isMovieAllowed),
-    anime:     homeData.anime.filter(isMovieAllowed),
-    upcoming:  homeData.upcoming.filter(isMovieAllowed),
-    tvshows:   homeData.tvshows.filter(isMovieAllowed),
+    trending: homeData.trending.filter(isMovieAllowed),
+    movies: homeData.movies.filter(isMovieAllowed),
+    series: homeData.series.filter(isMovieAllowed),
+    anime: homeData.anime.filter(isMovieAllowed),
+    upcoming: homeData.upcoming.filter(isMovieAllowed),
+    tvshows: homeData.tvshows.filter(isMovieAllowed),
   }), [homeData, isMovieAllowed]);
 
-  const filteredMovies     = useMemo(() => movies.filter(isMovieAllowed), [movies, isMovieAllowed]);
+  const filteredMovies = useMemo(() => movies.filter(isMovieAllowed), [movies, isMovieAllowed]);
   const filteredCategories = useMemo(() => categories.filter(c => !blacklist.categorySlugs.includes(c.slug)), [categories, blacklist.categorySlugs]);
-  const filteredCountries  = useMemo(() => countries.filter(c => !blacklist.countrySlugs.includes(c.slug)), [countries, blacklist.countrySlugs]);
+  const filteredCountries = useMemo(() => countries.filter(c => !blacklist.countrySlugs.includes(c.slug)), [countries, blacklist.countrySlugs]);
 
   // Scroll listener for Navbar
   useEffect(() => {
@@ -369,7 +369,7 @@ const Home = () => {
               <button onClick={logout} className="bg-gray-800 hover:bg-gray-700 text-white px-8 md:px-4 py-1.5 rounded-full text-xs transition whitespace-nowrap">Đăng xuất</button>
             </div>
           ) : (
-            <Link to="/login" className="bg-[#E50914] hover:bg-red-700 text-white font-bold px-12 md:px-5 py-1.5 rounded-full text-sm transition whitespace-nowrap mt-2 md:mt-0 md:ml-2 text-center">Đăng nhập</Link>
+            <Link to="/login" className="bg-[#E50914] hover:bg-red-700 text-white font-bold px-14 md:px-5 py-1.5 rounded-full text-sm transition whitespace-nowrap mt-2 md:mt-0 md:ml-2 text-center">Đăng nhập</Link>
           )}
         </div>
       </nav>
