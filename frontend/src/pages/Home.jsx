@@ -127,6 +127,18 @@ const Home = () => {
     }
   };
 
+  const handleRemoveFavorite = async (slug) => {
+    if (!user) return;
+    const movie = user.favorites?.find(f => f.slug === slug);
+    if (movie) {
+      try {
+        await toggleFavorite({ slug: movie.slug, name: movie.name, thumb_url: movie.thumb_url });
+      } catch (e) {
+        console.error('Error removing favorite', e);
+      }
+    }
+  };
+
   useEffect(() => {
     const fetchFilters = async () => {
       try {
@@ -424,7 +436,7 @@ const Home = () => {
             <MovieCarousel title="Tiếp Tục Xem" movies={watchHistory} isContinueWatching={true} onRemoveItem={handleRemoveHistory} />
           )}
           {user?.favorites?.length > 0 && (
-            <MovieCarousel title="Danh Sách Của Tôi" movies={user.favorites} />
+            <MovieCarousel title="Danh Sách Của Tôi" movies={user.favorites} onRemoveItem={handleRemoveFavorite} />
           )}
           <MovieCarousel title="Top Thịnh Hành" movies={filteredHomeData.trending} />
           <MovieCarousel title="Phim Sắp Chiếu (Trailer)" movies={filteredHomeData.upcoming} />

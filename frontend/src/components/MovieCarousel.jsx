@@ -41,7 +41,7 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
               className="flex-none w-[140px] sm:w-[160px] md:w-[180px] lg:w-[200px] cursor-pointer group/item relative rounded-md overflow-hidden transition-transform duration-300 hover:scale-105 hover:z-20 shadow-none hover:shadow-2xl snap-start"
               onClick={() => navigate(isContinueWatching ? `/watch/${movie.slug}` : `/movie/${movie.slug}`)}
             >
-              {isContinueWatching && onRemoveItem && (
+              {onRemoveItem && (
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
