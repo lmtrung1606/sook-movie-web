@@ -358,18 +358,18 @@ const Home = () => {
           </Link>
 
           {user ? (
-            <div className="w-full md:w-auto flex flex-col md:flex-row items-center gap-3 md:ml-2 md:border-l md:border-gray-600 md:pl-4 pt-2 md:pt-0 border-t border-gray-600 md:border-t-0 mt-2 md:mt-0">
-              <Link to="/profile" className="flex items-center justify-center gap-2 hover:opacity-80 transition cursor-pointer">
+            <div className="w-full md:w-auto flex items-center justify-center md:justify-start gap-3 md:ml-2 md:border-l md:border-gray-600 md:pl-4 pt-2 md:pt-0 border-t border-gray-600 md:border-t-0 mt-2 md:mt-0">
+              <Link to="/profile" className="flex items-center gap-2 hover:opacity-80 transition cursor-pointer">
                 <img src={user.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`} alt="avatar" className="w-8 h-8 rounded bg-gray-800 border border-gray-600 flex-shrink-0" />
                 <span className="text-white font-bold text-sm flex items-center gap-1">
                   <span>Chào,</span>
-                  <span className="truncate max-w-[100px] sm:max-w-[150px] inline-block">{user.displayName || user.username}</span>
+                  <span className="truncate max-w-[100px] sm:max-w-[150px]">{user.displayName || user.username}</span>
                 </span>
               </Link>
-              <button onClick={logout} className="w-full md:w-auto bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-full text-sm transition whitespace-nowrap md:ml-2">Đăng xuất</button>
+              <button onClick={logout} className="bg-gray-800 hover:bg-gray-700 text-white px-4 py-1.5 rounded-full text-xs transition whitespace-nowrap">Đăng xuất</button>
             </div>
           ) : (
-            <Link to="/login" className="w-full md:w-auto text-center bg-[#E50914] hover:bg-red-700 text-white font-bold px-5 py-2 rounded-full text-sm transition md:ml-2 whitespace-nowrap md:border-l md:border-gray-600 md:pl-4 mt-2 md:mt-0">Đăng nhập</Link>
+            <Link to="/login" className="bg-[#E50914] hover:bg-red-700 text-white font-bold px-5 py-1.5 rounded-full text-sm transition whitespace-nowrap mt-2 md:mt-0 md:ml-2">Đăng nhập</Link>
           )}
         </div>
       </nav>
