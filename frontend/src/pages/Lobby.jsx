@@ -23,7 +23,7 @@ const Lobby = () => {
 
   useEffect(() => {
     fetchRooms();
-    const interval = setInterval(() => fetchRooms(searchQuery), 10000);
+    const interval = setInterval(() => fetchRooms(searchQuery), 5000);
     return () => clearInterval(interval);
   }, [searchQuery]);
 

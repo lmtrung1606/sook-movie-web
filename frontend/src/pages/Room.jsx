@@ -86,6 +86,24 @@ const Room = () => {
     };
     socket.on('connect', onConnect);
 
+    // Xử lý lỗi kết nối socket (CORS, network, server down)
+    const onConnectError = (err) => {
+      console.error('Socket connect error:', err.message);
+      if (!hasJoined.current) {
+        setError('Không thể kết nối đến server. Vui lòng thử lại sau.');
+        setLoading(false);
+      }
+    };
+    socket.on('connect_error', onConnectError);
+
+    // Timeout: nếu sau 20s vẫn chưa connect được
+    const connectTimeout = setTimeout(() => {
+      if (!socket.connected && !hasJoined.current) {
+        setError('Kết nối đến server quá lâu. Vui lòng tải lại trang.');
+        setLoading(false);
+      }
+    }, 20000);
+
     // Nếu socket đã kết nối sẵn từ trước
     if (socket.connected && !hasJoined.current) {
       hasJoined.current = true;
@@ -194,6 +212,7 @@ const Room = () => {
 
     // === CLEANUP: Gỡ chính xác từng listener ===
     return () => {
+      clearTimeout(connectTimeout);
       socket.off('user-joined', onUserJoined);
       socket.off('user-left', onUserLeft);
       socket.off('change-episode', onChangeEpisode);
@@ -202,6 +221,7 @@ const Room = () => {
       socket.off('host-changed', onHostChanged);
       socket.off('host-only', onHostOnly);
       socket.off('connect', onConnect);
+      socket.off('connect_error', onConnectError);
       socket.disconnect();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
