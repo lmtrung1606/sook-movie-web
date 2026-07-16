@@ -5,6 +5,7 @@ import apiClient from '../utils/apiClient';
 import { AuthContext } from '../context/AuthContext';
 import MovieCarousel from '../components/MovieCarousel';
 import SEO from '../components/SEO';
+// import AIChatWidget from '../components/AIChatWidget'; // Tạm ẩn chờ nạp tiền API
 
 // Helpers cho cache blacklist localStorage (TTL 5 phút)
 const BL_CACHE_KEY = 'sook_blacklist_cache';
@@ -509,6 +510,7 @@ const Home = () => {
           )}
         </div>
       )}
+      {/* <AIChatWidget /> */}
     </div>
   );
 };

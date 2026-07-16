@@ -22,8 +22,10 @@ const Room = () => {
   const movieCountryInitial = location.state?.movieCountry || [];
 
   const [videoUrl, setVideoUrl] = useState('');
+  const [servers, setServers] = useState([]);
   const [episodes, setEpisodes] = useState([]);
   const [currentEpIndex, setCurrentEpIndex] = useState(0);
+  const [currentServerIndex, setCurrentServerIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isHost, setIsHost] = useState(false);
@@ -63,6 +65,9 @@ const Room = () => {
       setIsHost(response.isHost);
 
       // Khôi phục lại đúng tập phim phòng đang chiếu (nếu có)
+      if (response.currentServerIndex !== undefined && response.currentServerIndex !== null) {
+        setCurrentServerIndex(response.currentServerIndex);
+      }
       if (response.currentEpIndex !== undefined && response.currentEpIndex !== null) {
         setCurrentEpIndex(response.currentEpIndex);
       }
@@ -128,6 +133,11 @@ const Room = () => {
       setCurrentEpIndex(epIndex);
     };
 
+    const onChangeServer = (serverIndex) => {
+      setCurrentServerIndex(serverIndex);
+      setCurrentEpIndex(0);
+    };
+
     const onNotification = (data) => {
       const { type, message } = data;
 
@@ -174,6 +184,7 @@ const Room = () => {
     socket.on('user-joined', onUserJoined);
     socket.on('user-left', onUserLeft);
     socket.on('change-episode', onChangeEpisode);
+    socket.on('change-server', onChangeServer);
 
     // Xử lý khi Admin force close phòng
     const onRoomClosed = (data) => {
@@ -192,13 +203,12 @@ const Room = () => {
       const fetchMovieDetail = async () => {
         try {
           const res = await axios.get(`https://ophim1.com/v1/api/phim/${slug}`);
-          const eps = res.data.data.item.episodes[0].server_data;
+          const allServers = res.data.data.item.episodes;
 
-          if (!eps || eps.length === 0 || !eps[0].link_m3u8) {
-            setError('Phim này chưa có bản vietsub hoặc đang cập nhật, vui lòng chọn phim khác!');
+          if (!allServers || allServers.length === 0 || !allServers[0].server_data || allServers[0].server_data.length === 0) {
+            setError('Phim này đang cập nhật, vui lòng chọn phim khác!');
           } else {
-            setEpisodes(eps);
-            setCurrentEpIndex(0);
+            setServers(allServers);
           }
           setLoading(false);
         } catch (err) {
@@ -216,6 +226,7 @@ const Room = () => {
       socket.off('user-joined', onUserJoined);
       socket.off('user-left', onUserLeft);
       socket.off('change-episode', onChangeEpisode);
+      socket.off('change-server', onChangeServer);
       socket.off('room-closed', onRoomClosed);
       socket.off('notification', onNotification);
       socket.off('host-changed', onHostChanged);
@@ -224,10 +235,17 @@ const Room = () => {
       socket.off('connect_error', onConnectError);
       socket.disconnect();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  // Intentional: attemptJoinRoom và passwordInput bị exclude để tránh
-  // re-register listeners và re-join phòng mỗi khi user gõ password
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Intentional: attemptJoinRoom và passwordInput bị exclude để tránh
+    // re-register listeners và re-join phòng mỗi khi user gõ password
   }, [roomId, slug]);
+
+  // Update episodes when server changes
+  useEffect(() => {
+    if (servers.length > 0 && currentServerIndex >= 0 && currentServerIndex < servers.length) {
+      setEpisodes(servers[currentServerIndex].server_data);
+    }
+  }, [servers, currentServerIndex]);
 
   // Update videoUrl when episodes or currentEpIndex changes
   useEffect(() => {
@@ -239,6 +257,12 @@ const Room = () => {
   const handleChangeEpisode = (idx) => {
     setCurrentEpIndex(idx);
     socket.emit('change-episode', idx);
+  };
+
+  const handleChangeServer = (idx) => {
+    setCurrentServerIndex(idx);
+    setCurrentEpIndex(0);
+    socket.emit('change-server', idx);
   };
 
   const handlePasswordSubmit = (e) => {
@@ -330,6 +354,29 @@ const Room = () => {
           <VideoPlayer url={videoUrl} roomId={roomId} />
         </div>
 
+        {/* Bảng Chọn Server */}
+        {servers.length > 1 && (
+          <div className="bg-black/50 rounded-none md:rounded-xl border-y md:border border-gray-800 p-3 md:p-5 shadow-2xl mx-0 md:mx-0 md:mb-4">
+            <h3 className="text-sm md:text-xl font-bold text-white mb-2 md:mb-4 flex items-center gap-2 px-4 md:px-0">
+              <span className="w-1 h-4 md:h-6 bg-[#46d369] rounded-full"></span> Nguồn Phát
+            </h3>
+            <div className="flex overflow-x-auto gap-2 pb-2 scrollbar-hide snap-x px-4 md:px-0 md:overflow-visible md:pb-0">
+              {servers.map((server, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleChangeServer(idx)}
+                  className={`flex-none snap-start py-1.5 px-4 md:py-2 md:px-6 rounded font-bold text-xs md:text-sm transition-all duration-300 ${currentServerIndex === idx
+                    ? 'bg-[#46d369] text-black shadow-lg shadow-green-900/50 md:scale-105'
+                    : 'bg-gray-800 text-gray-400 hover:bg-gray-600 hover:text-white'
+                    }`}
+                >
+                  {server.server_name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Bảng Chọn Tập Phim */}
         {episodes.length > 1 && (
           <div className="bg-black/50 rounded-none md:rounded-xl border-y md:border border-gray-800 p-3 md:p-5 shadow-2xl mx-0 md:mx-0">
@@ -342,8 +389,8 @@ const Room = () => {
                   key={idx}
                   onClick={() => handleChangeEpisode(idx)}
                   className={`flex-none snap-start py-1.5 px-3 md:py-2 md:px-1 rounded font-bold text-xs md:text-sm transition-all duration-300 ${currentEpIndex === idx
-                      ? 'bg-[#E50914] text-white shadow-lg shadow-red-900/50 md:scale-105'
-                      : 'bg-gray-800 text-gray-400 hover:bg-gray-600 hover:text-white'
+                    ? 'bg-[#E50914] text-white shadow-lg shadow-red-900/50 md:scale-105'
+                    : 'bg-gray-800 text-gray-400 hover:bg-gray-600 hover:text-white'
                     }`}
                 >
                   {ep.name}

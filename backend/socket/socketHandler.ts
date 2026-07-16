@@ -168,7 +168,8 @@ export default (io) => {
           password: roomPassword || '',
           clients: [{ id: socket.id, username, displayName, avatarUrl }],
           createdAt: new Date(),
-          currentEpIndex: 0
+          currentEpIndex: 0,
+          currentServerIndex: 0
         };
 
         socket.join(roomId);
@@ -177,7 +178,7 @@ export default (io) => {
         socket.avatarUrl = avatarUrl || '';
 
         console.log(`👑 Host ${socket.displayName} đã tạo phòng ${roomId}`);
-        if (callback) callback({ success: true, isHost: true, message: 'Tạo phòng thành công!', currentEpIndex: 0 });
+        if (callback) callback({ success: true, isHost: true, message: 'Tạo phòng thành công!', currentEpIndex: 0, currentServerIndex: 0 });
         return;
       }
 
@@ -220,11 +221,11 @@ export default (io) => {
       if (wasHost) {
         room.hostId = socket.id; // Cập nhật lại hostId cho đúng socket mới
         console.log(`👑 Host ${socket.displayName} đã reconnect phòng ${roomId}`);
-        if (callback) callback({ success: true, isHost: true, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0 });
+        if (callback) callback({ success: true, isHost: true, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0, currentServerIndex: room.currentServerIndex || 0 });
         return;
       }
 
-      if (callback) callback({ success: true, isHost: false, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0 });
+      if (callback) callback({ success: true, isHost: false, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0, currentServerIndex: room.currentServerIndex || 0 });
 
       // Thông báo cho cả phòng
       io.to(roomId).emit('notification', {
@@ -271,6 +272,17 @@ export default (io) => {
         activeRooms[socket.roomId].currentEpIndex = epIndex;
       }
       socket.to(socket.roomId).emit('change-episode', epIndex);
+    });
+
+    // === CHANGE SERVER (Tất cả đều được đổi server) ===
+    socket.on('change-server', (serverIndex) => {
+      if (!socket.roomId) return;
+      if (activeRooms[socket.roomId]) {
+        activeRooms[socket.roomId].currentServerIndex = serverIndex;
+        // Đổi server thì auto reset tập về 0
+        activeRooms[socket.roomId].currentEpIndex = 0;
+      }
+      socket.to(socket.roomId).emit('change-server', serverIndex);
     });
 
     // === BUFFERING ===

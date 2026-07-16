@@ -13,8 +13,10 @@ const Watch = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const [movie, setMovie] = useState(null);
+  const [servers, setServers] = useState([]);
   const [episodes, setEpisodes] = useState([]);
   const [currentEpIndex, setCurrentEpIndex] = useState(0);
+  const [currentServerIndex, setCurrentServerIndex] = useState(0);
   const [videoUrl, setVideoUrl] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -81,11 +83,15 @@ const Watch = () => {
 
         setMovie(item);
 
-        const eps = item.episodes?.[0]?.server_data || [];
-        if (!eps.length || !eps[0].link_m3u8) {
+        const allServers = item.episodes;
+        if (!allServers || !allServers.length || !allServers[0].server_data || !allServers[0].server_data.length) {
           setError('Phim này chưa có bản vietsub hoặc đang cập nhật.');
         } else {
-          setEpisodes(eps);
+          setServers(allServers);
+          setEpisodes(allServers[0].server_data);
+          let targetEpIndex = 0;
+          let targetEpUrl = allServers[0].server_data[0].link_m3u8;
+
           // Check history
           try {
             if (user) {
@@ -93,20 +99,16 @@ const Watch = () => {
               const history = historyStr ? JSON.parse(historyStr) : [];
               const saved = history.find(h => h.slug === slug);
               if (saved) {
-                setCurrentEpIndex(saved.episodeIndex || 0);
-                const targetEpUrl = eps[saved.episodeIndex || 0]?.link_m3u8 || eps[0].link_m3u8;
-                setVideoUrl(targetEpUrl);
+                targetEpIndex = saved.episodeIndex || 0;
+                targetEpUrl = allServers[0].server_data[saved.episodeIndex || 0]?.link_m3u8 || allServers[0].server_data[0].link_m3u8;
                 savedTimeRef.current = saved.currentTime || 0;
-              } else {
-                setVideoUrl(eps[0].link_m3u8);
               }
-            } else {
-              setVideoUrl(eps[0].link_m3u8);
             }
-          } catch (e) {
-            setVideoUrl(eps[0].link_m3u8);
+          } catch (e) {}
 
-          }
+          setCurrentEpIndex(targetEpIndex);
+          setCurrentServerIndex(0);
+          setVideoUrl(targetEpUrl);
         }
       } catch (err) {
         setError('Không thể tải dữ liệu phim.');
@@ -220,6 +222,13 @@ const Watch = () => {
     };
   }, [movie, currentEpIndex, episodes]);
 
+  // Update episodes when server changes
+  useEffect(() => {
+    if (servers.length > 0 && currentServerIndex >= 0 && currentServerIndex < servers.length) {
+      setEpisodes(servers[currentServerIndex].server_data);
+    }
+  }, [servers, currentServerIndex]);
+
   // Handle auto-play next episode
   useEffect(() => {
     const video = videoRef.current;
@@ -257,6 +266,14 @@ const Watch = () => {
     setCurrentEpIndex(idx);
     setVideoUrl(episodes[idx].link_m3u8);
     savedTimeRef.current = 0; // Reset saved time khi qua tập mới
+    setShowNextEpPrompt(false);
+  };
+
+  const handleChangeServer = (idx) => {
+    setCurrentServerIndex(idx);
+    setCurrentEpIndex(0);
+    setVideoUrl(servers[idx].server_data[0].link_m3u8);
+    savedTimeRef.current = 0;
     setShowNextEpPrompt(false);
   };
 
@@ -394,6 +411,29 @@ const Watch = () => {
               {omdbData.Awards && omdbData.Awards !== 'N/A' && (
                 <p className="text-sm"><span className="text-gray-500 font-semibold w-20 inline-block">Giải thưởng:</span> <span className="text-yellow-500">{omdbData.Awards} 🏆</span></p>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* Nguồn Phát selector */}
+        {servers.length > 1 && (
+          <div className="border-t border-gray-800 pt-6 mb-6">
+            <h3 className="text-white font-semibold mb-4 flex items-center gap-2">
+              <span className="w-1 h-5 bg-[#46d369] rounded-full"></span> Nguồn Phát
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {servers.map((server, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleChangeServer(idx)}
+                  className={`py-2 px-6 rounded-full text-sm font-bold transition-all shadow-md ${currentServerIndex === idx
+                      ? 'bg-[#46d369] text-black shadow-green-900/50 scale-105'
+                      : 'bg-[#1a1a1a] text-gray-400 hover:bg-[#333] hover:text-white'
+                    }`}
+                >
+                  {server.server_name}
+                </button>
+              ))}
             </div>
           </div>
         )}

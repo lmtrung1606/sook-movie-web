@@ -38,7 +38,7 @@ export const register = async (req, res) => {
 // Login
 export const login = async (req, res) => {
   try {
-    const { username, password } = req.body;
+    const { username, password, rememberMe } = req.body;
 
     // Find user
     const user = await User.findOne({ username });
@@ -63,22 +63,31 @@ export const login = async (req, res) => {
       }
     };
 
+    // Configure expiration based on rememberMe
+    const jwtExpiresIn = rememberMe ? '30d' : '1d';
+    const cookieMaxAge = rememberMe ? 30 * 24 * 60 * 60 * 1000 : undefined; // undefined = session cookie (clears when browser closes)
+
     jwt.sign(
       payload,
       process.env.JWT_SECRET as string,
-      { expiresIn: '7d' },
+      { expiresIn: jwtExpiresIn },
       (err, token) => {
         if (err) throw err;
 
         const isProduction = process.env.NODE_ENV === 'production' || (req.headers.origin && req.headers.origin.startsWith('https://'));
 
         // Set HttpOnly cookie
-        res.cookie('token', token, {
+        const cookieOptions: any = {
           httpOnly: true,
           secure: !!isProduction,
-          sameSite: isProduction ? 'none' : 'lax',
-          maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
-        });
+          sameSite: isProduction ? 'none' : 'lax'
+        };
+        
+        if (cookieMaxAge) {
+          cookieOptions.maxAge = cookieMaxAge;
+        }
+
+        res.cookie('token', token, cookieOptions);
 
         res.json({ user: payload.user });
       }

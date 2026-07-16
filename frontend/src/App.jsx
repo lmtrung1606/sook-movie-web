@@ -17,6 +17,7 @@ import { Toaster } from 'react-hot-toast';
 import { HelmetProvider } from 'react-helmet-async';
 import apiClient from './utils/apiClient';
 import socket from './services/socket';
+import VietnamBadge from './components/VietnamBadge';
 
 // Inner component cần useLocation (phải ở trong BrowserRouter)
 function AppRoutes({ maintenance, maintenanceLoading, onRetry }) {
@@ -107,6 +108,7 @@ function App() {
       <AuthProvider>
         <BrowserRouter>
           <Toaster position="top-right" />
+          <VietnamBadge />
           <AppRoutes
             maintenance={maintenance}
             maintenanceLoading={maintenanceLoading}

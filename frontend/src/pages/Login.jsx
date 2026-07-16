@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast';
 const Login = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
@@ -19,7 +20,7 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await apiClient.post('/api/auth/login', { username, password });
+      const res = await apiClient.post('/api/auth/login', { username, password, rememberMe });
       login(res.data.user); // Cookie handled automatically (HttpOnly)
       toast.success('Đăng nhập thành công!');
       navigate(from, { replace: true });
@@ -61,6 +62,18 @@ const Login = () => {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+          </div>
+          <div className="flex items-center gap-2 mt-2">
+            <input
+              type="checkbox"
+              id="rememberMe"
+              className="w-4 h-4 accent-[#E50914] cursor-pointer"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+            />
+            <label htmlFor="rememberMe" className="text-[#8c8c8c] text-sm cursor-pointer hover:text-white transition">
+              Ghi nhớ đăng nhập
+            </label>
           </div>
           <button
             type="submit"
