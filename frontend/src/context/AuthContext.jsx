@@ -23,13 +23,15 @@ export const AuthProvider = ({ children }) => {
         }).catch(err => {
           console.error('Invalid token or user deleted', err);
           localStorage.removeItem('user');
+          localStorage.removeItem('token');
           setUser(null);
         });
     }
   }, []);
 
-  const login = (userData) => {
+  const login = (userData, token) => {
     localStorage.setItem('user', JSON.stringify(userData));
+    if (token) localStorage.setItem('token', token);
     setUser(userData);
   };
 
@@ -78,14 +80,12 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const logout = async () => {
-    try {
-      await apiClient.post('/api/auth/logout');
-    } catch (err) {
-      console.error('Logout error', err);
-    }
-    localStorage.removeItem('user');
-    setUser(null);
+  const logout = () => {
+    apiClient.post('/api/auth/logout').finally(() => {
+      localStorage.removeItem('user');
+      localStorage.removeItem('token');
+      setUser(null);
+    });
   };
 
   return (

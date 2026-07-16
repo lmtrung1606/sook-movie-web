@@ -21,7 +21,7 @@ const Login = () => {
     setLoading(true);
     try {
       const res = await apiClient.post('/api/auth/login', { username, password, rememberMe });
-      login(res.data.user); // Cookie handled automatically (HttpOnly)
+      login(res.data.user, res.data.token);
       toast.success('Đăng nhập thành công!');
       navigate(from, { replace: true });
     } catch (err) {

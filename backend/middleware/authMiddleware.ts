@@ -1,7 +1,8 @@
 import jwt  from 'jsonwebtoken';
 
 export default function(req, res, next) {
-  const token = req.cookies.token;
+  // Đọc token từ cookie hoặc header Authorization
+  const token = req.cookies.token || (req.headers.authorization && req.headers.authorization.split(' ')[1]);
   if (!token) {
     return res.status(401).json({ message: 'Không có token, từ chối truy cập' });
   }
