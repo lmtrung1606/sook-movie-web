@@ -3,13 +3,15 @@ import { OpenAI } from 'openai';
 
 const router = express.Router();
 
-// Initialize OpenAI client
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
-
 router.post('/chat', async (req, res) => {
   try {
+    if (!process.env.OPENAI_API_KEY) {
+      return res.status(500).json({ error: 'Tính năng AI đang bảo trì do chưa cấu hình API Key trên server.' });
+    }
+
+    const openai = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+    });
     const { messages } = req.body;
 
     if (!messages || !Array.isArray(messages)) {
