@@ -19,6 +19,7 @@ import { HelmetProvider } from 'react-helmet-async';
 import apiClient from './utils/apiClient';
 import socket from './services/socket';
 import VietnamBadge from './components/VietnamBadge';
+import DisclaimerPopup from './components/DisclaimerPopup';
 
 // Inner component cần useLocation (phải ở trong BrowserRouter)
 function AppRoutes({ maintenance, maintenanceLoading, onRetry }) {
@@ -111,6 +112,7 @@ function App() {
         <BrowserRouter>
           <Toaster position="top-right" />
           <VietnamBadge />
+          <DisclaimerPopup />
           <AppRoutes
             maintenance={maintenance}
             maintenanceLoading={maintenanceLoading}
