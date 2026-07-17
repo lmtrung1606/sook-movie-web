@@ -65,9 +65,6 @@ const Room = () => {
       setIsHost(response.isHost);
 
       // Khôi phục lại đúng tập phim phòng đang chiếu (nếu có)
-      if (response.currentServerIndex !== undefined && response.currentServerIndex !== null) {
-        setCurrentServerIndex(response.currentServerIndex);
-      }
       if (response.currentEpIndex !== undefined && response.currentEpIndex !== null) {
         setCurrentEpIndex(response.currentEpIndex);
       }
@@ -133,11 +130,6 @@ const Room = () => {
       setCurrentEpIndex(epIndex);
     };
 
-    const onChangeServer = (serverIndex) => {
-      setCurrentServerIndex(serverIndex);
-      setCurrentEpIndex(0);
-    };
-
     const onNotification = (data) => {
       const { type, message } = data;
 
@@ -184,6 +176,11 @@ const Room = () => {
     socket.on('user-joined', onUserJoined);
     socket.on('user-left', onUserLeft);
     socket.on('change-episode', onChangeEpisode);
+    
+    const onChangeServer = (idx) => {
+      setCurrentServerIndex(idx);
+      setCurrentEpIndex(0);
+    };
     socket.on('change-server', onChangeServer);
 
     // Xử lý khi Admin force close phòng
@@ -205,10 +202,13 @@ const Room = () => {
           const res = await axios.get(`https://ophim1.com/v1/api/phim/${slug}`);
           const allServers = res.data.data.item.episodes;
 
-          if (!allServers || allServers.length === 0 || !allServers[0].server_data || allServers[0].server_data.length === 0) {
-            setError('Phim này đang cập nhật, vui lòng chọn phim khác!');
+          if (!allServers || allServers.length === 0 || !allServers[0].server_data) {
+            setError('Phim này chưa có bản vietsub hoặc đang cập nhật, vui lòng chọn phim khác!');
           } else {
             setServers(allServers);
+            setEpisodes(allServers[0].server_data);
+            setCurrentServerIndex(0);
+            setCurrentEpIndex(0);
           }
           setLoading(false);
         } catch (err) {
@@ -240,19 +240,16 @@ const Room = () => {
     // re-register listeners và re-join phòng mỗi khi user gõ password
   }, [roomId, slug]);
 
-  // Update episodes when server changes
-  useEffect(() => {
-    if (servers.length > 0 && currentServerIndex >= 0 && currentServerIndex < servers.length) {
-      setEpisodes(servers[currentServerIndex].server_data);
-    }
-  }, [servers, currentServerIndex]);
-
   // Update videoUrl when episodes or currentEpIndex changes
   useEffect(() => {
-    if (episodes.length > 0 && currentEpIndex >= 0 && currentEpIndex < episodes.length) {
-      setVideoUrl(episodes[currentEpIndex].link_m3u8);
+    if (servers.length > 0 && currentServerIndex >= 0 && currentServerIndex < servers.length) {
+      const selectedEps = servers[currentServerIndex].server_data;
+      setEpisodes(selectedEps);
+      if (selectedEps.length > 0 && currentEpIndex >= 0 && currentEpIndex < selectedEps.length) {
+        setVideoUrl(selectedEps[currentEpIndex].link_m3u8);
+      }
     }
-  }, [episodes, currentEpIndex]);
+  }, [servers, currentServerIndex, currentEpIndex]);
 
   const handleChangeEpisode = (idx) => {
     setCurrentEpIndex(idx);
@@ -354,20 +351,20 @@ const Room = () => {
           <VideoPlayer url={videoUrl} roomId={roomId} />
         </div>
 
-        {/* Bảng Chọn Server */}
+        {/* Nguồn Phát selector */}
         {servers.length > 1 && (
-          <div className="bg-black/50 rounded-none md:rounded-xl border-y md:border border-gray-800 p-3 md:p-5 shadow-2xl mx-0 md:mx-0 md:mb-4">
+          <div className="bg-black/50 rounded-none md:rounded-xl border-y md:border border-gray-800 p-3 md:p-5 shadow-2xl mx-0 md:mx-0 mb-4 md:mb-6">
             <h3 className="text-sm md:text-xl font-bold text-white mb-2 md:mb-4 flex items-center gap-2 px-4 md:px-0">
               <span className="w-1 h-4 md:h-6 bg-[#46d369] rounded-full"></span> Nguồn Phát
             </h3>
-            <div className="flex overflow-x-auto gap-2 pb-2 scrollbar-hide snap-x px-4 md:px-0 md:overflow-visible md:pb-0">
+            <div className="flex flex-wrap gap-2 px-4 md:px-0">
               {servers.map((server, idx) => (
                 <button
                   key={idx}
                   onClick={() => handleChangeServer(idx)}
-                  className={`flex-none snap-start py-1.5 px-4 md:py-2 md:px-6 rounded font-bold text-xs md:text-sm transition-all duration-300 ${currentServerIndex === idx
-                    ? 'bg-[#46d369] text-black shadow-lg shadow-green-900/50 md:scale-105'
-                    : 'bg-gray-800 text-gray-400 hover:bg-gray-600 hover:text-white'
+                  className={`py-1.5 px-4 md:py-2 md:px-6 rounded-full text-xs md:text-sm font-bold transition-all shadow-md ${currentServerIndex === idx
+                      ? 'bg-[#46d369] text-black shadow-green-900/50 scale-105'
+                      : 'bg-[#1a1a1a] text-gray-400 hover:bg-[#333] hover:text-white'
                     }`}
                 >
                   {server.server_name}
