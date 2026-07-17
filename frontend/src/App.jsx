@@ -12,6 +12,7 @@ import Admin from './pages/Admin';
 import AdminLogin from './pages/AdminLogin';
 import Watch from './pages/Watch';
 import Maintenance from './pages/Maintenance';
+import Filter from './pages/Filter';
 import { AuthProvider } from './context/AuthContext';
 import { Toaster } from 'react-hot-toast';
 import { HelmetProvider } from 'react-helmet-async';
@@ -55,6 +56,7 @@ function AppRoutes({ maintenance, maintenanceLoading, onRetry }) {
       <Route path="/movie/:slug" element={<MovieDetail />} />
       <Route path="/room/:roomId" element={<Room />} />
       <Route path="/watch/:slug" element={<Watch />} />
+      <Route path="/filter" element={<Filter />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

@@ -4,6 +4,7 @@ import axios from 'axios';
 import apiClient from '../utils/apiClient';
 import { AuthContext } from '../context/AuthContext';
 import MovieCarousel from '../components/MovieCarousel';
+import SidebarLeaderboard from '../components/SidebarLeaderboard';
 import SEO from '../components/SEO';
 // import AIChatWidget from '../components/AIChatWidget'; // Tạm ẩn chờ nạp tiền API
 
@@ -26,7 +27,7 @@ const saveBlacklistCache = (data) => {
 const Home = () => {
   const { user, logout, removeFavorite } = useContext(AuthContext);
   const [movies, setMovies] = useState([]); // for grid view
-  const [homeData, setHomeData] = useState({ trending: [], movies: [], series: [], anime: [], upcoming: [], tvshows: [] });
+  const [homeData, setHomeData] = useState({ trending: [], movies: [], series: [], anime: [], upcoming: [], tvshows: [], theater: [] });
   const [watchHistory, setWatchHistory] = useState([]);
 
   const [categories, setCategories] = useState([]);
@@ -82,6 +83,7 @@ const Home = () => {
     anime: homeData.anime.filter(isMovieAllowed),
     upcoming: homeData.upcoming.filter(isMovieAllowed),
     tvshows: homeData.tvshows.filter(isMovieAllowed),
+    theater: homeData.theater.filter(isMovieAllowed),
   }), [homeData, isMovieAllowed]);
 
   const filteredMovies = useMemo(() => movies.filter(isMovieAllowed), [movies, isMovieAllowed]);
@@ -102,11 +104,34 @@ const Home = () => {
         setWatchHistory([]);
         return;
       }
+      
+      let localHistory = [];
       const historyStr = localStorage.getItem(`watchHistory_${user.username}`);
       if (historyStr) {
-        setWatchHistory(JSON.parse(historyStr));
+        localHistory = JSON.parse(historyStr);
+      }
+      
+      if (user.watchHistory && user.watchHistory.length > 0) {
+        // Merge db and local, preferring newer timestamps
+        const dbHistory = user.watchHistory;
+        const merged = [...dbHistory];
+        
+        localHistory.forEach(localItem => {
+          const dbItemIndex = merged.findIndex(h => h.slug === localItem.slug);
+          if (dbItemIndex !== -1) {
+             const dbItem = merged[dbItemIndex];
+             if (localItem.updatedAt > new Date(dbItem.updatedAt).getTime()) {
+               merged[dbItemIndex] = localItem;
+             }
+          } else {
+             merged.push(localItem);
+          }
+        });
+        
+        merged.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+        setWatchHistory(merged.slice(0, 20));
       } else {
-        setWatchHistory([]);
+        setWatchHistory(localHistory);
       }
     } catch (e) {
       console.error('Error loading history', e);
@@ -160,13 +185,14 @@ const Home = () => {
       try {
         if (currentFilter.type === 'home') {
           // Fetch Netflix-style home rows
-          const [trendingRes, moviesRes, seriesRes, animeRes, upcomingRes, tvRes] = await Promise.all([
+          const [trendingRes, moviesRes, seriesRes, animeRes, upcomingRes, tvRes, theaterRes] = await Promise.all([
             axios.get('https://ophim1.com/v1/api/danh-sach/phim-moi-cap-nhat?sortField=view&sortType=desc'),
             axios.get('https://ophim1.com/v1/api/danh-sach/phim-le?sortField=modified.time&sortType=desc'),
             axios.get('https://ophim1.com/v1/api/danh-sach/phim-bo?sortField=view&sortType=desc'),
             axios.get('https://ophim1.com/v1/api/danh-sach/hoat-hinh?sortField=view&sortType=desc'),
             axios.get('https://ophim1.com/v1/api/danh-sach/phim-sap-chieu'),
-            axios.get('https://ophim1.com/v1/api/danh-sach/tv-shows')
+            axios.get('https://ophim1.com/v1/api/danh-sach/tv-shows'),
+            axios.get('https://ophim1.com/v1/api/danh-sach/phim-chieu-rap')
           ]);
           setHomeData({
             trending: trendingRes.data.data.items || [],
@@ -174,7 +200,8 @@ const Home = () => {
             series: seriesRes.data.data.items || [],
             anime: animeRes.data.data.items || [],
             upcoming: upcomingRes.data.data.items || [],
-            tvshows: tvRes.data.data.items || []
+            tvshows: tvRes.data.data.items || [],
+            theater: theaterRes.data.data.items || []
           });
         } else {
           // Fetch Grid View data
@@ -294,6 +321,10 @@ const Home = () => {
           >
             <option value="home|home|Trang Chủ">Trang Chủ</option>
             <option value="danh-sach|phim-moi-cap-nhat|Mới Cập Nhật">Mới Cập Nhật</option>
+            <option value="danh-sach|phim-chieu-rap|Phim Chiếu Rạp">Phim Chiếu Rạp</option>
+            <option value="danh-sach|phim-vietsub|Phim Vietsub">Phim Vietsub</option>
+            <option value="danh-sach|phim-thuyet-minh|Phim Thuyết Minh">Phim Thuyết Minh</option>
+            <option value="danh-sach|phim-long-tieng|Phim Lồng Tiếng">Phim Lồng Tiếng</option>
             <optgroup label="Thể Loại">
               {filteredCategories.map(c => <option key={c._id} value={`the-loai|${c.slug}|${c.name}`}>{c.name}</option>)}
             </optgroup>
@@ -301,6 +332,11 @@ const Home = () => {
               {filteredCountries.map(c => <option key={c._id} value={`quoc-gia|${c.slug}|${c.name}`}>{c.name}</option>)}
             </optgroup>
           </select>
+
+          <Link to="/filter" className="w-full md:w-auto bg-[#333] hover:bg-[#444] text-white px-3 py-2 rounded text-sm transition border border-gray-600 flex items-center justify-center gap-2 whitespace-nowrap">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
+            Lọc Nâng Cao
+          </Link>
 
           <div className="relative w-full md:w-auto">
             <form onSubmit={handleSearch} className="flex bg-black/50 border border-gray-600 rounded overflow-hidden hover:border-white transition focus-within:border-white">
@@ -429,19 +465,27 @@ const Home = () => {
           ))}
         </div>
       ) : currentFilter.type === 'home' ? (
-        <div className="max-w-[1600px] mx-auto overflow-hidden">
-          {watchHistory.length > 0 && (
-            <MovieCarousel title="Tiếp Tục Xem" movies={watchHistory} isContinueWatching={true} onRemoveItem={handleRemoveHistory} />
-          )}
-          {user?.favorites?.length > 0 && (
-            <MovieCarousel title="Danh Sách Của Tôi" movies={user.favorites} onRemoveItem={handleRemoveFavorite} />
-          )}
-          <MovieCarousel title="Top Thịnh Hành" movies={filteredHomeData.trending} />
-          <MovieCarousel title="Phim Sắp Chiếu (Trailer)" movies={filteredHomeData.upcoming} />
-          <MovieCarousel title="Phim Bộ Đang Hot" movies={filteredHomeData.series} />
-          <MovieCarousel title="TV Shows & Truyền Hình" movies={filteredHomeData.tvshows} />
-          <MovieCarousel title="Phim Lẻ Mới Nhất" movies={filteredHomeData.movies} />
-          <MovieCarousel title="Hoạt Hình & Anime" movies={filteredHomeData.anime} />
+        <div className="max-w-[1600px] mx-auto overflow-hidden flex flex-col lg:flex-row gap-6 px-4 lg:px-6">
+          <div className="flex-1 min-w-0">
+            {watchHistory.length > 0 && (
+              <MovieCarousel title="Tiếp Tục Xem" movies={watchHistory} isContinueWatching={true} onRemoveItem={handleRemoveHistory} />
+            )}
+            {user?.favorites?.length > 0 && (
+              <MovieCarousel title="Danh Sách Của Tôi" movies={user.favorites} onRemoveItem={handleRemoveFavorite} />
+            )}
+            <MovieCarousel title="Top Thịnh Hành" movies={filteredHomeData.trending} />
+            <MovieCarousel title="Phim Chiếu Rạp" movies={filteredHomeData.theater} />
+            <MovieCarousel title="Phim Sắp Chiếu (Trailer)" movies={filteredHomeData.upcoming} />
+            <MovieCarousel title="Phim Bộ Đang Hot" movies={filteredHomeData.series} />
+            <MovieCarousel title="TV Shows & Truyền Hình" movies={filteredHomeData.tvshows} />
+            <MovieCarousel title="Phim Lẻ Mới Nhất" movies={filteredHomeData.movies} />
+            <MovieCarousel title="Hoạt Hình & Anime" movies={filteredHomeData.anime} />
+          </div>
+          
+          {/* Sidebar Leaderboard */}
+          <div className="w-full lg:w-[320px] xl:w-[350px] flex-shrink-0 mt-8 lg:mt-4 mb-12">
+             <SidebarLeaderboard />
+          </div>
         </div>
       ) : (
         /* Grid View for Search/Filters */

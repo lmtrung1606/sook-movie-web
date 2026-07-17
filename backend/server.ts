@@ -71,6 +71,11 @@ app.use('/api/rooms', roomRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/ai', aiRoutes);
 
+// Health check endpoint for Keep-Alive
+app.get('/api/health', (req, res) => {
+  res.status(200).json({ status: 'OK', message: 'Server is awake' });
+});
+
 // Global error handler — doesn't leak stack traces in production (OWASP A02)
 app.use((err, req, res, next) => {
   console.error('Unhandled error:', err.message);

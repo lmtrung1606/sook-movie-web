@@ -88,8 +88,22 @@ export const AuthProvider = ({ children }) => {
     });
   };
 
+  const syncWatchHistory = async (movieData) => {
+    try {
+      const res = await apiClient.post('/api/auth/history', movieData);
+      const updatedUser = { ...user, watchHistory: res.data.watchHistory };
+      setUser(updatedUser);
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      return res.data;
+    } catch (err) {
+      console.error('Error syncing watch history', err);
+      // Optional: fallback to local state if backend fails, but let Watch.jsx handle it
+      throw err;
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, updateProfile, toggleFavorite, addFavorite, removeFavorite }}>
+    <AuthContext.Provider value={{ user, login, logout, updateProfile, toggleFavorite, addFavorite, removeFavorite, syncWatchHistory }}>
       {children}
     </AuthContext.Provider>
   );

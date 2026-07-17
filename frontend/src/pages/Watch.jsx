@@ -23,7 +23,7 @@ const Watch = () => {
   const videoRef = React.useRef(null);
   const hlsRef = React.useRef(null);
   const savedTimeRef = React.useRef(0);
-  const { user } = React.useContext(AuthContext);
+  const { user, syncWatchHistory } = React.useContext(AuthContext);
   const [omdbData, setOmdbData] = useState(null);
 
   // Auto-play state
@@ -94,17 +94,34 @@ const Watch = () => {
 
           // Check history
           try {
-            if (user) {
-              const historyStr = localStorage.getItem(`watchHistory_${user.username}`);
-              const history = historyStr ? JSON.parse(historyStr) : [];
-              const saved = history.find(h => h.slug === slug);
-              if (saved) {
-                targetEpIndex = saved.episodeIndex || 0;
-                targetEpUrl = allServers[0].server_data[saved.episodeIndex || 0]?.link_m3u8 || allServers[0].server_data[0].link_m3u8;
-                savedTimeRef.current = saved.currentTime || 0;
-              }
+            let saved = null;
+            if (user && user.watchHistory && user.watchHistory.length > 0) {
+               // Get from DB
+               saved = user.watchHistory.find(h => h.slug === slug);
+               // Also check local storage in case local is newer (offline mode)
+               const localStr = localStorage.getItem(`watchHistory_${user.username}`);
+               if (localStr) {
+                 const localHistory = JSON.parse(localStr);
+                 const localSaved = localHistory.find(h => h.slug === slug);
+                 if (localSaved && localSaved.updatedAt > new Date(saved?.updatedAt || 0).getTime()) {
+                   saved = localSaved;
+                 }
+               }
+            } else if (user) {
+               const historyStr = localStorage.getItem(`watchHistory_${user.username}`);
+               if (historyStr) {
+                 saved = JSON.parse(historyStr).find(h => h.slug === slug);
+               }
             }
-          } catch (e) {}
+
+            if (saved) {
+              targetEpIndex = saved.episodeIndex || 0;
+              targetEpUrl = allServers[0].server_data[saved.episodeIndex || 0]?.link_m3u8 || allServers[0].server_data[0].link_m3u8;
+              savedTimeRef.current = saved.time || saved.currentTime || 0; // DB uses 'time', local uses 'currentTime'
+            }
+          } catch (e) {
+            console.error('Error loading history:', e);
+          }
 
           setCurrentEpIndex(targetEpIndex);
           setCurrentServerIndex(0);
@@ -203,6 +220,8 @@ const Watch = () => {
 
       try {
         if (!user) return;
+        
+        // Save to local storage for quick access/offline
         const historyKey = `watchHistory_${user.username}`;
         const historyStr = localStorage.getItem(historyKey);
         let history = historyStr ? JSON.parse(historyStr) : [];
@@ -210,6 +229,17 @@ const Watch = () => {
         history.unshift(historyItem);
         history = history.slice(0, 20); // Lưu tối đa 20 phim gần nhất
         localStorage.setItem(historyKey, JSON.stringify(history));
+
+        // Sync to backend (debounced by interval)
+        if (syncWatchHistory) {
+          syncWatchHistory({
+            slug: movie.slug,
+            name: movie.name,
+            thumb_url: movie.thumb_url,
+            episodeIndex: currentEpIndex,
+            time: Math.floor(time)
+          }).catch(() => {});
+        }
       } catch (e) {
         console.error('Failed to save history', e);
       }

@@ -30,6 +30,17 @@ const userSchema = new mongoose.Schema({
       default: Date.now
     }
   }],
+  watchHistory: [{
+    slug: String,
+    name: String,
+    thumb_url: String,
+    episodeIndex: Number,
+    time: Number,
+    updatedAt: {
+      type: Date,
+      default: Date.now
+    }
+  }],
 
   // Personal blacklist — áp dụng riêng cho từng user (quản lý bởi Admin)
   personalBlacklist: {

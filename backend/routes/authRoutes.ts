@@ -25,4 +25,9 @@ router.get('/me', auth, authController.me);
 // @access  Public
 router.post('/logout', authController.logout);
 
+// @route   POST api/auth/history
+// @desc    Sync watch history
+// @access  Private
+router.post('/history', auth, authController.syncHistory);
+
 export default router;

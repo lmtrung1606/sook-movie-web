@@ -111,6 +111,7 @@ export const me = async (req, res) => {
       displayName: user.displayName,
       avatarUrl: user.avatarUrl,
       favorites: user.favorites || [],
+      watchHistory: user.watchHistory || [],
       personalBlacklist: user.personalBlacklist || { movieSlugs: [], categorySlugs: [], countrySlugs: [] },
     });
   } catch (error) {
@@ -123,4 +124,39 @@ export const me = async (req, res) => {
 export const logout = (req, res) => {
   res.clearCookie('token');
   res.json({ message: 'Đăng xuất thành công' });
+};
+
+// Sync Watch History
+export const syncHistory = async (req, res) => {
+  try {
+    const { slug, name, thumb_url, episodeIndex, time } = req.body;
+    
+    if (!slug) return res.status(400).json({ message: 'Missing slug' });
+
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    const historyIndex = user.watchHistory.findIndex(h => h.slug === slug);
+    if (historyIndex !== -1) {
+      user.watchHistory[historyIndex].episodeIndex = episodeIndex;
+      user.watchHistory[historyIndex].time = time;
+      user.watchHistory[historyIndex].updatedAt = new Date();
+    } else {
+      user.watchHistory.push({
+        slug, name, thumb_url, episodeIndex, time, updatedAt: new Date()
+      });
+    }
+
+    // Keep only last 50 watched movies to avoid DB bloat
+    if (user.watchHistory.length > 50) {
+      user.watchHistory.sort((a: any, b: any) => b.updatedAt.getTime() - a.updatedAt.getTime());
+      user.watchHistory.splice(50);
+    }
+
+    await user.save();
+    res.json({ message: 'History synced', watchHistory: user.watchHistory });
+  } catch (error) {
+    console.error('Error syncing history:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
 };

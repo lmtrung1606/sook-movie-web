@@ -250,18 +250,40 @@ const MovieDetail = () => {
           <h3 className="text-gray-500 text-sm mb-3 font-bold uppercase tracking-wider">Diễn viên</h3>
           <div className="flex flex-wrap gap-2">
             {movie.actor?.map((a, i) => (
-              <span key={i} className="bg-gray-800 border border-gray-700 text-gray-300 px-3 py-1 rounded-full text-sm">{a}</span>
+              <span 
+                key={i} 
+                onClick={() => navigate(`/?type=tim-kiem&slug=${encodeURIComponent(a)}&name=Kết quả cho "${encodeURIComponent(a)}"&page=1`)}
+                className="bg-gray-800 border border-gray-700 hover:border-gray-500 text-gray-300 hover:text-white px-3 py-1 rounded-full text-sm cursor-pointer transition-colors"
+              >
+                {a}
+              </span>
             ))}
           </div>
         </div>
         <div>
-          <h3 className="text-gray-500 text-sm mb-2 font-bold uppercase tracking-wider">Đạo diễn</h3>
-          <span className="text-gray-300">{movie.director?.join(', ') || 'Đang cập nhật'}</span>
+          <h3 className="text-gray-500 text-sm mb-3 font-bold uppercase tracking-wider">Đạo diễn</h3>
+          <div className="flex flex-wrap gap-2">
+            {movie.director?.map((d, i) => (
+              <span 
+                key={i} 
+                onClick={() => navigate(`/?type=tim-kiem&slug=${encodeURIComponent(d)}&name=Kết quả cho "${encodeURIComponent(d)}"&page=1`)}
+                className="text-gray-300 hover:text-[#E50914] cursor-pointer font-semibold transition-colors"
+              >
+                {d}{i < movie.director.length - 1 ? ',' : ''}
+              </span>
+            )) || <span className="text-gray-300">Đang cập nhật</span>}
+          </div>
 
-          <h3 className="text-gray-500 text-sm mt-6 mb-2 font-bold uppercase tracking-wider">Thể loại</h3>
+          <h3 className="text-gray-500 text-sm mt-6 mb-3 font-bold uppercase tracking-wider">Thể loại</h3>
           <div className="flex flex-wrap gap-2">
             {movie.category?.map((c, i) => (
-              <span key={i} className="text-gray-300 hover:text-white cursor-pointer transition">{c.name}{i < movie.category.length - 1 ? ', ' : ''}</span>
+              <span 
+                key={i} 
+                onClick={() => navigate(`/?type=the-loai&slug=${c.slug}&name=${encodeURIComponent(c.name)}&page=1`)}
+                className="text-gray-300 hover:text-white cursor-pointer transition"
+              >
+                {c.name}{i < movie.category.length - 1 ? ', ' : ''}
+              </span>
             ))}
           </div>
         </div>
