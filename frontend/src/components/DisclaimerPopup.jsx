@@ -53,7 +53,7 @@ const DisclaimerPopup = () => {
             Trang web này được xây dựng với mục đích <span className="text-white font-semibold">học tập, nghiên cứu và làm Portfolio cá nhân</span> của lập trình viên.
           </p>
           <p>
-            Dự án này hoàn toàn không nhằm mục đích thương mại và không lưu trữ bất kỳ video vi phạm bản quyền nào trên máy chủ.
+            Toàn bộ dữ liệu phim được tự động tổng hợp từ nguồn bên thứ 3 thông qua API mở. Dự án này hoàn toàn không nhằm mục đích thương mại và không lưu trữ bất kỳ video vi phạm bản quyền nào trên máy chủ.
           </p>
         </div>
 
