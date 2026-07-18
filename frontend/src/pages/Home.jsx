@@ -465,7 +465,7 @@ const Home = () => {
           ))}
         </div>
       ) : currentFilter.type === 'home' ? (
-        <div className="max-w-[1600px] mx-auto flex flex-col lg:flex-row gap-6 px-4 lg:px-6">
+        <div className="max-w-[1600px] mx-auto overflow-hidden flex flex-col lg:flex-row gap-6 px-4 lg:px-6">
           <div className="flex-1 min-w-0">
             {watchHistory.length > 0 && (
               <MovieCarousel title="Tiếp Tục Xem" movies={watchHistory} isContinueWatching={true} onRemoveItem={handleRemoveHistory} />

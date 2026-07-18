@@ -23,9 +23,9 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
         {/* Left Scroll Button */}
         <button 
           onClick={() => scroll('left')}
-          className="absolute left-0 top-0 bottom-6 z-40 w-10 md:w-12 bg-black/40 hover:bg-black/70 backdrop-blur-sm text-white md:opacity-100 transition-all duration-300 hidden md:flex items-center justify-center cursor-pointer border-r border-white/10"
+          className="absolute left-0 top-0 bottom-6 z-40 w-10 md:w-12 text-white hover:text-[#E50914] opacity-0 group-hover:opacity-100 transition-all duration-300 hidden md:flex items-center justify-center cursor-pointer"
         >
-          <svg className="w-8 h-8 transition-transform hover:scale-125 drop-shadow-2xl" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-10 h-10 transition-transform hover:scale-125 drop-shadow-2xl" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
           </svg>
         </button>
@@ -90,9 +90,9 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
         {/* Right Scroll Button */}
         <button 
           onClick={() => scroll('right')}
-          className="absolute right-0 top-0 bottom-6 z-40 w-10 md:w-12 bg-black/40 hover:bg-black/70 backdrop-blur-sm text-white md:opacity-100 transition-all duration-300 hidden md:flex items-center justify-center cursor-pointer border-l border-white/10"
+          className="absolute right-0 top-0 bottom-6 z-40 w-10 md:w-12 text-white hover:text-[#E50914] opacity-0 group-hover:opacity-100 transition-all duration-300 hidden md:flex items-center justify-center cursor-pointer"
         >
-          <svg className="w-8 h-8 transition-transform hover:scale-125 drop-shadow-2xl" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-10 h-10 transition-transform hover:scale-125 drop-shadow-2xl" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
           </svg>
         </button>
