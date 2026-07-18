@@ -177,7 +177,7 @@ export const removeHistory = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.user.id,
       { $pull: { watchHistory: { slug } } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!user) return res.status(404).json({ message: 'User not found' });

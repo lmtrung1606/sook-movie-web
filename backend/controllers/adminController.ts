@@ -216,7 +216,7 @@ export const addToBlacklist = async (req, res) => {
     const item = await Blacklist.findOneAndUpdate(
       { type, slug },
       { type, slug, name, thumb_url: thumb_url || '' },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
     invalidatePublicBlacklistCache();
     res.status(201).json(item);
