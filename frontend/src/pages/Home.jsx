@@ -138,16 +138,22 @@ const Home = () => {
     }
   }, [filterType, filterSlug, user]);
 
-  const handleRemoveHistory = (slug) => {
+  const handleRemoveHistory = async (slug) => {
     if (!user) return;
     try {
+      // 1. Cập nhật state UI ngay lập tức
+      setWatchHistory(prev => prev.filter(movie => movie.slug !== slug));
+
+      // 2. Xoá ở localStorage
       const historyStr = localStorage.getItem(`watchHistory_${user.username}`);
       if (historyStr) {
         let history = JSON.parse(historyStr);
         history = history.filter(movie => movie.slug !== slug);
         localStorage.setItem(`watchHistory_${user.username}`, JSON.stringify(history));
-        setWatchHistory(history);
       }
+
+      // 3. Xoá ở Backend
+      await apiClient.delete(`/api/auth/history/${slug}`);
     } catch (e) {
       console.error('Error removing history', e);
     }

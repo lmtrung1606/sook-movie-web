@@ -30,4 +30,9 @@ router.post('/logout', authController.logout);
 // @access  Private
 router.post('/history', auth, authController.syncHistory);
 
+// @route   DELETE api/auth/history/:slug
+// @desc    Remove an item from watch history
+// @access  Private
+router.delete('/history/:slug', auth, authController.removeHistory);
+
 export default router;
