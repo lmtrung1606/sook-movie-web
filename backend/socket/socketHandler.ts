@@ -12,7 +12,7 @@ export default (io) => {
   // Hàm helper: Lấy danh sách phòng public (và private nếu nhập đúng ID)
   const getPublicRooms = (searchQuery = '') => {
     const allRooms = Object.entries(activeRooms);
-    
+
     const formatRoom = ([id, r]: [string, any]) => ({
       roomId: id,
       hostName: r.hostName,
@@ -38,7 +38,7 @@ export default (io) => {
 
     // Chỉ tìm kiếm theo CHÍNH XÁC mã phòng (cả public và private)
     const exactMatch = allRooms.find(([id, room]) => id.toLowerCase() === query);
-    
+
     if (exactMatch) {
       return [formatRoom(exactMatch)];
     }
@@ -94,7 +94,7 @@ export default (io) => {
     io.to(roomId).emit('room-closed', {
       message: '⚠️ Phòng đã bị đóng bởi Admin'
     });
-    
+
     // Đợi 500ms để đảm bảo event room-closed được gửi đi trước khi kick socket
     setTimeout(() => {
       io.in(roomId).socketsLeave(roomId);
@@ -143,24 +143,24 @@ export default (io) => {
       let targetCountry = movieCountry || [];
 
       if (activeRooms[roomId]) {
-         targetMovieSlug = activeRooms[roomId].movieSlug;
-         targetCategories = activeRooms[roomId].movieCategories;
-         targetCountry = activeRooms[roomId].movieCountry;
+        targetMovieSlug = activeRooms[roomId].movieSlug;
+        targetCategories = activeRooms[roomId].movieCategories;
+        targetCountry = activeRooms[roomId].movieCountry;
       }
 
       if (targetMovieSlug) {
         const isBlockedGlobally = await isBlacklistedGlobally(targetMovieSlug, targetCategories, targetCountry);
         if (isBlockedGlobally) {
-            if (callback) callback({ success: false, message: 'Phim này đã bị cấm trên toàn hệ thống!' });
-            return;
+          if (callback) callback({ success: false, message: 'Phim này đã bị cấm trên toàn hệ thống!' });
+          return;
         }
 
         if (username) {
-            const isBlockedPersonally = await isBlacklistedPersonally(username, targetMovieSlug, targetCategories, targetCountry);
-            if (isBlockedPersonally) {
-                if (callback) callback({ success: false, message: 'Bạn đã đưa phim này vào danh sách đen cá nhân!' });
-                return;
-            }
+          const isBlockedPersonally = await isBlacklistedPersonally(username, targetMovieSlug, targetCategories, targetCountry);
+          if (isBlockedPersonally) {
+            if (callback) callback({ success: false, message: 'Phim này không thể hiển thị với tài khoản của bạn!' });
+            return;
+          }
         }
       }
       // ------------------------
@@ -273,16 +273,16 @@ export default (io) => {
       if (movieSlug) {
         const isBlockedGlobally = await isBlacklistedGlobally(movieSlug);
         if (isBlockedGlobally) {
-            if (callback) callback({ success: false, message: 'Phim này đã bị cấm trên toàn hệ thống!' });
-            return;
+          if (callback) callback({ success: false, message: 'Phim này đã bị cấm trên toàn hệ thống!' });
+          return;
         }
 
         if (socket.username) {
-            const isBlockedPersonally = await isBlacklistedPersonally(socket.username, movieSlug);
-            if (isBlockedPersonally) {
-                if (callback) callback({ success: false, message: 'Bạn đã đưa phim này vào danh sách đen cá nhân!' });
-                return;
-            }
+          const isBlockedPersonally = await isBlacklistedPersonally(socket.username, movieSlug);
+          if (isBlockedPersonally) {
+            if (callback) callback({ success: false, message: 'Phim này không thể hiển thị với tài khoản của bạn!' });
+            return;
+          }
         }
       }
 
@@ -371,7 +371,7 @@ export default (io) => {
     // === DISCONNECT ===
     socket.on('disconnect', () => {
       console.log(`🔴 User ngắt kết nối: ${socket.id}`);
-      
+
       // Xóa khỏi userSocketMap nếu socket này đang nắm giữ quyền
       if (socket.username && userSocketMap[socket.username] === socket.id) {
         delete userSocketMap[socket.username];
