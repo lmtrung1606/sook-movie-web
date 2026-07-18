@@ -169,10 +169,6 @@ const Room = () => {
       }
     };
 
-    const onHostOnly = (data) => {
-      toast(data.message, { duration: 2000, style: { ...netflixStyle, borderLeft: '4px solid #f5c518' } });
-    };
-
     const onRoomUsersUpdate = (data) => {
       setUsersInRoom(data);
     };
@@ -198,7 +194,6 @@ const Room = () => {
     socket.on('room-closed', onRoomClosed);
     socket.on('notification', onNotification);
     socket.on('host-changed', onHostChanged);
-    socket.on('host-only', onHostOnly);
     socket.on('room-users-update', onRoomUsersUpdate);
 
     // Fetch phim
@@ -236,7 +231,6 @@ const Room = () => {
       socket.off('room-closed', onRoomClosed);
       socket.off('notification', onNotification);
       socket.off('host-changed', onHostChanged);
-      socket.off('host-only', onHostOnly);
       socket.off('room-users-update', onRoomUsersUpdate);
       socket.off('connect', onConnect);
       socket.off('connect_error', onConnectError);
