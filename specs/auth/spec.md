@@ -30,3 +30,6 @@ Module Auth quản lý danh tính người dùng, xác thực phiên làm việc
 *   **REQ-AUTH-006:** GIVEN một user đã xác thực WHEN họ đồng bộ lịch sử cho một bộ phim chưa từng xem THEN hệ thống SHALL thêm mới nó vào mảng `watchHistory`.
 *   **REQ-AUTH-007:** GIVEN một user đã xác thực WHEN họ đồng bộ lịch sử cho một bộ phim đã từng xem THEN hệ thống SHALL cập nhật `episodeIndex`, `time`, và `updatedAt` cho bản ghi cũ đó.
 *   **REQ-AUTH-008:** GIVEN một user đã xác thực WHEN mảng `watchHistory` của họ vượt quá 50 phần tử THEN hệ thống SHALL loại bỏ các phần tử cũ nhất để duy trì độ dài tối đa là 50.
+
+### Xoá Lịch sử (History Removal)
+*   **REQ-AUTH-009:** GIVEN một user đã xác thực WHEN họ yêu cầu xoá một phim khỏi lịch sử xem THEN hệ thống SHALL gỡ bỏ bản ghi của phim đó khỏi mảng `watchHistory` trong cơ sở dữ liệu.

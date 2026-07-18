@@ -48,3 +48,9 @@
     }
     ```
 *   **Response (200):** `{ "message": "History synced", "watchHistory": [...] }`
+
+### `DELETE /api/auth/history/:slug`
+Xoá một bộ phim khỏi lịch sử xem của người dùng.
+*   **Request Params:** `slug` (Slug của bộ phim cần xoá)
+*   **Response (200):** `{ "message": "History removed", "watchHistory": [...] }`
+*   **Response (404):** `{ "message": "User not found" }`

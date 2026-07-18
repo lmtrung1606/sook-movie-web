@@ -22,3 +22,8 @@
     *   Nếu `slug` phim chưa tồn tại, hệ thống thêm một object mới vào cuối mảng `watchHistory`.
     *   Nếu chiều dài mảng `watchHistory` lớn hơn 50, hệ thống sẽ sắp xếp mảng theo `updatedAt` giảm dần và cắt bớt (splice) để chỉ giữ lại 50 mục gần nhất.
 *   **Trạng thái kết quả:** Trường `User.watchHistory` trong database được cập nhật.
+
+## Xoá Lịch sử (History Removal)
+*   **Kích hoạt (Trigger):** Người dùng gọi `DELETE /api/auth/history/:slug`.
+*   **Hành động (Action):** Lọc và loại bỏ bộ phim có `slug` tương ứng khỏi mảng `watchHistory` của người dùng.
+*   **Trạng thái kết quả:** Trường `User.watchHistory` trong database được cập nhật (mất đi bộ phim đó).
