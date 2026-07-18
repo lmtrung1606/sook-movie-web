@@ -150,12 +150,12 @@ const Filter = () => {
       {/* Advanced Filter UI */}
       <div className="max-w-[1400px] mx-auto px-4 md:px-6 mt-8">
         <div className="bg-[#181818] border border-gray-800 rounded-xl p-6 mb-8 shadow-2xl">
-          <div className="flex items-center justify-between mb-6 border-b border-gray-700 pb-4">
-             <h2 className="text-2xl md:text-3xl font-black text-white flex items-center gap-2">
-               <svg className="w-6 h-6 text-[#E50914]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
-               Lọc Phim Nâng Cao
+          <div className="flex items-center justify-between mb-6 border-b border-gray-700 pb-4 gap-2">
+             <h2 className="text-2xl md:text-3xl font-black tracking-tight text-white flex items-center gap-2 whitespace-nowrap min-w-0">
+               <svg className="w-6 h-6 text-[#E50914] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
+               <span className="truncate">Lọc phim nâng cao</span>
              </h2>
-             <button onClick={handleReset} className="text-sm font-bold text-gray-400 hover:text-white bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded transition">Đặt lại</button>
+             <button onClick={handleReset} className="text-sm font-bold text-gray-400 hover:text-white bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded transition flex-shrink-0">Đặt lại</button>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             <div>
