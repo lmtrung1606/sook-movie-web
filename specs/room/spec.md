@@ -4,8 +4,8 @@
 Module Room chịu trách nhiệm quản lý các phiên xem chung (virtual watching sessions). Nó xử lý việc tạo phòng, tiếp nhận khách tham gia, đồng bộ hóa thời gian thực các trạng thái phát video (play, pause, seek, buffer), cũng như hệ thống chat và thả tim trong phòng.
 
 ## 2. Vai trò và Quyền hạn (Actors and Permissions)
-*   **Chủ phòng (Host):** Người tạo ra phòng. Nắm quyền kiểm soát chính đối với vòng đời của phòng. Hiện tại, hệ thống mặc định Host điều khiển trình phát video, nhưng backend đang bị thiếu code xác thực quyền này (xem phần Open Questions).
-*   **Khách (Guest):** Người xem trong phòng. Có thể chat, thả tim, và ở phiên bản hiện tại (do lỏng lẻo bảo mật), Guest cũng có thể điều khiển trình phát video.
+*   **Chủ phòng (Host):** Người tạo ra phòng. Nắm quyền kiểm soát chính đối với vòng đời của phòng.
+*   **Khách (Guest):** Người xem trong phòng. Có thể chat, thả tim. Ở phiên bản hiện tại, bất kỳ ai (Host hay Guest) đều có thể điều khiển trình phát video (play, pause, seek, v.v.).
 *   **Admin:** Có thể theo dõi danh sách các phòng đang hoạt động và ép đóng (force-close) phòng.
 
 ## 3. Tiền điều kiện (Preconditions)

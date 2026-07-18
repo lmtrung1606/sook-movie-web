@@ -20,7 +20,7 @@ Tài liệu này mô tả cách trạng thái của Module Room (`activeRooms` v
     *   Chế độ bảo trì phải đang TẮT.
     *   Phim đang chiếu trong phòng không được nằm trong **Global Blacklist**.
     *   Phim đang chiếu trong phòng không được nằm trong **Personal Blacklist** của user tham gia.
-    *   Mảng `clients` phải có số lượng < 3.
+    *   Mảng `clients` phải có số lượng < 5.
     *   Nếu `isPrivate` là true, `password` gửi lên phải khớp mật khẩu của phòng.
 *   **Hành động (Action):**
     *   Đẩy client vào mảng `clients`.
