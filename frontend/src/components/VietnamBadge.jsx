@@ -2,10 +2,10 @@ import React from 'react';
 
 const VietnamBadge = () => {
   return (
-    <div className="fixed bottom-6 left-6 z-50">
-      <div className="bg-[#3b1515] rounded-full flex items-center gap-3 p-1.5 pr-5 shadow-2xl border border-red-900/30 hover:scale-105 transition-transform cursor-default">
+    <div className="hidden md:block fixed bottom-6 left-6 z-40 pointer-events-none">
+      <div className="bg-[#3b1515] rounded-full flex items-center gap-3 p-1.5 pr-5 shadow-2xl border border-red-900/30 transition-transform">
         {/* Vòng tròn đỏ chứa sao vàng */}
-        <div className="bg-[#b32020] rounded-full w-7 h-7 flex items-center justify-center shadow-inner">
+        <div className="bg-[#b32020] rounded-full w-7 h-7 flex items-center justify-center shadow-inner shrink-0">
           <svg
             className="w-4 h-4 text-[#eab308]"
             fill="currentColor"
