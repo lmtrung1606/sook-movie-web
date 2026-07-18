@@ -16,3 +16,6 @@
 
 ## Lỗi Tài liệu (Documentation Mismatches)
 *   File README có đề cập đến các tính năng, nhưng lại thiếu tài liệu chi tiết về cách cấu hình, cách chạy hệ thống test backend, và hoàn toàn không làm rõ được kiến trúc bên trong.
+
+## Lưu ý Phát triển (Development Caveats)
+*   **Mongoose DocumentArray & TypeScript:** Việc ghi đè trực tiếp các mảng chứa subdocument (ví dụ: `user.watchHistory = user.watchHistory.filter(...)`) sẽ làm crash server do TypeScript bắt lỗi thiếu các method đặc thù của `DocumentArray`. Mọi thao tác xóa phần tử mảng phải sử dụng query trực tiếp vào Database (ví dụ: dùng `findByIdAndUpdate` kết hợp với toán tử `$pull`).

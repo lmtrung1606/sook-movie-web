@@ -25,5 +25,5 @@
 
 ## Xoá Lịch sử (History Removal)
 *   **Kích hoạt (Trigger):** Người dùng gọi `DELETE /api/auth/history/:slug`.
-*   **Hành động (Action):** Lọc và loại bỏ bộ phim có `slug` tương ứng khỏi mảng `watchHistory` của người dùng.
+*   **Hành động (Action):** Sử dụng `findByIdAndUpdate` với toán tử `$pull` của MongoDB để gỡ bỏ trực tiếp bộ phim có `slug` tương ứng ra khỏi mảng `watchHistory` (nhằm tránh lỗi TypeScript với kiểu `DocumentArray` của Mongoose).
 *   **Trạng thái kết quả:** Trường `User.watchHistory` trong database được cập nhật (mất đi bộ phim đó).
