@@ -4,7 +4,10 @@ Tài liệu này mô tả cách trạng thái của Module Room (`activeRooms` v
 
 ## 1. Tạo Phòng (Room Creation)
 *   **Kích hoạt (Trigger):** Client gửi `join-room` với một `roomId` chưa tồn tại trong `activeRooms`.
-*   **Điều kiện (Condition):** Chế độ bảo trì phải đang TẮT.
+*   **Điều kiện (Condition):** 
+    *   Chế độ bảo trì phải đang TẮT.
+    *   Phim không được nằm trong **Global Blacklist**.
+    *   Phim không được nằm trong **Personal Blacklist** của user (nếu đã đăng nhập).
 *   **Hành động (Action):** 
     *   Tạo một `RoomObject` mới và nạp vào `activeRooms`.
     *   Client gửi request trở thành `hostId`.
@@ -15,6 +18,8 @@ Tài liệu này mô tả cách trạng thái của Module Room (`activeRooms` v
 *   **Kích hoạt (Trigger):** Client gửi `join-room` với một `roomId` đã tồn tại trong `activeRooms`.
 *   **Điều kiện (Conditions):**
     *   Chế độ bảo trì phải đang TẮT.
+    *   Phim đang chiếu trong phòng không được nằm trong **Global Blacklist**.
+    *   Phim đang chiếu trong phòng không được nằm trong **Personal Blacklist** của user tham gia.
     *   Mảng `clients` phải có số lượng < 3.
     *   Nếu `isPrivate` là true, `password` gửi lên phải khớp mật khẩu của phòng.
 *   **Hành động (Action):**
@@ -56,3 +61,12 @@ Tài liệu này mô tả cách trạng thái của Module Room (`activeRooms` v
     *   Tất cả client bị ép thoát channel (`socketsLeave`).
     *   Xóa `RoomObject` khỏi biến nhớ `activeRooms`.
 *   **Trạng thái kết quả:** Phòng bị hủy diệt và toàn bộ user bị kích.
+
+## 7. Khách xem một mình (Solo Watch)
+*   **Kích hoạt (Trigger):** Client gửi `join-solo-watch` với một `movieSlug`.
+*   **Điều kiện (Condition):**
+    *   Phim không được nằm trong **Global Blacklist**.
+    *   Phim không được nằm trong **Personal Blacklist** của user (nếu đã đăng nhập).
+*   **Hành động (Action):**
+    *   Thêm/Cập nhật socket ID vào biến nhớ `soloWatchers` kèm theo `movieSlug`.
+*   **Trạng thái kết quả:** User được ghi nhận đang xem phim Solo (cho Admin Dashboard).

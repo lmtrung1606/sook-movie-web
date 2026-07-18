@@ -19,6 +19,7 @@ Module Room chịu trách nhiệm quản lý các phiên xem chung (virtual watc
 *   **Luật 4 (Hủy diệt):** Phòng sẽ ngay lập tức bị xóa khi người dùng cuối cùng rời đi.
 *   **Luật 5 (Riêng tư):** Phòng riêng tư (Private) bắt buộc phải có mật khẩu để vào. Phòng công khai thì không.
 *   **Luật 6 (Hiển thị):** Các phòng đang xem một bộ phim nằm trong Blacklist Toàn cục hoặc Cá nhân sẽ KHÔNG được hiển thị trong danh sách phòng công khai.
+*   **Luật 7 (Truy cập):** Hệ thống chặn dứt khoát mọi kết nối tạo phòng, tham gia phòng, hoặc xem Solo nếu bộ phim vi phạm Blacklist (cả Toàn cục lẫn Cá nhân).
 
 ## 5. Yêu cầu Hệ thống (Requirements)
 
@@ -40,3 +41,4 @@ Module Room chịu trách nhiệm quản lý các phiên xem chung (virtual watc
 ### Danh sách Phòng (Room Listing)
 *   **REQ-ROOM-010:** GIVEN request lấy danh sách phòng công khai WHEN phim của một phòng trùng với slug trong Blacklist Toàn cục THEN hệ thống SHALL loại bỏ phòng đó khỏi kết quả trả về.
 *   **REQ-ROOM-011:** GIVEN request lấy danh sách phòng công khai từ user đã đăng nhập WHEN phim của một phòng trùng với Blacklist Cá nhân của user đó THEN hệ thống SHALL loại bỏ phòng đó khỏi kết quả trả về.
+*   **REQ-ROOM-012:** GIVEN user gửi sự kiện `join-room` hoặc `join-solo-watch` WHEN phim được chọn nằm trong Blacklist Toàn cục hoặc Blacklist Cá nhân THEN hệ thống SHALL từ chối kết nối VÀ trả về thông báo lỗi.
