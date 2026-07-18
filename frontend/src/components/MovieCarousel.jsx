@@ -73,7 +73,7 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
                 )}
               </div>
               
-              <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/80 to-transparent opacity-0 group-hover/item:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3">
+              <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#141414] via-[#141414]/60 to-transparent flex flex-col justify-end p-3">
                 <span className="font-bold text-sm text-white drop-shadow-md line-clamp-2">{movie.name}</span>
                 {isContinueWatching ? (
                   <span className="text-[10px] text-gray-300 mt-1">{movie.episodeName || `Tập ${movie.episodeIndex + 1}`}</span>
