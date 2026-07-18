@@ -19,3 +19,4 @@
 
 ## Lưu ý Phát triển (Development Caveats)
 *   **Mongoose DocumentArray & TypeScript:** Việc ghi đè trực tiếp các mảng chứa subdocument (ví dụ: `user.watchHistory = user.watchHistory.filter(...)`) sẽ làm crash server do TypeScript bắt lỗi thiếu các method đặc thù của `DocumentArray`. Mọi thao tác xóa phần tử mảng phải sử dụng query trực tiếp vào Database (ví dụ: dùng `findByIdAndUpdate` kết hợp với toán tử `$pull`).
+*   **Mongoose 8 Deprecation:** Option `{ new: true }` trong các hàm `findOneAndUpdate`, `findByIdAndUpdate`,... đã bị deprecated (đánh dấu loại bỏ). Cần sử dụng `{ returnDocument: 'after' }` để thay thế, tránh log sinh ra Warning trên Server.
