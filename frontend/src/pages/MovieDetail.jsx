@@ -289,9 +289,8 @@ const MovieDetail = () => {
         </div>
       </div>
 
-      {/* Related Movies */}
       {relatedMovies.length > 0 && (
-        <div className="max-w-[1600px] mx-auto overflow-hidden pb-12">
+        <div className="max-w-[1600px] mx-auto pb-12">
           <MovieCarousel title="Có thể bạn sẽ thích" movies={relatedMovies} />
         </div>
       )}
