@@ -29,6 +29,7 @@ const Room = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isHost, setIsHost] = useState(false);
+  const [usersInRoom, setUsersInRoom] = useState({ clients: [], hostId: null });
 
   // Password form state
   const [needPassword, setNeedPassword] = useState(false);
@@ -172,6 +173,10 @@ const Room = () => {
       toast(data.message, { duration: 2000, style: { ...netflixStyle, borderLeft: '4px solid #f5c518' } });
     };
 
+    const onRoomUsersUpdate = (data) => {
+      setUsersInRoom(data);
+    };
+
     // === Đăng ký listeners (named functions để cleanup chính xác) ===
     socket.on('user-joined', onUserJoined);
     socket.on('user-left', onUserLeft);
@@ -194,6 +199,7 @@ const Room = () => {
     socket.on('notification', onNotification);
     socket.on('host-changed', onHostChanged);
     socket.on('host-only', onHostOnly);
+    socket.on('room-users-update', onRoomUsersUpdate);
 
     // Fetch phim
     if (slug) {
@@ -231,6 +237,7 @@ const Room = () => {
       socket.off('notification', onNotification);
       socket.off('host-changed', onHostChanged);
       socket.off('host-only', onHostOnly);
+      socket.off('room-users-update', onRoomUsersUpdate);
       socket.off('connect', onConnect);
       socket.off('connect_error', onConnectError);
       socket.disconnect();
@@ -332,19 +339,61 @@ const Room = () => {
             </h2>
             <p className="hidden md:block text-gray-400 text-sm mt-1">Gửi link này cho bạn bè để cùng xem nhé! 🍿</p>
           </div>
-          <button
-            onClick={() => {
-              navigator.clipboard.writeText(window.location.href);
-              toast.success('Đã copy link phòng!');
-            }}
-            className="bg-[#2b2b2b] hover:bg-[#3f3f3f] text-white px-3 md:px-4 py-1.5 md:py-2 rounded font-medium transition flex items-center gap-1.5 md:gap-2 text-xs md:text-sm"
-          >
-            <svg className="w-3.5 h-3.5 md:w-4 md:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-            </svg>
-            <span className="hidden sm:inline">Copy Link</span>
-            <span className="sm:hidden">Copy</span>
-          </button>
+          <div className="flex items-center gap-2 md:gap-4">
+            {/* Eye Icon Tooltip */}
+            <div className="relative group cursor-pointer flex items-center justify-center bg-[#2b2b2b] hover:bg-[#3f3f3f] text-gray-300 hover:text-white px-2 md:px-3 py-1.5 md:py-2 rounded transition gap-1 md:gap-2">
+              <svg className="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+              <span className="text-xs md:text-sm font-bold">{usersInRoom.clients?.length || 0}</span>
+
+              {/* Tooltip Content */}
+              <div className="absolute top-full right-0 mt-2 w-56 bg-[#1a1a1a] border border-gray-700 rounded-lg shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[60] overflow-hidden">
+                <div className="p-2 border-b border-gray-700 bg-[#222]">
+                  <p className="text-xs text-gray-400 font-semibold text-center">Thành viên trong phòng</p>
+                </div>
+                <ul className="max-h-48 overflow-y-auto scrollbar-hide py-1">
+                  {usersInRoom.clients?.map((client) => (
+                    <li key={client.id} className="flex items-center gap-3 px-3 py-2 hover:bg-[#333] transition">
+                      <div className="w-8 h-8 rounded-full bg-gray-600 overflow-hidden flex-shrink-0 border border-gray-500">
+                        {client.avatarUrl ? (
+                          <img src={client.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-white text-xs font-bold uppercase">
+                            {client.displayName?.charAt(0) || client.username?.charAt(0) || '?'}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0 flex items-center gap-2">
+                        <p className="text-sm font-medium text-white truncate">{client.displayName || client.username}</p>
+                        {client.id === usersInRoom.hostId && (
+                          <span className="text-xs" title="Chủ phòng">👑</span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                  {(!usersInRoom.clients || usersInRoom.clients.length === 0) && (
+                    <li className="px-3 py-4 text-center text-gray-500 text-sm">Chưa có ai...</li>
+                  )}
+                </ul>
+              </div>
+            </div>
+
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(window.location.href);
+                toast.success('Đã copy link phòng!');
+              }}
+              className="bg-[#2b2b2b] hover:bg-[#3f3f3f] text-white px-3 md:px-4 py-1.5 md:py-2 rounded font-medium transition flex items-center gap-1.5 md:gap-2 text-xs md:text-sm"
+            >
+              <svg className="w-3.5 h-3.5 md:w-4 md:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>
+              <span className="hidden sm:inline">Copy Link</span>
+              <span className="sm:hidden">Copy</span>
+            </button>
+          </div>
         </div>
 
         <div className="sticky top-0 z-50 bg-[#141414] shadow-2xl md:shadow-none md:static">
@@ -401,7 +450,7 @@ const Room = () => {
       <div className="w-full xl:w-[400px] bg-black/60 rounded-none md:rounded-xl border-t md:border border-gray-800 p-3 md:p-4 h-[55vh] md:h-[600px] xl:h-[calc(100vh-48px)] flex flex-col shadow-2xl backdrop-blur-sm mt-2 md:mt-0">
         <div className="flex justify-between items-center mb-4 border-b border-gray-800 pb-3">
           <h3 className="text-xl font-bold text-white tracking-wide">Trò chuyện</h3>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 md:gap-4">
             <span className="text-xs text-gray-400">Trạng thái</span>
             <span className="flex h-3 w-3 relative">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>

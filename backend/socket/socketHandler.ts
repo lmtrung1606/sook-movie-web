@@ -208,6 +208,7 @@ export default (io) => {
 
         console.log(`👑 Host ${socket.displayName} đã tạo phòng ${roomId}`);
         if (callback) callback({ success: true, isHost: true, message: 'Tạo phòng thành công!', currentEpIndex: 0, currentServerIndex: 0 });
+        io.to(roomId).emit('room-users-update', { clients: activeRooms[roomId].clients, hostId: activeRooms[roomId].hostId });
         return;
       }
 
@@ -251,6 +252,7 @@ export default (io) => {
         room.hostId = socket.id; // Cập nhật lại hostId cho đúng socket mới
         console.log(`👑 Host ${socket.displayName} đã reconnect phòng ${roomId}`);
         if (callback) callback({ success: true, isHost: true, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0, currentServerIndex: room.currentServerIndex || 0 });
+        io.to(roomId).emit('room-users-update', { clients: room.clients, hostId: room.hostId });
         return;
       }
 
@@ -265,6 +267,7 @@ export default (io) => {
 
       // Gửi event user-joined
       socket.to(roomId).emit('user-joined', socket.id);
+      io.to(roomId).emit('room-users-update', { clients: room.clients, hostId: room.hostId });
       console.log(`👤 Guest ${socket.displayName} đã vào phòng ${roomId}`);
     });
 
@@ -293,25 +296,25 @@ export default (io) => {
       if (callback) callback({ success: true });
     });
 
-    // === PLAY (Tất cả đều được Play) ===
+    // === PLAY ===
     socket.on('play', (currentTime) => {
       if (!socket.roomId) return;
       socket.to(socket.roomId).emit('play', currentTime);
     });
 
-    // === PAUSE (Tất cả đều được Pause) ===
+    // === PAUSE ===
     socket.on('pause', () => {
       if (!socket.roomId) return;
       socket.to(socket.roomId).emit('pause');
     });
 
-    // === SEEK (Tất cả đều được Seek) ===
+    // === SEEK ===
     socket.on('seek', (currentTime) => {
       if (!socket.roomId) return;
       socket.to(socket.roomId).emit('seek', currentTime);
     });
 
-    // === CHANGE EPISODE (Tất cả đều được đổi tập) ===
+    // === CHANGE EPISODE ===
     socket.on('change-episode', (epIndex) => {
       if (!socket.roomId) return;
       if (activeRooms[socket.roomId]) {
@@ -320,7 +323,7 @@ export default (io) => {
       socket.to(socket.roomId).emit('change-episode', epIndex);
     });
 
-    // === CHANGE SERVER (Tất cả đều được đổi server) ===
+    // === CHANGE SERVER ===
     socket.on('change-server', (serverIndex) => {
       if (!socket.roomId) return;
       if (activeRooms[socket.roomId]) {
@@ -397,6 +400,7 @@ export default (io) => {
       });
 
       socket.to(roomId).emit('user-left', socket.id);
+      io.to(roomId).emit('room-users-update', { clients: room.clients, hostId: room.hostId });
 
       // Nếu Host rời phòng -> Chuyển Host cho người tiếp theo
       if (socket.id === room.hostId && room.clients.length > 0) {
@@ -413,6 +417,7 @@ export default (io) => {
           type: 'host',
           message: `${room.hostName} bây giờ là chủ phòng`
         });
+        io.to(roomId).emit('room-users-update', { clients: room.clients, hostId: room.hostId });
         console.log(`👑 Host mới của phòng ${roomId}: ${room.hostName}`);
       }
 
