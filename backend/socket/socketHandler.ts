@@ -23,7 +23,7 @@ export default (io) => {
       movieCategories: r.movieCategories || [],
       movieCountry: r.movieCountry || [],
       clientCount: r.clients.length,
-      maxClients: 3,
+      maxClients: 5,
       createdAt: r.createdAt,
       isPrivate: r.isPrivate
     });
@@ -81,7 +81,7 @@ export default (io) => {
       moviePoster: room.moviePoster,
       isPrivate: room.isPrivate,
       clientCount: room.clients.length,
-      maxClients: 3,
+      maxClients: 5,
       clients: room.clients.map(c => ({ displayName: c.displayName, username: c.username })),
       createdAt: room.createdAt
     }));
@@ -228,8 +228,8 @@ export default (io) => {
       }
 
       // Kiểm tra phòng đầy
-      if (room.clients.length >= 3) {
-        if (callback) callback({ success: false, message: 'Phòng đã đầy (tối đa 3 người)!' });
+      if (room.clients.length >= 5) {
+        if (callback) callback({ success: false, message: 'Phòng đã đầy (tối đa 5 người)!' });
         return;
       }
 
