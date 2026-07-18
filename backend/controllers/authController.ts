@@ -52,15 +52,25 @@ export const login = async (req, res) => {
       return res.status(400).json({ message: 'Mật khẩu không đúng' });
     }
 
-    // Generate JWT
-    const payload = {
+    // Dữ liệu mã hóa vào JWT (Chỉ giữ thông tin cơ bản để token nhẹ)
+    const tokenPayload = {
       user: {
         id: user.id,
         username: user.username,
         displayName: user.displayName,
-        avatarUrl: user.avatarUrl,
-        favorites: user.favorites || []
+        avatarUrl: user.avatarUrl
       }
+    };
+
+    // Dữ liệu trả về bằng JSON cho Frontend (Đầy đủ thông tin)
+    const responseUser = {
+      id: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      avatarUrl: user.avatarUrl,
+      favorites: user.favorites || [],
+      watchHistory: user.watchHistory || [],
+      personalBlacklist: user.personalBlacklist || { movieSlugs: [], categorySlugs: [], countrySlugs: [] },
     };
 
     // Configure expiration based on rememberMe
@@ -68,7 +78,7 @@ export const login = async (req, res) => {
     const cookieMaxAge = rememberMe ? 30 * 24 * 60 * 60 * 1000 : undefined; // undefined = session cookie (clears when browser closes)
 
     jwt.sign(
-      payload,
+      tokenPayload,
       process.env.JWT_SECRET as string,
       { expiresIn: jwtExpiresIn },
       (err, token) => {
@@ -89,7 +99,7 @@ export const login = async (req, res) => {
 
         res.cookie('token', token, cookieOptions);
 
-        res.json({ user: payload.user, token });
+        res.json({ user: responseUser, token });
       }
     );
   } catch (error) {

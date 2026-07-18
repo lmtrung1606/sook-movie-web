@@ -1,9 +1,5 @@
-import Blacklist from '../models/Blacklist';
 import User from '../models/User';
-
-// Cache blacklist public (TTL 5 phút) — tái dùng logic giống adminController
-let publicBlacklistCache: { data: any; expiry: number } | null = null;
-const BLACKLIST_CACHE_TTL_MS = 5 * 60 * 1000;
+import { getGlobalBlacklist } from '../services/blacklistService';
 
 // Lấy danh sách phòng Public đang hoạt động, lọc theo blacklist của user
 export const getPublicRooms = async (req, res) => {
@@ -13,22 +9,10 @@ export const getPublicRooms = async (req, res) => {
     let rooms: any[] = io.getPublicRooms ? io.getPublicRooms(search) : [];
 
     // --- Lấy Global Blacklist (cached) ---
-    const now = Date.now();
-    if (!publicBlacklistCache || now >= publicBlacklistCache.expiry) {
-      const all = await Blacklist.find({}, 'type slug').lean();
-      publicBlacklistCache = {
-        data: {
-          movieSlugs:    all.filter(i => i.type === 'movie').map(i => i.slug),
-          categorySlugs: all.filter(i => i.type === 'category').map(i => i.slug),
-          countrySlugs:  all.filter(i => i.type === 'country').map(i => i.slug),
-        },
-        expiry: now + BLACKLIST_CACHE_TTL_MS,
-      };
-    }
-
-    let movieSlugs    = [...publicBlacklistCache.data.movieSlugs];
-    let categorySlugs = [...publicBlacklistCache.data.categorySlugs];
-    let countrySlugs  = [...publicBlacklistCache.data.countrySlugs];
+    const globalBlacklist = await getGlobalBlacklist();
+    let movieSlugs    = [...globalBlacklist.movieSlugs];
+    let categorySlugs = [...globalBlacklist.categorySlugs];
+    let countrySlugs  = [...globalBlacklist.countrySlugs];
 
     // --- Merge Personal Blacklist của user (nếu có) ---
     const userId = req.headers['x-user-id'];
@@ -61,3 +45,4 @@ export const getPublicRooms = async (req, res) => {
     res.status(500).json({ message: 'Lỗi server' });
   }
 };
+

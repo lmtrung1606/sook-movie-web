@@ -1,4 +1,5 @@
 import { isEnabled, getState } from '../middleware/maintenanceState';
+import { isBlacklistedGlobally, isBlacklistedPersonally } from '../services/blacklistService';
 
 // Lưu trữ trạng thái tất cả phòng đang hoạt động (in-memory)
 const activeRooms: Record<string, any> = {};
@@ -127,7 +128,7 @@ export default (io) => {
     }
 
     // === JOIN ROOM ===
-    socket.on('join-room', (data, callback) => {
+    socket.on('join-room', async (data, callback) => {
       // Chặn tham gia phòng khi đang bảo trì
       if (isEnabled()) {
         if (callback) callback({ success: false, message: 'Hệ thống đang bảo trì, không thể tham gia phòng.' });
@@ -135,6 +136,34 @@ export default (io) => {
       }
 
       const { roomId, password, username, displayName, avatarUrl, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword } = data;
+
+      // --- BLACKLIST CHECK ---
+      let targetMovieSlug = movieSlug;
+      let targetCategories = movieCategories || [];
+      let targetCountry = movieCountry || [];
+
+      if (activeRooms[roomId]) {
+         targetMovieSlug = activeRooms[roomId].movieSlug;
+         targetCategories = activeRooms[roomId].movieCategories;
+         targetCountry = activeRooms[roomId].movieCountry;
+      }
+
+      if (targetMovieSlug) {
+        const isBlockedGlobally = await isBlacklistedGlobally(targetMovieSlug, targetCategories, targetCountry);
+        if (isBlockedGlobally) {
+            if (callback) callback({ success: false, message: 'Phim này đã bị cấm trên toàn hệ thống!' });
+            return;
+        }
+
+        if (username) {
+            const isBlockedPersonally = await isBlacklistedPersonally(username, targetMovieSlug, targetCategories, targetCountry);
+            if (isBlockedPersonally) {
+                if (callback) callback({ success: false, message: 'Bạn đã đưa phim này vào danh sách đen cá nhân!' });
+                return;
+            }
+        }
+      }
+      // ------------------------
 
       // Đảm bảo mỗi user (đã đăng nhập) chỉ có 1 kết nối duy nhất ở bất kỳ phòng nào
       if (username) {
@@ -240,11 +269,28 @@ export default (io) => {
     });
 
     // === JOIN SOLO WATCH ===
-    socket.on('join-solo-watch', (movieSlug) => {
+    socket.on('join-solo-watch', async (movieSlug, callback) => {
+      if (movieSlug) {
+        const isBlockedGlobally = await isBlacklistedGlobally(movieSlug);
+        if (isBlockedGlobally) {
+            if (callback) callback({ success: false, message: 'Phim này đã bị cấm trên toàn hệ thống!' });
+            return;
+        }
+
+        if (socket.username) {
+            const isBlockedPersonally = await isBlacklistedPersonally(socket.username, movieSlug);
+            if (isBlockedPersonally) {
+                if (callback) callback({ success: false, message: 'Bạn đã đưa phim này vào danh sách đen cá nhân!' });
+                return;
+            }
+        }
+      }
+
       soloWatchers[socket.id] = {
         movieSlug: movieSlug
       };
       console.log(`👁️ User ${socket.id} đang xem solo phim ${movieSlug}`);
+      if (callback) callback({ success: true });
     });
 
     // === PLAY (Tất cả đều được Play) ===

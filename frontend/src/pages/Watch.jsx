@@ -134,10 +134,14 @@ const Watch = () => {
     };
     fetchMovie();
 
-    // Kết nối socket để báo cho admin biết có người đang xem solo
+    // Kết nối socket để báo cho admin biết có người đang xem solo và check blacklist
     socket.connect();
-    socket.emit('join-solo-watch', slug);
-
+    socket.emit('join-solo-watch', slug, (res) => {
+      if (!res?.success) {
+        alert(res?.message || 'Phim này đã bị cấm.');
+        navigate('/');
+      }
+    });
     return () => {
       // Disconnect socket khi rời khỏi trang Watch
       socket.disconnect();

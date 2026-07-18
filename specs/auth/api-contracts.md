@@ -1,0 +1,50 @@
+# Hợp đồng API Module Auth (Auth API Contracts)
+
+## Endpoints Công khai (Public Endpoints)
+
+### `POST /api/auth/register`
+*   **Request:** `{ "username": "...", "password": "..." }`
+*   **Response (201):** `{ "message": "Đăng ký thành công!" }`
+*   **Response (400):** `{ "message": "Tài khoản đã tồn tại" }`
+
+### `POST /api/auth/login`
+*   **Request:** `{ "username": "...", "password": "...", "rememberMe": boolean }`
+*   **Response (200):** `{ "user": { ... }, "token": "jwt_string" }` (Đồng thời set cookie `token` dạng HttpOnly).
+
+### `POST /api/auth/logout`
+*   **Response (200):** `{ "message": "Đăng xuất thành công" }` (Xóa cookie `token`).
+
+## Endpoints Được bảo vệ (Protected Endpoints)
+(Yêu cầu header `Authorization` hợp lệ hoặc cookie `token`).
+
+### `GET /api/auth/me`
+*   **Response (200):**
+    ```json
+    {
+      "id": "string",
+      "username": "string",
+      "displayName": "string",
+      "avatarUrl": "string",
+      "favorites": [],
+      "watchHistory": [],
+      "personalBlacklist": {
+        "movieSlugs": [],
+        "categorySlugs": [],
+        "countrySlugs": []
+      }
+    }
+    ```
+
+### `POST /api/auth/history`
+Đồng bộ lịch sử xem phim của người dùng (giới hạn tối đa 50 mục).
+*   **Request:**
+    ```json
+    {
+      "slug": "string",
+      "name": "string",
+      "thumb_url": "string",
+      "episodeIndex": 0,
+      "time": 120
+    }
+    ```
+*   **Response (200):** `{ "message": "History synced", "watchHistory": [...] }`
