@@ -174,11 +174,13 @@ export const syncHistory = async (req, res) => {
 export const removeHistory = async (req, res) => {
   try {
     const { slug } = req.params;
-    const user = await User.findById(req.user.id);
-    if (!user) return res.status(404).json({ message: 'User not found' });
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { $pull: { watchHistory: { slug } } },
+      { new: true }
+    );
 
-    user.watchHistory = user.watchHistory.filter((h: any) => h.slug !== slug);
-    await user.save();
+    if (!user) return res.status(404).json({ message: 'User not found' });
     
     res.json({ message: 'History removed', watchHistory: user.watchHistory });
   } catch (error) {
