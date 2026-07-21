@@ -35,10 +35,15 @@ const allowedOrigins = [
   process.env.FRONTEND_URL
 ].filter(Boolean) as string[];
 
+const isVercelOrigin = (origin: string) => {
+  return origin.endsWith('.vercel.app');
+};
+
 const verifyOrigin = (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
-  if (!origin || allowedOrigins.includes(origin) || isLocalOrigin(origin)) {
+  if (!origin || allowedOrigins.includes(origin) || isLocalOrigin(origin) || isVercelOrigin(origin)) {
     callback(null, true);
   } else {
+    console.error(`Blocked origin by CORS: ${origin}`);
     callback(new Error('Not allowed by CORS'));
   }
 };
