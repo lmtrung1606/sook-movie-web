@@ -7,6 +7,7 @@ import MovieCarousel from '../components/MovieCarousel';
 import SidebarLeaderboard from '../components/SidebarLeaderboard';
 import SEO from '../components/SEO';
 import toast from 'react-hot-toast';
+import { getMovieRating } from '../utils/ratingHelper';
 // import AIChatWidget from '../components/AIChatWidget'; // Tạm ẩn chờ nạp tiền API
 
 // Helpers cho cache blacklist localStorage (TTL 5 phút)
@@ -524,12 +525,7 @@ const Home = () => {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 mb-12">
               {filteredMovies.map((movie) => {
                 const isFav = user?.favorites?.some(f => f.slug === movie.slug);
-                const score = (movie.tmdb?.vote_average && Number(movie.tmdb.vote_average) > 0) 
-                  ? movie.tmdb.vote_average 
-                  : (movie.imdb?.vote_average && Number(movie.imdb.vote_average) > 0) 
-                    ? movie.imdb.vote_average 
-                    : (movie.vote_average || movie.imdbRating || movie.rating);
-                const imdbRating = score && !isNaN(score) && Number(score) > 0 ? Number(score).toFixed(1) : null;
+                const imdbRating = getMovieRating(movie);
 
                 return (
                   <div

@@ -6,6 +6,7 @@ import Hls from 'hls.js';
 import socket from '../services/socket';
 import { AuthContext } from '../context/AuthContext';
 import SEO from '../components/SEO';
+import { saveOmdbRatingToCache } from '../utils/ratingHelper';
 
 window.Hls = Hls;
 
@@ -157,6 +158,9 @@ const Watch = () => {
         const res = await axios.get(`https://www.omdbapi.com/?apikey=b6003d8a&t=${encodeURIComponent(query)}`);
         if (res.data && res.data.Response === "True") {
           setOmdbData(res.data);
+          if (res.data.imdbRating && res.data.imdbRating !== 'N/A') {
+            saveOmdbRatingToCache(movie.slug, res.data.imdbRating);
+          }
         }
       } catch (e) {
         console.error('Failed to fetch OMDB data', e);
