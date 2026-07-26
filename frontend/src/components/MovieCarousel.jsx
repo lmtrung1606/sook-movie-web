@@ -62,6 +62,8 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
             const isFirst = index === 0;
             const isLast = index === movies.length - 1;
             const popupPosClass = isFirst ? 'left-0 translate-x-0' : isLast ? 'right-0 left-auto translate-x-0' : 'left-1/2 -translate-x-1/2';
+            const score = movie.imdb?.vote_average || movie.tmdb?.vote_average || movie.vote_average || movie.imdbRating || movie.rating;
+            const imdbRating = score && !isNaN(score) && Number(score) > 0 ? Number(score).toFixed(1) : null;
 
             return (
               <div 
@@ -203,9 +205,11 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
 
                     {/* Badges Row */}
                     <div className="flex items-center gap-1.5 text-xs font-bold flex-wrap mt-1">
-                      <span className="border border-[#ffcc4d] text-[#ffcc4d] px-1.5 py-0.5 rounded">
-                        IMDb 8.5
-                      </span>
+                      {imdbRating && (
+                        <span className="border border-[#ffcc4d] text-[#ffcc4d] px-1.5 py-0.5 rounded">
+                          IMDb {imdbRating}
+                        </span>
+                      )}
                       <span className="bg-white text-black px-1.5 py-0.5 rounded font-extrabold">
                         {movie.quality || 'HD'}
                       </span>

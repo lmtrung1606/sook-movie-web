@@ -524,6 +524,9 @@ const Home = () => {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 mb-12">
               {filteredMovies.map((movie) => {
                 const isFav = user?.favorites?.some(f => f.slug === movie.slug);
+                const score = movie.imdb?.vote_average || movie.tmdb?.vote_average || movie.vote_average || movie.imdbRating || movie.rating;
+                const imdbRating = score && !isNaN(score) && Number(score) > 0 ? Number(score).toFixed(1) : null;
+
                 return (
                   <div
                     key={movie._id}
@@ -623,9 +626,11 @@ const Home = () => {
 
                         {/* Badges Row */}
                         <div className="flex items-center gap-1.5 text-xs font-bold flex-wrap mt-1">
-                          <span className="border border-[#ffcc4d] text-[#ffcc4d] px-2 py-0.5 rounded">
-                            IMDb 8.5
-                          </span>
+                          {imdbRating && (
+                            <span className="border border-[#ffcc4d] text-[#ffcc4d] px-2 py-0.5 rounded">
+                              IMDb {imdbRating}
+                            </span>
+                          )}
                           <span className="bg-white text-black px-2 py-0.5 rounded font-extrabold">
                             {movie.quality || 'HD'}
                           </span>

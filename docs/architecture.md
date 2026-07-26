@@ -34,7 +34,7 @@ sook-movie-web/
     *   Khi hover, hiển thị card xem trước mở rộng (`w-[270px] - w-[320px]`, `z-50`, hiệu ứng `scale-95 group-hover:scale-100 opacity-100`).
     *   Bao gồm: Ảnh banner 16:9 phía trên với gradient làm mờ, Tên tiếng Việt và Tên gốc chữ vàng accent (`#ffcc4d`).
     *   **3 Nút Thao Tác:** `[ ▶ Xem ngay ]` (vàng nổi bật), `[ ♥ Thích ]` (viền mờ, tích hợp favorite context & toast), `[ ℹ Chi tiết ]` (viền mờ).
-    *   Badge chỉ số IMDb (`IMDb 8.5`), chất lượng (`HD`), năm sản xuất, số tập, và thể loại phân tách bằng dấu chấm (`•`).
+    *   Badge chỉ số IMDb (thu thập động từ API `imdb.vote_average` / `tmdb.vote_average` / `imdbRating`, ẩn hoàn toàn nếu không có điểm IMDb), chất lượng (`HD`), năm sản xuất, số tập, và thể loại phân tách bằng dấu chấm (`•`).
     *   **Định vị Thông minh (Smart Edge-Alignment):** Tự động căn lề trái `left-0` cho item đầu tiên, căn lề phải `right-0` cho item cuối cùng, và căn giữa `left-1/2 -translate-x-1/2` cho các item giữa để chống tràn viền màn hình (clipping/overflow).
 
 ## Phong cách Kiến trúc
