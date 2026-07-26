@@ -62,7 +62,11 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
             const isFirst = index === 0;
             const isLast = index === movies.length - 1;
             const popupPosClass = isFirst ? 'left-0 translate-x-0' : isLast ? 'right-0 left-auto translate-x-0' : 'left-1/2 -translate-x-1/2';
-            const score = movie.imdb?.vote_average || movie.tmdb?.vote_average || movie.vote_average || movie.imdbRating || movie.rating;
+            const score = (movie.tmdb?.vote_average && Number(movie.tmdb.vote_average) > 0) 
+              ? movie.tmdb.vote_average 
+              : (movie.imdb?.vote_average && Number(movie.imdb.vote_average) > 0) 
+                ? movie.imdb.vote_average 
+                : (movie.vote_average || movie.imdbRating || movie.rating);
             const imdbRating = score && !isNaN(score) && Number(score) > 0 ? Number(score).toFixed(1) : null;
 
             return (
