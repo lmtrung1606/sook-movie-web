@@ -124,7 +124,7 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
                 </div>
 
                 {/* Expanded Hover Preview Card Popup (Image 2) */}
-                <div className={`absolute -top-6 ${popupPosClass} w-[270px] sm:w-[300px] max-w-[85vw] z-50 opacity-0 pointer-events-none group-hover/item:opacity-100 group-hover/item:pointer-events-auto transition-all duration-300 ease-out transform scale-95 group-hover/item:scale-100 bg-[#191d29] rounded-2xl shadow-2xl border border-gray-700/80 overflow-hidden`}>
+                <div className={`absolute -top-6 ${popupPosClass} w-[285px] sm:w-[315px] max-w-[85vw] z-50 opacity-0 pointer-events-none group-hover/item:opacity-100 group-hover/item:pointer-events-auto transition-all duration-300 ease-out transform scale-95 group-hover/item:scale-100 bg-[#191d29] rounded-2xl shadow-2xl border border-gray-700/80 overflow-hidden`}>
                   {/* Top Backdrop Image */}
                   <div className="aspect-[16/9] w-full relative bg-gray-900 overflow-hidden">
                     <img
@@ -173,7 +173,7 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
                           e.stopPropagation();
                           navigate(`/watch/${movie.slug}`);
                         }}
-                        className="flex-1 bg-[#ffcc4d] hover:bg-[#e6b83b] text-black font-bold text-xs py-2 px-2 rounded-lg flex items-center justify-center gap-1 shadow transition-transform active:scale-95 cursor-pointer whitespace-nowrap min-w-0"
+                        className="flex-[1.25] bg-[#ffcc4d] hover:bg-[#e6b83b] text-black font-bold text-xs py-2 px-2.5 rounded-lg flex items-center justify-center gap-1 shadow transition-transform active:scale-95 cursor-pointer whitespace-nowrap min-w-0"
                       >
                         <svg className="w-3.5 h-3.5 fill-black flex-shrink-0" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
                         <span>Xem ngay</span>

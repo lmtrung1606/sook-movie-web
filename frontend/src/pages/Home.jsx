@@ -561,7 +561,7 @@ const Home = () => {
                     </div>
 
                     {/* Expanded Hover Preview Card Popup (Image 2) */}
-                    <div className="absolute -top-6 left-1/2 -translate-x-1/2 w-[290px] sm:w-[320px] max-w-[90vw] z-50 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-300 ease-out transform scale-95 group-hover:scale-100 bg-[#191d29] rounded-2xl shadow-2xl border border-gray-700/80 overflow-hidden">
+                    <div className="absolute -top-6 left-1/2 -translate-x-1/2 w-[295px] sm:w-[330px] max-w-[90vw] z-50 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-300 ease-out transform scale-95 group-hover:scale-100 bg-[#191d29] rounded-2xl shadow-2xl border border-gray-700/80 overflow-hidden">
                       {/* Top Backdrop Image */}
                       <div className="aspect-[16/9] w-full relative bg-gray-900 overflow-hidden">
                         <img
@@ -594,9 +594,9 @@ const Home = () => {
                               e.stopPropagation();
                               navigate(`/watch/${movie.slug}`);
                             }}
-                            className="flex-1 bg-[#ffcc4d] hover:bg-[#e6b83b] text-black font-bold text-xs sm:text-sm py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 shadow transition-transform active:scale-95 cursor-pointer whitespace-nowrap min-w-0"
+                            className="flex-[1.25] bg-[#ffcc4d] hover:bg-[#e6b83b] text-black font-bold text-xs sm:text-sm py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow transition-transform active:scale-95 cursor-pointer whitespace-nowrap min-w-0"
                           >
-                            <svg className="w-4 h-4 fill-black flex-shrink-0" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                            <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-black flex-shrink-0" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
                             <span>Xem ngay</span>
                           </button>
 
@@ -604,7 +604,7 @@ const Home = () => {
                             onClick={(e) => handleToggleFavorite(e, movie)}
                             className="flex-1 bg-white/10 hover:bg-white/20 border border-gray-600/80 text-white font-semibold text-xs sm:text-sm py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 shadow transition-transform active:scale-95 cursor-pointer whitespace-nowrap min-w-0"
                           >
-                            <svg className={`w-4 h-4 flex-shrink-0 ${isFav ? 'text-red-500 fill-current' : 'text-gray-300'}`} viewBox="0 0 24 24" fill={isFav ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2}>
+                            <svg className={`w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0 ${isFav ? 'text-red-500 fill-current' : 'text-gray-300'}`} viewBox="0 0 24 24" fill={isFav ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2}>
                               <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
                             </svg>
                             <span>{isFav ? 'Đã thích' : 'Thích'}</span>
@@ -617,7 +617,7 @@ const Home = () => {
                             }}
                             className="flex-1 bg-white/10 hover:bg-white/20 border border-gray-600/80 text-white font-semibold text-xs sm:text-sm py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 shadow transition-transform active:scale-95 cursor-pointer whitespace-nowrap min-w-0"
                           >
-                            <svg className="w-4 h-4 text-gray-300 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                            <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-300 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                             <span>Chi tiết</span>
