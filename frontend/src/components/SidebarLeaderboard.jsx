@@ -80,8 +80,18 @@ const SidebarLeaderboard = () => {
             </div>
             
             {/* Info */}
-            <div className="flex flex-col min-w-0">
-              <span className="font-bold text-sm md:text-base text-gray-200 group-hover:text-white line-clamp-2 leading-snug">{movie.name}</span>
+            <div className="flex flex-col min-w-0 relative">
+              <span 
+                title={movie.name} 
+                className="font-bold text-sm md:text-base text-gray-200 group-hover:text-white truncate leading-snug"
+              >
+                {movie.name}
+              </span>
+              {/* Floating full name tooltip on item hover */}
+              <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1 opacity-0 pointer-events-none group-hover:opacity-100 transition-all duration-200 z-50 w-max max-w-[220px] bg-[#1f1f1f] text-white text-xs font-semibold p-2.5 rounded-lg shadow-2xl border border-gray-700 text-center whitespace-normal break-words">
+                {movie.name}
+                <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-[#1f1f1f]"></div>
+              </div>
               <span className="text-xs text-gray-500 line-clamp-1 mt-1">{movie.origin_name || ''}</span>
               <div className="flex items-center gap-2 mt-1.5">
                 <span className="text-[10px] md:text-xs text-[#46d369] font-bold border border-[#46d369]/30 bg-[#46d369]/10 px-1 rounded">{movie.quality || 'HD'}</span>

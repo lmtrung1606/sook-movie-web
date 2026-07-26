@@ -17,14 +17,25 @@ sook-movie-web/
 │   ├── socket/         # Xử lý sự kiện Socket.io
 │   └── server.ts       # Điểm vào (Entry point) của ứng dụng
 └── frontend/           # Vite React Application
-    ├── src/
-    │   ├── components/ # Các UI components dùng chung
-    │   ├── context/    # React Context (Quản lý State)
-    │   ├── pages/      # Components ở cấp độ route (Trang)
-    │   ├── services/   # Hàm bọc (wrappers) gọi API
-    │   └── utils/      # Các hàm hỗ trợ (helpers)
-    └── public/         # Tài nguyên tĩnh (Static assets)
+     ├── src/
+     │   ├── components/ # Các UI components dùng chung (MovieCarousel, SidebarLeaderboard, etc.)
+     │   ├── context/    # React Context (Quản lý AuthContext, State)
+     │   ├── pages/      # Components ở cấp độ route (Home, Filter, Room, etc.)
+     │   ├── services/   # Hàm bọc (wrappers) gọi API
+     │   └── utils/      # Các hàm hỗ trợ (helpers)
+     └── public/         # Tài nguyên tĩnh (Static assets)
 ```
+
+## Giao diện & Hệ thống Movie Card UI
+*   **Chế độ Thường (Normal Card View):**
+    *   Poster tỷ lệ 2:3 với góc bo rounded (`rounded-xl`), hiển thị badge ngôn ngữ/phụ đề (`P.Đề`/`Vietsub`) ở chính giữa cạnh dưới.
+    *   Nội dung phía dưới poster: Dòng 1 chứa Tên tiếng Việt (chữ trắng đậm, cắt 1 dòng với `truncate` & tooltip `title`), Dòng 2 chứa Tên tiếng Anh / Tên gốc (chữ xám `text-gray-400`, cắt 1 dòng).
+*   **Chế độ Hover Preview Card (Netflix / VieON Popover):**
+    *   Khi hover, hiển thị card xem trước mở rộng (`w-[270px] - w-[320px]`, `z-50`, hiệu ứng `scale-95 group-hover:scale-100 opacity-100`).
+    *   Bao gồm: Ảnh banner 16:9 phía trên với gradient làm mờ, Tên tiếng Việt và Tên gốc chữ vàng accent (`#ffcc4d`).
+    *   **3 Nút Thao Tác:** `[ ▶ Xem ngay ]` (vàng nổi bật), `[ ♥ Thích ]` (viền mờ, tích hợp favorite context & toast), `[ ℹ Chi tiết ]` (viền mờ).
+    *   Badge chỉ số IMDb (`IMDb 8.5`), chất lượng (`HD`), năm sản xuất, số tập, và thể loại phân tách bằng dấu chấm (`•`).
+    *   **Định vị Thông minh (Smart Edge-Alignment):** Tự động căn lề trái `left-0` cho item đầu tiên, căn lề phải `right-0` cho item cuối cùng, và căn giữa `left-1/2 -translate-x-1/2` cho các item giữa để chống tràn viền màn hình (clipping/overflow).
 
 ## Phong cách Kiến trúc
 Ứng dụng sử dụng kiến trúc **Client-Server**.
