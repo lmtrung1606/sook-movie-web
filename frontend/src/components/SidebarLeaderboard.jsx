@@ -87,8 +87,8 @@ const SidebarLeaderboard = () => {
               >
                 {movie.name}
               </span>
-              {/* Floating full name tooltip on item hover */}
-              <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1 opacity-0 pointer-events-none group-hover:opacity-100 transition-all duration-200 z-50 w-max max-w-[220px] bg-[#1f1f1f] text-white text-xs font-semibold p-2.5 rounded-lg shadow-2xl border border-gray-700 text-center whitespace-normal break-words">
+              {/* Floating full name tooltip on item hover (Desktop Only) */}
+              <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1 opacity-0 pointer-events-none md:group-hover:opacity-100 transition-all duration-200 z-50 w-max max-w-[220px] bg-[#1f1f1f] text-white text-xs font-semibold p-2.5 rounded-lg shadow-2xl border border-gray-700 text-center whitespace-normal break-words hidden md:block">
                 {movie.name}
                 <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-[#1f1f1f]"></div>
               </div>

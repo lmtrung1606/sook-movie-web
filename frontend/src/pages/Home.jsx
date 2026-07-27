@@ -534,11 +534,12 @@ const Home = () => {
                     onClick={() => navigate(`/movie/${movie.slug}`)}
                   >
                     {/* Normal Card View (Image 1) */}
-                    <div className="aspect-[2/3] w-full bg-gray-800 relative rounded-xl overflow-hidden shadow-md group-hover:shadow-2xl transition-shadow">
+                    <div className="aspect-[2/3] w-full bg-gray-800 relative rounded-xl overflow-hidden shadow-md group-hover:shadow-2xl transition-shadow select-none">
                       <img
                         src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`}
                         alt={movie.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        draggable="false"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 pointer-events-none select-none"
                         onError={(e) => { e.target.src = 'https://via.placeholder.com/200x300?text=No+Image' }}
                       />
                       {/* Bottom Badge like P.Đề / Vietsub */}
@@ -560,14 +561,15 @@ const Home = () => {
                       </span>
                     </div>
 
-                    {/* Expanded Hover Preview Card Popup (Image 2) */}
-                    <div className="absolute -top-6 left-1/2 -translate-x-1/2 w-[295px] sm:w-[330px] max-w-[90vw] z-50 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-300 ease-out transform scale-95 group-hover:scale-100 bg-[#191d29] rounded-2xl shadow-2xl border border-gray-700/80 overflow-hidden">
+                    {/* Expanded Hover Preview Card Popup (Desktop Only) */}
+                    <div className="absolute -top-6 left-1/2 -translate-x-1/2 w-[295px] sm:w-[330px] max-w-[90vw] z-50 opacity-0 pointer-events-none md:group-hover:opacity-100 md:group-hover:pointer-events-auto transition-all duration-300 ease-out transform scale-95 md:group-hover:scale-100 bg-[#191d29] rounded-2xl shadow-2xl border border-gray-700/80 overflow-hidden hidden md:block">
                       {/* Top Backdrop Image */}
                       <div className="aspect-[16/9] w-full relative bg-gray-900 overflow-hidden">
                         <img
                           src={`https://img.ophim.live/uploads/movies/${movie.poster_url || movie.thumb_url}`}
                           alt={movie.name}
-                          className="w-full h-full object-cover"
+                          draggable="false"
+                          className="w-full h-full object-cover pointer-events-none select-none"
                           onError={(e) => { e.target.src = `https://img.ophim.live/uploads/movies/${movie.thumb_url}` }}
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-[#191d29] via-[#191d29]/30 to-transparent"></div>

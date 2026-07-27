@@ -1,4 +1,4 @@
-import React, { useRef, useContext } from 'react';
+import React, { useRef, useState, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import toast from 'react-hot-toast';
@@ -8,6 +8,37 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
   const scrollRef = useRef(null);
   const navigate = useNavigate();
   const { user, toggleFavorite } = useContext(AuthContext);
+
+  // Mouse drag-to-scroll state
+  const [isMouseDown, setIsMouseDown] = useState(false);
+  const [startX, setStartX] = useState(0);
+  const [scrollLeftPos, setScrollLeftPos] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const handleMouseDown = (e) => {
+    if (e.button !== 0 || !scrollRef.current) return;
+    setIsMouseDown(true);
+    setIsDragging(false);
+    setStartX(e.pageX - scrollRef.current.offsetLeft);
+    setScrollLeftPos(scrollRef.current.scrollLeft);
+  };
+
+  const handleMouseMove = (e) => {
+    if (!isMouseDown || !scrollRef.current) return;
+    const x = e.pageX - scrollRef.current.offsetLeft;
+    const walk = (x - startX) * 1.5;
+    if (Math.abs(x - startX) > 5) {
+      setIsDragging(true);
+      scrollRef.current.scrollLeft = scrollLeftPos - walk;
+    }
+  };
+
+  const handleMouseUpOrLeave = () => {
+    setIsMouseDown(false);
+    if (isDragging) {
+      setTimeout(() => setIsDragging(false), 80);
+    }
+  };
 
   const handleToggleFavorite = async (e, movie) => {
     e.stopPropagation();
@@ -39,14 +70,14 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
   };
 
   return (
-    <div className="mb-8 relative group">
-      <h3 className="text-xl md:text-2xl font-bold mb-4 px-4 md:px-6 text-gray-100">{title}</h3>
+    <div className="mb-6 md:mb-8 relative group select-none">
+      <h3 className="text-lg sm:text-xl md:text-2xl font-bold mb-2 md:mb-3 px-4 md:px-6 text-gray-100 relative z-10">{title}</h3>
       
       <div className="relative">
         {/* Left Scroll Button */}
         <button 
           onClick={() => scroll('left')}
-          className="absolute left-0 top-0 bottom-6 z-40 w-10 md:w-12 text-white hover:text-[#E50914] opacity-0 group-hover:opacity-100 transition-all duration-300 hidden md:flex items-center justify-center cursor-pointer"
+          className="absolute left-0 top-0 bottom-4 z-40 w-10 md:w-12 text-white hover:text-[#E50914] opacity-0 group-hover:opacity-100 transition-all duration-300 hidden md:flex items-center justify-center cursor-pointer"
         >
           <svg className="w-10 h-10 transition-transform hover:scale-125 drop-shadow-2xl" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
@@ -55,8 +86,12 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
         
         <div 
           ref={scrollRef}
-          className="flex gap-3 md:gap-4 overflow-x-auto px-6 md:px-8 pt-8 pb-10 -mt-8 -mb-4 scrollbar-hide snap-x"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUpOrLeave}
+          onMouseLeave={handleMouseUpOrLeave}
+          className={`flex gap-3 md:gap-4 overflow-x-auto px-4 md:px-6 pt-1 pb-4 scrollbar-hide snap-x select-none ${isMouseDown ? 'cursor-grabbing' : 'cursor-grab'}`}
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', touchAction: 'pan-y' }}
         >
           {movies.map((movie, index) => {
             const isFav = user?.favorites?.some(f => f.slug === movie.slug);
@@ -68,10 +103,16 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
             return (
               <div 
                 key={movie._id || movie.slug} 
-                className="flex-none w-[140px] sm:w-[160px] md:w-[180px] lg:w-[200px] cursor-pointer group/item flex flex-col snap-start relative"
-                onClick={() => navigate(isContinueWatching ? `/watch/${movie.slug}` : `/movie/${movie.slug}`)}
+                className="flex-none w-[140px] sm:w-[160px] md:w-[180px] lg:w-[200px] cursor-pointer group/item flex flex-col snap-start relative select-none"
+                onClick={(e) => {
+                  if (isDragging) {
+                    e.preventDefault();
+                    return;
+                  }
+                  navigate(isContinueWatching ? `/watch/${movie.slug}` : `/movie/${movie.slug}`);
+                }}
               >
-                {/* Normal Card View (Image 1) */}
+                {/* Normal Card View */}
                 <div className="aspect-[2/3] w-full bg-gray-800 relative rounded-xl overflow-hidden shadow-md group-hover/item:shadow-2xl transition-shadow">
                   {onRemoveItem && (
                     <button
@@ -91,7 +132,8 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
                   <img 
                     src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`} 
                     alt={movie.name} 
-                    className="w-full h-full object-cover group-hover/item:scale-105 transition-transform duration-300"
+                    draggable="false"
+                    className="w-full h-full object-cover group-hover/item:scale-105 transition-transform duration-300 pointer-events-none select-none"
                     onError={(e) => { e.target.src = 'https://via.placeholder.com/200x300?text=No+Image' }}
                   />
 
@@ -123,14 +165,15 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
                   </span>
                 </div>
 
-                {/* Expanded Hover Preview Card Popup (Image 2) */}
-                <div className={`absolute -top-6 ${popupPosClass} w-[285px] sm:w-[315px] max-w-[85vw] z-50 opacity-0 pointer-events-none group-hover/item:opacity-100 group-hover/item:pointer-events-auto transition-all duration-300 ease-out transform scale-95 group-hover/item:scale-100 bg-[#191d29] rounded-2xl shadow-2xl border border-gray-700/80 overflow-hidden`}>
+                {/* Expanded Hover Preview Card Popup (Desktop Only) */}
+                <div className={`absolute -top-6 ${popupPosClass} w-[285px] sm:w-[315px] max-w-[85vw] z-50 opacity-0 pointer-events-none md:group-hover/item:opacity-100 md:group-hover/item:pointer-events-auto transition-all duration-300 ease-out transform scale-95 md:group-hover/item:scale-100 bg-[#191d29] rounded-2xl shadow-2xl border border-gray-700/80 overflow-hidden hidden md:block`}>
                   {/* Top Backdrop Image */}
                   <div className="aspect-[16/9] w-full relative bg-gray-900 overflow-hidden">
                     <img
                       src={`https://img.ophim.live/uploads/movies/${movie.poster_url || movie.thumb_url}`}
                       alt={movie.name}
-                      className="w-full h-full object-cover"
+                      draggable="false"
+                      className="w-full h-full object-cover pointer-events-none select-none"
                       onError={(e) => { e.target.src = `https://img.ophim.live/uploads/movies/${movie.thumb_url}` }}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#191d29] via-[#191d29]/30 to-transparent"></div>
@@ -153,7 +196,7 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
                       <div className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-black/60 border border-gray-600 flex items-center justify-center text-gray-300">
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l2 2" />
                         </svg>
                       </div>
                     )}

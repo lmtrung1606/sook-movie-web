@@ -12,6 +12,15 @@ html {
   background-color: #000;
   overscroll-behavior-y: none;
 }
+/* Prevent native image dragging and text selection on posters */
+img {
+  -webkit-user-drag: none;
+  -khtml-user-drag: none;
+  -moz-user-drag: none;
+  -o-user-drag: none;
+  user-drag: none;
+}
+
 body {
   background-color: #141414;
 }
