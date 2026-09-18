@@ -248,7 +248,7 @@ export const searchMovieSuggest = async (req, res) => {
   try {
     const { keyword } = req.query;
     const response = await axios.get(
-      `https://ophim1.com/v1/api/tim-kiem?keyword=${encodeURIComponent(String(keyword))}&limit=8`,
+      `https://phimapi.com/v1/api/tim-kiem?keyword=${encodeURIComponent(String(keyword))}&limit=8`,
       { timeout: 5000 }
     );
     const items = response.data?.data?.items || [];

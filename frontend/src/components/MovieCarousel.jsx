@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { getMovieRating } from '../utils/ratingHelper';
+import { getMovieImageUrl } from '../utils/imageHelper';
 
 const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
   const scrollRef = useRef(null);
@@ -130,7 +131,7 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
                   )}
 
                   <img 
-                    src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`} 
+                    src={getMovieImageUrl(movie.thumb_url)} 
                     alt={movie.name} 
                     draggable="false"
                     className="w-full h-full object-cover group-hover/item:scale-105 transition-transform duration-300 pointer-events-none select-none"
@@ -170,11 +171,11 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
                   {/* Top Backdrop Image */}
                   <div className="aspect-[16/9] w-full relative bg-gray-900 overflow-hidden">
                     <img
-                      src={`https://img.ophim.live/uploads/movies/${movie.poster_url || movie.thumb_url}`}
+                      src={getMovieImageUrl(movie.poster_url || movie.thumb_url)}
                       alt={movie.name}
                       draggable="false"
                       className="w-full h-full object-cover pointer-events-none select-none"
-                      onError={(e) => { e.target.src = `https://img.ophim.live/uploads/movies/${movie.thumb_url}` }}
+                      onError={(e) => { e.target.src = getMovieImageUrl(movie.thumb_url); }}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#191d29] via-[#191d29]/30 to-transparent"></div>
 

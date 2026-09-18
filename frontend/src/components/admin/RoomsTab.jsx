@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import apiClient from '../../utils/apiClient';
 import { toast } from 'react-hot-toast';
+import { getMovieImageUrl } from '../../utils/imageHelper';
 
 const RoomsTab = ({ handleAuthError, refreshStats, refreshTrigger }) => {
   const [allRooms, setAllRooms] = useState([]);
@@ -72,7 +73,7 @@ const RoomsTab = ({ handleAuthError, refreshStats, refreshTrigger }) => {
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                 <div className="w-20 h-12 rounded-lg bg-[#333] overflow-hidden flex-shrink-0">
                   {room.moviePoster && (
-                    <img src={`https://img.ophim.live/uploads/movies/${room.moviePoster}`} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
+                    <img src={getMovieImageUrl(room.moviePoster)} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
                   )}
                 </div>
                 <div className="flex-1 min-w-0">

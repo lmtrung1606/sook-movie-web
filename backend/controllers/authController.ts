@@ -99,7 +99,7 @@ export const login = async (req, res) => {
 
         res.cookie('token', token, cookieOptions);
 
-        res.json({ user: responseUser, token });
+        res.json({ user: responseUser });
       }
     );
   } catch (error) {

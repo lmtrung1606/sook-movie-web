@@ -7,6 +7,7 @@ import socket from '../services/socket';
 import { AuthContext } from '../context/AuthContext';
 import SEO from '../components/SEO';
 import { saveOmdbRatingToCache } from '../utils/ratingHelper';
+import { getMovieImageUrl } from '../utils/imageHelper';
 
 window.Hls = Hls;
 
@@ -60,7 +61,7 @@ const Watch = () => {
           } catch {}
         }
 
-        const res = await axios.get(`https://ophim1.com/v1/api/phim/${slug}`);
+        const res = await axios.get(`https://phimapi.com/v1/api/phim/${slug}`);
         const item = res.data.data.item;
 
         // Cần lấy blacklist hiện tại từ biến bl hoặc cache
@@ -343,7 +344,7 @@ const Watch = () => {
       <SEO
         title={`Đang xem ${movie?.name} Tập ${currentEpName}`}
         description={seoDescription}
-        image={`https://img.ophim.live/uploads/movies/${movie?.thumb_url}`}
+        image={getMovieImageUrl(movie?.thumb_url)}
         url={`/watch/${slug}`}
       />
 

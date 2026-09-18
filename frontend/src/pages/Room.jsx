@@ -200,7 +200,7 @@ const Room = () => {
     if (slug) {
       const fetchMovieDetail = async () => {
         try {
-          const res = await axios.get(`https://ophim1.com/v1/api/phim/${slug}`);
+          const res = await axios.get(`https://phimapi.com/v1/api/phim/${slug}`);
           const allServers = res.data.data.item.episodes;
 
           if (!allServers || allServers.length === 0 || !allServers[0].server_data) {
@@ -213,8 +213,8 @@ const Room = () => {
           }
           setLoading(false);
         } catch (err) {
-          console.error('Lỗi fetch phim từ OPhim:', err);
-          setError('Không thể tải dữ liệu phim từ OPhim.');
+          console.error('Lỗi fetch phim:', err);
+          setError('Không thể tải dữ liệu phim.');
           setLoading(false);
         }
       };

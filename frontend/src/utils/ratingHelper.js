@@ -17,7 +17,7 @@ export const getMovieRating = (movie) => {
     }
   }
 
-  // 2. Check movie.imdb.vote_average (official IMDb rating in OPhim metadata)
+  // 2. Check movie.imdb.vote_average (official IMDb rating in KKPhim metadata)
   if (movie.imdb?.vote_average && Number(movie.imdb.vote_average) > 0) {
     return Number(movie.imdb.vote_average).toFixed(1);
   }

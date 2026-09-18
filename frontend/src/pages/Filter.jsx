@@ -6,6 +6,7 @@ import { AuthContext } from '../context/AuthContext';
 import SEO from '../components/SEO';
 import toast from 'react-hot-toast';
 import { getMovieRating } from '../utils/ratingHelper';
+import { getMovieImageUrl } from '../utils/imageHelper';
 
 const BL_CACHE_KEY = 'sook_blacklist_cache';
 
@@ -69,8 +70,8 @@ const Filter = () => {
     const fetchFilters = async () => {
       try {
         const [catRes, countRes] = await Promise.all([
-          axios.get('https://ophim1.com/v1/api/the-loai'),
-          axios.get('https://ophim1.com/v1/api/quoc-gia')
+          axios.get('https://phimapi.com/v1/api/the-loai'),
+          axios.get('https://phimapi.com/v1/api/quoc-gia')
         ]);
         setCategories(catRes.data.data.items || []);
         setCountries(countRes.data.data.items || []);
@@ -109,7 +110,7 @@ const Filter = () => {
         params.append('sortType', currentSortType);
         params.append('page', currentPage);
 
-        const res = await axios.get(`https://ophim1.com/v1/api/danh-sach/phim-moi-cap-nhat?${params.toString()}`);
+        const res = await axios.get(`https://phimapi.com/v1/api/danh-sach/phim-moi-cap-nhat?${params.toString()}`);
         setMovies(res.data.data.items || []);
         const pagination = res.data.data.params?.pagination;
         setTotalPages(pagination ? Math.ceil(pagination.totalItems / pagination.totalItemsPerPage) : 1);
@@ -248,7 +249,7 @@ const Filter = () => {
                   {/* Normal Card View (Image 1) */}
                   <div className="aspect-[2/3] w-full bg-gray-800 relative rounded-xl overflow-hidden shadow-md group-hover:shadow-2xl transition-shadow">
                     <img
-                      src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`}
+                      src={getMovieImageUrl(movie.thumb_url)}
                       alt={movie.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       onError={(e) => { e.target.src = 'https://via.placeholder.com/200x300?text=No+Image' }}
@@ -277,10 +278,10 @@ const Filter = () => {
                     {/* Top Backdrop Image */}
                     <div className="aspect-[16/9] w-full relative bg-gray-900 overflow-hidden">
                       <img
-                        src={`https://img.ophim.live/uploads/movies/${movie.poster_url || movie.thumb_url}`}
+                        src={getMovieImageUrl(movie.poster_url || movie.thumb_url)}
                         alt={movie.name}
                         className="w-full h-full object-cover"
-                        onError={(e) => { e.target.src = `https://img.ophim.live/uploads/movies/${movie.thumb_url}` }}
+                        onError={(e) => { e.target.src = getMovieImageUrl(movie.thumb_url); }}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#191d29] via-[#191d29]/30 to-transparent"></div>
                       {/* Mute Button Mock */}

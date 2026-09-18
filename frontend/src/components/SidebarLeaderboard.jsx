@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { getMovieImageUrl } from '../utils/imageHelper';
 
 const SidebarLeaderboard = () => {
   const [topMovies, setTopMovies] = useState([]);
@@ -10,7 +11,7 @@ const SidebarLeaderboard = () => {
   useEffect(() => {
     const fetchTopMovies = async () => {
       try {
-        const res = await axios.get('https://ophim1.com/v1/api/danh-sach/phim-moi-cap-nhat?sortField=view&sortType=desc&limit=10');
+        const res = await axios.get('https://phimapi.com/v1/api/danh-sach/phim-moi-cap-nhat?sortField=view&sortType=desc&limit=10');
         // If API doesn't support limit properly, just slice it
         const movies = res.data.data.items || [];
         setTopMovies(movies.slice(0, 10));
@@ -68,7 +69,7 @@ const SidebarLeaderboard = () => {
             {/* Thumbnail */}
             <div className="w-12 h-16 md:w-14 md:h-20 bg-gray-800 rounded flex-shrink-0 overflow-hidden shadow-lg relative">
                <img 
-                 src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`} 
+                 src={getMovieImageUrl(movie.thumb_url)} 
                  alt={movie.name} 
                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
                  onError={(e) => { e.target.src = 'https://via.placeholder.com/60x80?text=No+Img' }}

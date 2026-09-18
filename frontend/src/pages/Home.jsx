@@ -8,6 +8,7 @@ import SidebarLeaderboard from '../components/SidebarLeaderboard';
 import SEO from '../components/SEO';
 import toast from 'react-hot-toast';
 import { getMovieRating } from '../utils/ratingHelper';
+import { getMovieImageUrl } from '../utils/imageHelper';
 // import AIChatWidget from '../components/AIChatWidget'; // Tạm ẩn chờ nạp tiền API
 
 // Helpers cho cache blacklist localStorage (TTL 5 phút)
@@ -193,8 +194,8 @@ const Home = () => {
     const fetchFilters = async () => {
       try {
         const [catRes, countRes] = await Promise.all([
-          axios.get('https://ophim1.com/v1/api/the-loai'),
-          axios.get('https://ophim1.com/v1/api/quoc-gia')
+          axios.get('https://phimapi.com/v1/api/the-loai'),
+          axios.get('https://phimapi.com/v1/api/quoc-gia')
         ]);
         setCategories(catRes.data.data.items || []);
         setCountries(countRes.data.data.items || []);
@@ -213,13 +214,13 @@ const Home = () => {
         if (currentFilter.type === 'home') {
           // Fetch Netflix-style home rows
           const [trendingRes, moviesRes, seriesRes, animeRes, upcomingRes, tvRes, theaterRes] = await Promise.all([
-            axios.get('https://ophim1.com/v1/api/danh-sach/phim-moi-cap-nhat?sortField=view&sortType=desc'),
-            axios.get('https://ophim1.com/v1/api/danh-sach/phim-le?sortField=modified.time&sortType=desc'),
-            axios.get('https://ophim1.com/v1/api/danh-sach/phim-bo?sortField=view&sortType=desc'),
-            axios.get('https://ophim1.com/v1/api/danh-sach/hoat-hinh?sortField=view&sortType=desc'),
-            axios.get('https://ophim1.com/v1/api/danh-sach/phim-sap-chieu'),
-            axios.get('https://ophim1.com/v1/api/danh-sach/tv-shows'),
-            axios.get('https://ophim1.com/v1/api/danh-sach/phim-chieu-rap')
+            axios.get('https://phimapi.com/v1/api/danh-sach/phim-moi-cap-nhat?sortField=view&sortType=desc'),
+            axios.get('https://phimapi.com/v1/api/danh-sach/phim-le?sortField=modified.time&sortType=desc'),
+            axios.get('https://phimapi.com/v1/api/danh-sach/phim-bo?sortField=view&sortType=desc'),
+            axios.get('https://phimapi.com/v1/api/danh-sach/hoat-hinh?sortField=view&sortType=desc'),
+            axios.get('https://phimapi.com/v1/api/danh-sach/phim-sap-chieu'),
+            axios.get('https://phimapi.com/v1/api/danh-sach/tv-shows'),
+            axios.get('https://phimapi.com/v1/api/danh-sach/phim-chieu-rap')
           ]);
           setHomeData({
             trending: trendingRes.data.data.items || [],
@@ -234,13 +235,13 @@ const Home = () => {
           // Fetch Grid View data
           let endpoint = '';
           if (currentFilter.type === 'danh-sach') {
-            endpoint = `https://ophim1.com/v1/api/danh-sach/${currentFilter.slug}?page=${currentPage}`;
+            endpoint = `https://phimapi.com/v1/api/danh-sach/${currentFilter.slug}?page=${currentPage}`;
           } else if (currentFilter.type === 'tim-kiem') {
-            endpoint = `https://ophim1.com/v1/api/tim-kiem?keyword=${currentFilter.slug}&page=${currentPage}`;
+            endpoint = `https://phimapi.com/v1/api/tim-kiem?keyword=${currentFilter.slug}&page=${currentPage}`;
           } else if (currentFilter.type === 'the-loai') {
-            endpoint = `https://ophim1.com/v1/api/the-loai/${currentFilter.slug}?page=${currentPage}`;
+            endpoint = `https://phimapi.com/v1/api/the-loai/${currentFilter.slug}?page=${currentPage}`;
           } else if (currentFilter.type === 'quoc-gia') {
-            endpoint = `https://ophim1.com/v1/api/quoc-gia/${currentFilter.slug}?page=${currentPage}`;
+            endpoint = `https://phimapi.com/v1/api/quoc-gia/${currentFilter.slug}?page=${currentPage}`;
           }
 
           const res = await axios.get(endpoint);
@@ -267,7 +268,7 @@ const Home = () => {
       if (searchInput.trim().length > 0) {
         setIsSuggesting(true);
         try {
-          const res = await axios.get(`https://ophim1.com/v1/api/tim-kiem?keyword=${searchInput.trim()}&limit=8`);
+          const res = await axios.get(`https://phimapi.com/v1/api/tim-kiem?keyword=${searchInput.trim()}&limit=8`);
           // Lọc suggest theo blacklist
           const filtered = (res.data.data.items || []).filter(isMovieAllowed);
           setSuggestions(filtered.slice(0, 5));
@@ -392,11 +393,11 @@ const Home = () => {
                   suggestions.map(movie => (
                     <div
                       key={movie._id}
-                      onClick={() => createRoom(movie.slug, 'ophim')}
+                      onClick={() => createRoom(movie.slug, 'kkphim')}
                       className="flex items-center gap-3 p-3 hover:bg-gray-800 cursor-pointer border-b border-gray-700 last:border-0 transition-colors"
                     >
                       <img
-                        src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`}
+                        src={getMovieImageUrl(movie.thumb_url)}
                         alt={movie.name}
                         className="w-10 h-14 object-cover rounded shadow-md"
                         onError={(e) => { e.target.src = 'https://via.placeholder.com/40x56?text=No+Image' }}
@@ -443,10 +444,10 @@ const Home = () => {
         <div className="relative w-full h-[70vh] md:h-[85vh] mb-12">
           <div className="absolute inset-0">
             <img
-              src={`https://img.ophim.live/uploads/movies/${featuredMovie.poster_url || featuredMovie.thumb_url}`}
+              src={getMovieImageUrl(featuredMovie.poster_url || featuredMovie.thumb_url)}
               alt={featuredMovie.name}
               className="w-full h-full object-cover opacity-60"
-              onError={(e) => { e.target.src = `https://img.ophim.live/uploads/movies/${featuredMovie.thumb_url}` }}
+              onError={(e) => { e.target.src = getMovieImageUrl(featuredMovie.thumb_url); }}
             />
             {/* Vingette and bottom gradient */}
             <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/40 to-transparent"></div>
@@ -536,7 +537,7 @@ const Home = () => {
                     {/* Normal Card View (Image 1) */}
                     <div className="aspect-[2/3] w-full bg-gray-800 relative rounded-xl overflow-hidden shadow-md group-hover:shadow-2xl transition-shadow select-none">
                       <img
-                        src={`https://img.ophim.live/uploads/movies/${movie.thumb_url}`}
+                        src={getMovieImageUrl(movie.thumb_url)}
                         alt={movie.name}
                         draggable="false"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 pointer-events-none select-none"
@@ -566,11 +567,11 @@ const Home = () => {
                       {/* Top Backdrop Image */}
                       <div className="aspect-[16/9] w-full relative bg-gray-900 overflow-hidden">
                         <img
-                          src={`https://img.ophim.live/uploads/movies/${movie.poster_url || movie.thumb_url}`}
+                          src={getMovieImageUrl(movie.poster_url || movie.thumb_url)}
                           alt={movie.name}
                           draggable="false"
                           className="w-full h-full object-cover pointer-events-none select-none"
-                          onError={(e) => { e.target.src = `https://img.ophim.live/uploads/movies/${movie.thumb_url}` }}
+                          onError={(e) => { e.target.src = getMovieImageUrl(movie.thumb_url); }}
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-[#191d29] via-[#191d29]/30 to-transparent"></div>
                         {/* Mute Button Mock */}

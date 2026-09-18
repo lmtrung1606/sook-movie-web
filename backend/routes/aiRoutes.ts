@@ -1,5 +1,5 @@
 import express from 'express';
-import { OpenAI } from 'openai';
+// import { OpenAI } from 'openai';
 
 const router = express.Router();
 
@@ -9,6 +9,7 @@ router.post('/chat', async (req, res) => {
       return res.status(500).json({ error: 'Tính năng AI đang bảo trì do chưa cấu hình API Key trên server.' });
     }
 
+    /*
     const openai = new OpenAI({
       apiKey: process.env.OPENAI_API_KEY,
     });
@@ -30,6 +31,9 @@ router.post('/chat', async (req, res) => {
     });
 
     res.json({ response: completion.choices[0].message });
+    */
+
+    return res.status(503).json({ error: 'Tính năng AI tạm thời tắt (OpenAI chưa được bật).' });
   } catch (error: any) {
     console.error('OpenAI API Error:', error.message);
     res.status(500).json({ error: 'Failed to fetch AI response' });

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import apiClient from '../../utils/apiClient';
 import { toast } from 'react-hot-toast';
+import { getMovieImageUrl } from '../../utils/imageHelper';
 
 // ─── Type Badge ───────────────────────────────────────────────────────────────
 const TypeBadge = ({ type }) => {
@@ -38,7 +39,7 @@ const BLRow = ({ name, slug, type, thumb, date, onRemove }) => (
   <div className="flex items-center gap-4 px-5 py-3.5 hover:bg-[#171717] transition-colors group">
     <div className="w-8 h-11 rounded overflow-hidden bg-[#222] flex-shrink-0 flex items-center justify-center text-gray-700">
       {type === 'movie' && thumb
-        ? <img src={`https://img.ophim.live/uploads/movies/${thumb}`} alt="" className="w-full h-full object-cover" onError={e => e.target.style.opacity='0'} />
+        ? <img src={getMovieImageUrl(thumb)} alt="" className="w-full h-full object-cover" onError={e => e.target.style.opacity='0'} />
         : type === 'category'
           ? <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z" /></svg>
           : <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" /></svg>
@@ -109,8 +110,8 @@ const BlacklistTab = ({ handleAuthError, refreshTrigger }) => {
   useEffect(() => {
     if (categories.length) return;
     Promise.all([
-      axios.get('https://ophim1.com/v1/api/the-loai'),
-      axios.get('https://ophim1.com/v1/api/quoc-gia'),
+      axios.get('https://phimapi.com/v1/api/the-loai'),
+      axios.get('https://phimapi.com/v1/api/quoc-gia'),
     ]).then(([c, co]) => { setCategories(c.data.data.items || []); setCountries(co.data.data.items || []); }).catch(() => {});
   }, [categories.length]);
 
@@ -286,7 +287,7 @@ const BlacklistTab = ({ handleAuthError, refreshTrigger }) => {
                     <div className="absolute top-full left-0 right-0 mt-1.5 bg-[#1a1a1a] border border-gray-700/80 rounded-xl shadow-2xl z-50 max-h-[280px] overflow-y-auto">
                       {movieSuggs.map(m => (
                         <div key={m._id} onMouseDown={() => { setMovieSelected(m); setMovieInput(m.name); setShowSugg(false); }} className="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-[#222] border-b border-gray-800/40 last:border-0">
-                          <div className="w-8 h-11 rounded overflow-hidden bg-[#2a2a2a] flex-shrink-0"><img src={`https://img.ophim.live/uploads/movies/${m.thumb_url}`} alt="" className="w-full h-full object-cover" onError={e => e.target.style.opacity='0'}/></div>
+                          <div className="w-8 h-11 rounded overflow-hidden bg-[#2a2a2a] flex-shrink-0"><img src={getMovieImageUrl(m.thumb_url)} alt="" className="w-full h-full object-cover" onError={e => e.target.style.opacity='0'}/></div>
                           <div className="flex-1 min-w-0"><p className="text-white text-sm font-medium line-clamp-1">{m.name}</p><p className="text-gray-500 text-xs">{m.origin_name} - {m.year}</p></div>
                           <span className="text-gray-600 text-[10px] font-mono hidden sm:block">{m.slug}</span>
                         </div>
@@ -296,7 +297,7 @@ const BlacklistTab = ({ handleAuthError, refreshTrigger }) => {
                 </div>
                 {movieSelected && (
                   <div className="mt-2 flex items-center gap-2.5 bg-[#1a1a1a] border border-gray-800/60 rounded-lg px-3 py-2.5">
-                    <div className="w-7 h-10 rounded overflow-hidden bg-[#2a2a2a] flex-shrink-0"><img src={`https://img.ophim.live/uploads/movies/${movieSelected.thumb_url}`} alt="" className="w-full h-full object-cover" onError={e => e.target.style.opacity='0'}/></div>
+                    <div className="w-7 h-10 rounded overflow-hidden bg-[#2a2a2a] flex-shrink-0"><img src={getMovieImageUrl(movieSelected.thumb_url)} alt="" className="w-full h-full object-cover" onError={e => e.target.style.opacity='0'}/></div>
                     <div className="flex-1 min-w-0"><p className="text-white text-xs font-medium line-clamp-1">{movieSelected.name}</p><p className="text-gray-600 text-[10px] font-mono">{movieSelected.slug}</p></div>
                     <svg className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"/></svg>
                   </div>

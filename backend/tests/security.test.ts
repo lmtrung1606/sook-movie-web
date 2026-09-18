@@ -21,7 +21,7 @@ let mongoServer: MongoMemoryServer;
 let app: express.Application;
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await MongoMemoryServer.create({ spawn: { timeout: 60000 } });
   const mongoUri = mongoServer.getUri();
   await mongoose.connect(mongoUri);
 

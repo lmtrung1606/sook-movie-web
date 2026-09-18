@@ -6,6 +6,7 @@ import { AuthContext } from '../context/AuthContext';
 import { toast } from 'react-hot-toast';
 import MovieCarousel from '../components/MovieCarousel';
 import SEO from '../components/SEO';
+import { getMovieImageUrl } from '../utils/imageHelper';
 
 const MovieDetail = () => {
   const { slug } = useParams();
@@ -23,36 +24,42 @@ const MovieDetail = () => {
   useEffect(() => {
     const fetchDetail = async () => {
       try {
-        // Kiểm tra blacklist trước khi render
-        // Luôn fetch từ API để có danh sách mới nhất (merge Personal BL nếu user đã login)
+        // Lấy blacklist để check xem phim/thể loại/quốc gia này có bị chặn không
         let bl = null;
-        const blHeaders = user?.id ? { 'x-user-id': user.id } : {};
-        try {
-          const blRes = await apiClient.get('/api/admin/blacklist/public', { headers: blHeaders });
-          bl = blRes.data;
-          // Cập nhật cache
-          try { localStorage.setItem('sook_blacklist_cache', JSON.stringify({ data: bl, expiry: Date.now() + 5 * 60 * 1000 })); } catch {}
-          // Check if movie slug is directly blacklisted
-          if (bl?.movieSlugs?.includes(slug)) {
-            navigate('/404', { replace: true });
-            return;
-          }
-        } catch {
-          // Lấy từ cache nếu API lỗi
+        const cached = localStorage.getItem('sook_blacklist_cache');
+        if (cached) {
           try {
-            const blRaw = localStorage.getItem('sook_blacklist_cache');
-            if (blRaw) {
-              const blParsed = JSON.parse(blRaw);
-              bl = blParsed.data;
-              if (bl?.movieSlugs?.includes(slug)) {
-                navigate('/404', { replace: true });
-                return;
-              }
+            const parsed = JSON.parse(cached);
+            if (Date.now() < parsed.expiry) bl = parsed.data;
+          } catch {}
+        }
+        if (!bl) {
+          try {
+            const headers = user?.id ? { 'x-user-id': user.id } : {};
+            const blRes = await apiClient.get('/api/admin/blacklist/public', { headers });
+            bl = blRes.data;
+          } catch {}
+        }
+
+        // Kiểm tra chặn theo slug phim trước (nhanh nhất)
+        if (bl && bl.movieSlugs?.includes(slug)) {
+          navigate('/404', { replace: true });
+          return;
+        }
+
+        // Lấy thông tin cá nhân xem có chặn riêng không
+        if (user?.id) {
+          try {
+            const personalBlRes = await apiClient.get('/api/users/profile');
+            const personalBl = personalBlRes.data?.blacklist || [];
+            if (personalBl.some(item => item.slug === slug && item.type === 'movie')) {
+              navigate('/404', { replace: true });
+              return;
             }
           } catch {}
         }
 
-        const res = await axios.get(`https://ophim1.com/v1/api/phim/${slug}`);
+        const res = await axios.get(`https://phimapi.com/v1/api/phim/${slug}`);
         const fetchedMovie = res.data.data.item;
         
         // Cần lấy blacklist hiện tại từ biến bl hoặc cache
@@ -79,7 +86,7 @@ const MovieDetail = () => {
         // Lấy phim đề xuất dựa trên thể loại đầu tiên
         if (fetchedMovie.category && fetchedMovie.category.length > 0) {
           const catSlug = fetchedMovie.category[0].slug;
-          const relatedRes = await axios.get(`https://ophim1.com/v1/api/the-loai/${catSlug}`);
+          const relatedRes = await axios.get(`https://phimapi.com/v1/api/the-loai/${catSlug}`);
           let related = relatedRes.data.data.items.filter(m => m.slug !== slug);
           
           if (activeBl) {
@@ -168,7 +175,7 @@ const MovieDetail = () => {
       <SEO
         title={movie.name}
         description={seoDescription}
-        image={`https://img.ophim.live/uploads/movies/${movie.poster_url || movie.thumb_url}`}
+        image={getMovieImageUrl(movie.poster_url || movie.thumb_url)}
         url={`/movie/${slug}`}
       />
 
@@ -180,10 +187,10 @@ const MovieDetail = () => {
       <div className="relative w-full h-[70vh] md:h-[85vh]">
         <div className="absolute inset-0">
           <img
-            src={`https://img.ophim.live/uploads/movies/${movie.poster_url || movie.thumb_url}`}
+            src={getMovieImageUrl(movie.poster_url || movie.thumb_url)}
             alt={movie.name}
             className="w-full h-full object-cover opacity-50"
-            onError={(e) => { e.target.src = `https://img.ophim.live/uploads/movies/${movie.thumb_url}` }}
+            onError={(e) => { e.target.src = getMovieImageUrl(movie.thumb_url); }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/60 to-transparent"></div>
           <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/80 to-transparent"></div>
