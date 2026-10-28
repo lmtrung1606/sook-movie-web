@@ -1,18 +1,6 @@
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import Home from './pages/Home';
-import Room from './pages/Room';
-import MovieDetail from './pages/MovieDetail';
-import Profile from './pages/Profile';
-import Lobby from './pages/Lobby';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import NotFound from './pages/NotFound';
-import Admin from './pages/Admin';
-import AdminLogin from './pages/AdminLogin';
-import Watch from './pages/Watch';
-import Maintenance from './pages/Maintenance';
-import Filter from './pages/Filter';
 import { AuthProvider } from './context/AuthContext';
 import { Toaster } from 'react-hot-toast';
 import { HelmetProvider } from 'react-helmet-async';
@@ -20,6 +8,28 @@ import apiClient from './utils/apiClient';
 import socket from './services/socket';
 import VietnamBadge from './components/VietnamBadge';
 import DisclaimerPopup from './components/DisclaimerPopup';
+
+// Code Splitting: Lazy load các trang phụ & trang nặng (Video Player, Chart.js)
+const Room = lazy(() => import('./pages/Room'));
+const MovieDetail = lazy(() => import('./pages/MovieDetail'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Lobby = lazy(() => import('./pages/Lobby'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+const Admin = lazy(() => import('./pages/Admin'));
+const AdminLogin = lazy(() => import('./pages/AdminLogin'));
+const Watch = lazy(() => import('./pages/Watch'));
+const Maintenance = lazy(() => import('./pages/Maintenance'));
+const Filter = lazy(() => import('./pages/Filter'));
+
+function PageLoader() {
+  return (
+    <div className="min-h-screen bg-[#141414] flex items-center justify-center">
+      <div className="w-10 h-10 border-4 border-[#E50914] border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
 
 // Inner component cần useLocation (phải ở trong BrowserRouter)
 function AppRoutes({ maintenance, maintenanceLoading, onRetry }) {
@@ -29,11 +39,13 @@ function AppRoutes({ maintenance, maintenanceLoading, onRetry }) {
   // Admin routes luôn render bình thường, không cần chờ maintenance check
   if (isAdminRoute) {
     return (
-      <Routes>
-        <Route path="/admin" element={<Admin />} />
-        <Route path="/admin/login" element={<AdminLogin />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
     );
   }
 
@@ -44,22 +56,28 @@ function AppRoutes({ maintenance, maintenanceLoading, onRetry }) {
 
   // Nếu maintenance bật → hiển thị trang bảo trì
   if (maintenance.enabled) {
-    return <Maintenance message={maintenance.message} onRetry={onRetry} />;
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <Maintenance message={maintenance.message} onRetry={onRetry} />
+      </Suspense>
+    );
   }
 
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/profile" element={<Profile />} />
-      <Route path="/lobby" element={<Lobby />} />
-      <Route path="/movie/:slug" element={<MovieDetail />} />
-      <Route path="/room/:roomId" element={<Room />} />
-      <Route path="/watch/:slug" element={<Watch />} />
-      <Route path="/filter" element={<Filter />} />
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path="/lobby" element={<Lobby />} />
+        <Route path="/movie/:slug" element={<MovieDetail />} />
+        <Route path="/room/:roomId" element={<Room />} />
+        <Route path="/watch/:slug" element={<Watch />} />
+        <Route path="/filter" element={<Filter />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
   );
 }
 
@@ -75,11 +93,39 @@ function App() {
   }, []);
 
   useEffect(() => {
-    checkMaintenance();
-    // Poll mỗi 15 giây để tự phát hiện khi admin bật/tắt bảo trì
-    const interval = setInterval(checkMaintenance, 15000);
-    return () => clearInterval(interval);
-  }, [checkMaintenance]);
+    // Kiểm tra lần đầu khi mở web
+    if (!window.location.pathname.startsWith('/admin')) {
+      checkMaintenance();
+    } else {
+      setMaintenanceLoading(false);
+    }
+
+    // Smart Polling:
+    // - Khi đang bảo trì: kiểm tra mỗi 30s để tự mở lại khi Admin tắt bảo trì
+    // - Khi hoạt động bình thường: kiểm tra mỗi 60s, nhưng bỏ qua nếu tab đang ẩn hoặc đã có kết nối Socket.IO realtime
+    const pollDelay = maintenance.enabled ? 30000 : 60000;
+
+    const interval = setInterval(() => {
+      if (document.hidden) return;
+      if (window.location.pathname.startsWith('/admin')) return;
+      if (socket.connected && !maintenance.enabled) return;
+      checkMaintenance();
+    }, pollDelay);
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden && !window.location.pathname.startsWith('/admin')) {
+        if (!socket.connected || maintenance.enabled) {
+          checkMaintenance();
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [checkMaintenance, maintenance.enabled]);
 
   // Lắng nghe event từ apiClient interceptor — phản ứng NGAY khi bất kỳ API nào bị 503 maintenance
   useEffect(() => {
@@ -125,4 +171,3 @@ function App() {
 }
 
 export default App;
-

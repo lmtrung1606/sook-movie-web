@@ -446,6 +446,8 @@ const Home = () => {
             <img
               src={getMovieImageUrl(featuredMovie.poster_url || featuredMovie.thumb_url)}
               alt={featuredMovie.name}
+              fetchPriority="high"
+              decoding="async"
               className="w-full h-full object-cover opacity-60"
               onError={(e) => { e.target.src = getMovieImageUrl(featuredMovie.thumb_url); }}
             />
@@ -536,6 +538,8 @@ const Home = () => {
                       <img
                         src={getMovieImageUrl(movie.thumb_url)}
                         alt={movie.name}
+                        loading="lazy"
+                        decoding="async"
                         draggable="false"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 pointer-events-none select-none"
                         onError={(e) => { e.target.src = 'https://via.placeholder.com/200x300?text=No+Image' }}
