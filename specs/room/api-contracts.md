@@ -35,7 +35,7 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
 
 *   **`join-room`** (Payload, Callback): Request tạo hoặc tham gia phòng.
     *   *Payload:* `{ roomId, password, username, displayName, avatarUrl, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword }`
-    *   *Callback:* `{ success: boolean, isHost?: boolean, message: string, currentEpIndex?: number, currentServerIndex?: number, needPassword?: boolean }`
+    *   *Callback:* `{ success: boolean, isHost?: boolean, message: string, currentEpIndex?: number, currentServerIndex?: number, aiDubbing?: { enabled: boolean, offset: number } | null, needPassword?: boolean }`
 *   **`join-solo-watch`** (Payload): Báo cáo đang xem một mình.
     *   *Payload:* `movieSlug` (String)
 *   **`play`** (Payload): Kích hoạt phát video.
@@ -45,8 +45,10 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
     *   *Payload:* `currentTime` (Number)
 *   **`change-episode`** (Payload): Chuyển tập.
     *   *Payload:* `epIndex` (Number)
-*   **`change-server`** (Payload): Đổi server nguồn (tự động reset tập về 0).
-    *   *Payload:* `serverIndex` (Number)
+*   **`change-server`** (Payload): Đổi server nguồn âm thanh (`Vietsub` / `Thuyết Minh` / `Lồng Tiếng`).
+    *   *Payload:* `{ serverIndex: number, epIndex: number, currentTime: number }` (giữ nguyên tập và mốc thời gian đang phát; vẫn tương thích ngược nếu gửi `serverIndex` kiểu `Number`).
+*   **`sync-ai-dubbing`** (Payload): Đồng bộ bật/tắt và độ lệch nhịp thoại của AI Thuyết Minh trong phòng.
+    *   *Payload:* `{ enabled: boolean, offset: number }`
 *   **`buffering`**: Thông báo mình đang bị xoay (load) video.
 *   **`buffering-complete`**: Thông báo đã load video xong.
 *   **`chat-message`** (Payload): Gửi tin nhắn chat.
@@ -74,8 +76,10 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
     *   *Payload:* `currentTime` (Number)
 *   **`change-episode`**: Lệnh đổi tập.
     *   *Payload:* `epIndex` (Number)
-*   **`change-server`**: Lệnh đổi server.
-    *   *Payload:* `serverIndex` (Number)
+*   **`change-server`**: Lệnh đổi server nguồn âm thanh.
+    *   *Payload:* `{ serverIndex: number, epIndex: number, currentTime: number } | number`
+*   **`sync-ai-dubbing`**: Lệnh đồng bộ trạng thái AI Thuyết Minh.
+    *   *Payload:* `{ enabled: boolean, offset: number, updatedBy: string }`
 *   **`partner-buffering`**: Một người khác đang bị load video.
 *   **`partner-buffering-complete`**: Người đó đã load xong.
 *   **`chat-message`**: Có tin nhắn chat mới.

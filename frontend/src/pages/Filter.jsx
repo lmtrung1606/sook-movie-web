@@ -7,6 +7,7 @@ import SEO from '../components/SEO';
 import toast from 'react-hot-toast';
 import { getMovieRating } from '../utils/ratingHelper';
 import { getMovieImageUrl } from '../utils/imageHelper';
+import { getAudioBadgeInfo } from '../utils/audioHelper';
 
 const BL_CACHE_KEY = 'sook_blacklist_cache';
 
@@ -61,6 +62,7 @@ const Filter = () => {
   const currentSortType = searchParams.get('sortType') || 'desc';
   const currentPage = parseInt(searchParams.get('page') || '1', 10);
   const currentStatus = searchParams.get('status') || '';
+  const currentSortLang = searchParams.get('sort_lang') || '';
 
   // Generate years (2010 to current)
   const currentYearDate = new Date().getFullYear();
@@ -106,6 +108,7 @@ const Filter = () => {
         if (currentCountry) params.append('country', currentCountry);
         if (currentYear) params.append('year', currentYear);
         if (currentStatus) params.append('status', currentStatus);
+        if (currentSortLang) params.append('sort_lang', currentSortLang);
         params.append('sortField', currentSortField);
         params.append('sortType', currentSortType);
         params.append('page', currentPage);
@@ -120,7 +123,7 @@ const Filter = () => {
       setLoading(false);
     };
     fetchMovies();
-  }, [currentCategory, currentCountry, currentYear, currentSortField, currentSortType, currentPage, currentStatus]);
+  }, [currentCategory, currentCountry, currentYear, currentSortField, currentSortType, currentPage, currentStatus, currentSortLang]);
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
@@ -179,7 +182,16 @@ const Filter = () => {
              </h2>
              <button onClick={handleReset} className="text-sm font-bold text-gray-400 hover:text-white bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded transition flex-shrink-0">Đặt lại</button>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Ngôn Ngữ / Âm Thanh</label>
+              <select name="sort_lang" value={currentSortLang} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-sm">
+                <option value="">Tất cả Âm Thanh</option>
+                <option value="thuyet-minh">🎙️ Thuyết Minh</option>
+                <option value="long-tieng">🔊 Lồng Tiếng</option>
+                <option value="vietsub">💬 Phụ Đề (Vietsub)</option>
+              </select>
+            </div>
             <div>
               <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Thể Loại</label>
               <select name="category" value={currentCategory} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-sm">
@@ -257,9 +269,11 @@ const Filter = () => {
                       onError={(e) => { e.target.src = 'https://via.placeholder.com/200x300?text=No+Image' }}
                     />
                     {/* Bottom Badge like P.Đề / Vietsub */}
-                    <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-gray-900/85 border border-gray-700 text-gray-200 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md backdrop-blur-sm shadow-md whitespace-nowrap">
-                      {movie.lang || movie.quality || 'P.Đề'}
+                    {(() => { const badge = getAudioBadgeInfo(movie.lang, movie.quality); return (
+                    <div className={`absolute bottom-2 left-1/2 -translate-x-1/2 border text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md backdrop-blur-sm shadow-md whitespace-nowrap max-w-[92%] truncate ${badge.className}`}>
+                      {badge.label}
                     </div>
+                    ); })()}
                   </div>
 
                   {/* Normal Card Text below poster */}

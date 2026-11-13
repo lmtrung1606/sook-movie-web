@@ -6,12 +6,28 @@ import Hls from 'hls.js';
 // Gắn Hls vào window để react-player dùng luôn bản local, không tải từ CDN (tránh bị nhà mạng VN chặn jsdelivr)
 window.Hls = Hls;
 
-const VideoPlayer = ({ url }) => {
+const VideoPlayer = ({ url, pendingSeekTimeRef, externalVideoRef }) => {
   const playerRef = useRef(null);
   const videoRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [bufferingMsg, setBufferingMsg] = useState('');
   const isProgrammatic = useRef(false);
+  const isRestoringSeekRef = useRef(false);
+  const playingRef = useRef(false);
+
+  useEffect(() => {
+    playingRef.current = playing;
+  }, [playing]);
+
+  const setVideoElementRef = useCallback(
+    (node) => {
+      videoRef.current = node;
+      if (externalVideoRef && typeof externalVideoRef === 'object') {
+        externalVideoRef.current = node;
+      }
+    },
+    [externalVideoRef]
+  );
 
   const cleanUrl = url ? url.trim() : '';
   const isHls = cleanUrl.includes('.m3u8');
@@ -90,11 +106,25 @@ const VideoPlayer = ({ url }) => {
   // Init HLS
   useEffect(() => {
     let hls;
+    const applyPendingSeek = () => {
+      if (pendingSeekTimeRef?.current > 0 && videoRef.current) {
+        const targetTime = pendingSeekTimeRef.current;
+        pendingSeekTimeRef.current = 0;
+        isRestoringSeekRef.current = true;
+        videoRef.current.currentTime = targetTime;
+      }
+      if (playingRef.current && videoRef.current) {
+        isProgrammatic.current = true;
+        videoRef.current.play().catch((e) => console.error("Play error:", e));
+      }
+    };
+
     if (isHls && cleanUrl && videoRef.current) {
       if (Hls.isSupported()) {
         hls = new Hls();
         hls.loadSource(cleanUrl);
         hls.attachMedia(videoRef.current);
+        hls.on(Hls.Events.MANIFEST_PARSED, applyPendingSeek);
         hls.on(Hls.Events.ERROR, (event, data) => {
           if (data.fatal) {
             console.error("Lỗi HLS:", data);
@@ -103,12 +133,13 @@ const VideoPlayer = ({ url }) => {
         });
       } else if (videoRef.current.canPlayType('application/vnd.apple.mpegurl')) {
         videoRef.current.src = cleanUrl;
+        videoRef.current.addEventListener('loadedmetadata', applyPendingSeek, { once: true });
       }
     }
     return () => {
       if (hls) hls.destroy();
     };
-  }, [cleanUrl, isHls]);
+  }, [cleanUrl, isHls, pendingSeekTimeRef]);
 
   // Keyboard seek shortcuts (<, >, ArrowLeft, ArrowRight, comma, period)
   useEffect(() => {
@@ -182,6 +213,10 @@ const VideoPlayer = ({ url }) => {
   };
 
   const handleSeek = (e) => {
+    if (isRestoringSeekRef.current) {
+      isRestoringSeekRef.current = false;
+      return;
+    }
     if (isProgrammatic.current) return;
     const time = isHls ? e.target.currentTime : e;
     socket.emit('seek', time);
@@ -220,7 +255,7 @@ const VideoPlayer = ({ url }) => {
 
       {isHls ? (
         <video
-          ref={videoRef}
+          ref={setVideoElementRef}
           controls
           className="w-full h-full"
           onPlay={handlePlay}
@@ -234,9 +269,17 @@ const VideoPlayer = ({ url }) => {
           ref={playerRef}
           url={cleanUrl}
           playing={playing}
-          controls={true} 
+          controls={true}
           width="100%"
           height="100%"
+          onReady={() => {
+            if (pendingSeekTimeRef?.current > 0 && playerRef.current) {
+              const targetTime = pendingSeekTimeRef.current;
+              pendingSeekTimeRef.current = 0;
+              isRestoringSeekRef.current = true;
+              playerRef.current.seekTo(targetTime, 'seconds');
+            }
+          }}
           onPlay={handlePlay}
           onPause={handlePause}
           onSeek={handleSeek}

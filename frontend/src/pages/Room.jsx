@@ -6,6 +6,9 @@ import VideoPlayer from '../components/VideoPlayer';
 import ChatBox from '../components/ChatBox';
 import { AuthContext } from '../context/AuthContext';
 import { toast } from 'react-hot-toast';
+import { classifyServerAudioType, findMatchingEpisodeIndex } from '../utils/audioHelper';
+import { extractEpisodeNumber } from '../utils/srtParser';
+import AIVoiceoverPanel from '../components/AIVoiceoverPanel';
 
 const Room = () => {
   const { user } = useContext(AuthContext);
@@ -22,6 +25,9 @@ const Room = () => {
   const movieCountryInitial = location.state?.movieCountry || [];
 
   const [videoUrl, setVideoUrl] = useState('');
+  const [movieData, setMovieData] = useState(null);
+  const [omdbImdbId, setOmdbImdbId] = useState('');
+  const [remoteDubSyncEvent, setRemoteDubSyncEvent] = useState(null);
   const [servers, setServers] = useState([]);
   const [episodes, setEpisodes] = useState([]);
   const [currentEpIndex, setCurrentEpIndex] = useState(0);
@@ -30,6 +36,9 @@ const Room = () => {
   const [error, setError] = useState('');
   const [isHost, setIsHost] = useState(false);
   const [usersInRoom, setUsersInRoom] = useState({ clients: [], hostId: null });
+  const roomVideoRef = useRef(null);
+  const pendingSeekTimeRef = useRef(0);
+  const joinedSyncRef = useRef({ synced: false, epIndex: 0, serverIndex: 0 });
 
   // Password form state
   const [needPassword, setNeedPassword] = useState(false);
@@ -65,9 +74,24 @@ const Room = () => {
       }
       setIsHost(response.isHost);
 
-      // Khôi phục lại đúng tập phim phòng đang chiếu (nếu có)
-      if (response.currentEpIndex !== undefined && response.currentEpIndex !== null) {
-        setCurrentEpIndex(response.currentEpIndex);
+      // Khôi phục lại đúng nguồn phát và tập phim phòng đang chiếu (nếu có)
+      const syncedEpIdx =
+        response.currentEpIndex !== undefined && response.currentEpIndex !== null
+          ? response.currentEpIndex
+          : 0;
+      const syncedSrvIdx =
+        response.currentServerIndex !== undefined && response.currentServerIndex !== null
+          ? response.currentServerIndex
+          : 0;
+      joinedSyncRef.current = { synced: true, epIndex: syncedEpIdx, serverIndex: syncedSrvIdx };
+      setCurrentServerIndex(syncedSrvIdx);
+      setCurrentEpIndex(syncedEpIdx);
+      if (response.aiDubbing) {
+        setRemoteDubSyncEvent({
+          enabled: Boolean(response.aiDubbing.enabled),
+          offset: Number(response.aiDubbing.offset) || 0,
+          seq: Date.now(),
+        });
       }
 
       setNeedPassword(false);
@@ -178,11 +202,39 @@ const Room = () => {
     socket.on('user-left', onUserLeft);
     socket.on('change-episode', onChangeEpisode);
     
-    const onChangeServer = (idx) => {
-      setCurrentServerIndex(idx);
-      setCurrentEpIndex(0);
+    const onChangeServer = (payload) => {
+      if (payload !== null && typeof payload === 'object') {
+        const nextServerIdx = Number(payload.serverIndex) || 0;
+        const nextEpIdx = typeof payload.epIndex === 'number' ? payload.epIndex : 0;
+        const nextTime = Number(payload.currentTime) || 0;
+        pendingSeekTimeRef.current = nextTime;
+        setCurrentServerIndex(nextServerIdx);
+        setCurrentEpIndex(nextEpIdx);
+      } else {
+        setCurrentServerIndex(Number(payload) || 0);
+        setCurrentEpIndex(0);
+      }
     };
     socket.on('change-server', onChangeServer);
+
+    const onSyncAiDubbing = (dubState) => {
+      if (!dubState || typeof dubState !== 'object') return;
+      const offsetVal = Number(dubState.offset) || 0;
+      setRemoteDubSyncEvent({
+        enabled: Boolean(dubState.enabled),
+        offset: offsetVal,
+        seq: Date.now(),
+      });
+      if (dubState.updatedBy) {
+        toast(
+          `${dubState.updatedBy} đã ${dubState.enabled ? 'bật' : 'tắt'} AI Thuyết Minh (${
+            offsetVal > 0 ? `+${offsetVal.toFixed(1)}` : offsetVal.toFixed(1)
+          }s)`,
+          { id: 'ai-dub-sync-toast', duration: 2500, style: netflixStyle }
+        );
+      }
+    };
+    socket.on('sync-ai-dubbing', onSyncAiDubbing);
 
     // Xử lý khi Admin force close phòng
     const onRoomClosed = (data) => {
@@ -201,15 +253,28 @@ const Room = () => {
       const fetchMovieDetail = async () => {
         try {
           const res = await axios.get(`https://phimapi.com/v1/api/phim/${slug}`);
-          const allServers = res.data.data.item.episodes;
+          const item = res.data.data.item;
+          setMovieData(item);
+          const allServers = item.episodes;
 
           if (!allServers || allServers.length === 0 || !allServers[0].server_data) {
             setError('Phim này chưa có bản vietsub hoặc đang cập nhật, vui lòng chọn phim khác!');
           } else {
             setServers(allServers);
-            setEpisodes(allServers[0].server_data);
-            setCurrentServerIndex(0);
-            setCurrentEpIndex(0);
+            const initSrv =
+              joinedSyncRef.current.synced &&
+              joinedSyncRef.current.serverIndex < allServers.length
+                ? joinedSyncRef.current.serverIndex
+                : 0;
+            const initEps = allServers[initSrv]?.server_data || allServers[0].server_data;
+            const initEp =
+              joinedSyncRef.current.synced &&
+              joinedSyncRef.current.epIndex < initEps.length
+                ? joinedSyncRef.current.epIndex
+                : 0;
+            setEpisodes(initEps);
+            setCurrentServerIndex(initSrv);
+            setCurrentEpIndex(initEp);
           }
           setLoading(false);
         } catch (err) {
@@ -228,6 +293,7 @@ const Room = () => {
       socket.off('user-left', onUserLeft);
       socket.off('change-episode', onChangeEpisode);
       socket.off('change-server', onChangeServer);
+      socket.off('sync-ai-dubbing', onSyncAiDubbing);
       socket.off('room-closed', onRoomClosed);
       socket.off('notification', onNotification);
       socket.off('host-changed', onHostChanged);
@@ -240,6 +306,25 @@ const Room = () => {
     // Intentional: attemptJoinRoom và passwordInput bị exclude để tránh
     // re-register listeners và re-join phòng mỗi khi user gõ password
   }, [roomId, slug]);
+
+  // Tra cứu IMDb ID dự phòng từ OMDB nếu KKPhim chưa gắn sẵn imdb.id
+  useEffect(() => {
+    if (!movieData) return;
+    if (movieData.imdb?.id && /^tt\d+$/i.test(movieData.imdb.id)) {
+      setOmdbImdbId(movieData.imdb.id);
+      return;
+    }
+    const query = movieData.origin_name || movieData.name;
+    if (!query) return;
+    axios
+      .get(`https://www.omdbapi.com/?apikey=b6003d8a&t=${encodeURIComponent(query)}`)
+      .then((res) => {
+        if (res.data?.Response === 'True' && /^tt\d+$/i.test(res.data.imdbID || '')) {
+          setOmdbImdbId(res.data.imdbID);
+        }
+      })
+      .catch(() => {});
+  }, [movieData]);
 
   // Update videoUrl when episodes or currentEpIndex changes
   useEffect(() => {
@@ -258,9 +343,32 @@ const Room = () => {
   };
 
   const handleChangeServer = (idx) => {
+    if (idx === currentServerIndex || !servers[idx]?.server_data?.length) return;
+    const targetEpisodes = servers[idx].server_data;
+    const currentPos = roomVideoRef.current?.currentTime || 0;
+    const { index: matchedEpIdx, matched } = findMatchingEpisodeIndex(
+      targetEpisodes,
+      episodes[currentEpIndex] || null,
+      currentEpIndex
+    );
+    const syncedTime = matched ? currentPos : 0;
+
+    pendingSeekTimeRef.current = syncedTime;
     setCurrentServerIndex(idx);
-    setCurrentEpIndex(0);
-    socket.emit('change-server', idx);
+    setCurrentEpIndex(matchedEpIdx);
+    socket.emit('change-server', {
+      serverIndex: idx,
+      epIndex: matchedEpIdx,
+      currentTime: syncedTime,
+    });
+
+    if (matched) {
+      toast.success(`Đã chuyển cả phòng sang ${servers[idx].server_name}`);
+    } else {
+      toast(`Nguồn ${servers[idx].server_name} chưa cập nhật tập này, đã chuyển về tập đầu.`, {
+        icon: 'ℹ️',
+      });
+    }
   };
 
   const handlePasswordSubmit = (e) => {
@@ -391,7 +499,37 @@ const Room = () => {
         </div>
 
         <div className="sticky top-0 z-50 bg-[#141414] shadow-2xl md:shadow-none md:static">
-          <VideoPlayer url={videoUrl} roomId={roomId} />
+          <VideoPlayer
+            url={videoUrl}
+            roomId={roomId}
+            pendingSeekTimeRef={pendingSeekTimeRef}
+            externalVideoRef={roomVideoRef}
+          />
+        </div>
+
+        {/* AI Thuyết Minh Tự Động (Beta) đồng bộ phòng xem chung (REQ-DUB-007..010) */}
+        <div className="px-4 md:px-0">
+          <AIVoiceoverPanel
+            videoRef={roomVideoRef}
+            imdbId={
+              (movieData?.imdb?.id && /^tt\d+$/i.test(movieData.imdb.id)
+                ? movieData.imdb.id
+                : '') || omdbImdbId
+            }
+            isSeries={
+              movieData?.type === 'series' ||
+              movieData?.tmdb?.type === 'tv' ||
+              episodes.length > 1
+            }
+            seasonNumber={Number(movieData?.tmdb?.season) || 1}
+            episodeNumber={extractEpisodeNumber(episodes[currentEpIndex], currentEpIndex)}
+            isNativeDubActive={
+              classifyServerAudioType(servers[currentServerIndex]?.server_name) === 'thuyet-minh' ||
+              classifyServerAudioType(servers[currentServerIndex]?.server_name) === 'long-tieng'
+            }
+            onSyncBroadcast={(dubState) => socket.emit('sync-ai-dubbing', dubState)}
+            remoteSyncEvent={remoteDubSyncEvent}
+          />
         </div>
 
         {/* Nguồn Phát selector */}

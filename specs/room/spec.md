@@ -35,8 +35,9 @@ Module Room chịu trách nhiệm quản lý các phiên xem chung (virtual watc
 
 ### Đồng bộ Hóa Video (Playback Synchronization)
 *   **REQ-ROOM-007:** GIVEN mọi người đang ở trong phòng WHEN một user gửi sự kiện `play`, `pause`, hoặc `seek` THEN hệ thống SHALL phát sóng (broadcast) nguyên bản sự kiện và mốc thời gian đó cho tất cả những người còn lại.
-*   **REQ-ROOM-008:** GIVEN mọi người đang ở trong phòng WHEN một user gửi `change-episode` hoặc `change-server` THEN hệ thống SHALL cập nhật trạng thái của phòng VÀ broadcast thay đổi cho những người còn lại.
+*   **REQ-ROOM-008:** GIVEN mọi người đang ở trong phòng WHEN một user gửi `change-episode` hoặc `change-server` THEN hệ thống SHALL cập nhật trạng thái của phòng (`currentServerIndex`, `currentEpIndex`) VÀ broadcast thay đổi (bao gồm mốc `currentTime` nếu chuyển nguồn âm thanh `Vietsub` ↔ `Thuyết Minh` ↔ `Lồng Tiếng`) cho những người còn lại mà không làm mất tập phim đang xem (vẫn tương thích ngược với payload số nguyên `serverIndex`).
 *   **REQ-ROOM-009:** GIVEN mọi người đang ở trong phòng WHEN một user gửi `buffering` THEN hệ thống SHALL thông báo cho những người còn lại là có người đang load video.
+*   **REQ-ROOM-014 (Đồng bộ AI Thuyết Minh):** GIVEN mọi người đang ở trong phòng WHEN một thành viên bật/tắt hoặc căn chỉnh độ lệch `Sync Offset` của `AI Thuyết Minh` (`sync-ai-dubbing`) THEN hệ thống SHALL lưu trạng thái đó vào phòng VÀ broadcast cho tất cả thành viên còn lại.
 
 ### Danh sách Phòng (Room Listing)
 *   **REQ-ROOM-010:** GIVEN request lấy danh sách phòng công khai WHEN phim của một phòng trùng với slug trong Blacklist Toàn cục THEN hệ thống SHALL loại bỏ phòng đó khỏi kết quả trả về.

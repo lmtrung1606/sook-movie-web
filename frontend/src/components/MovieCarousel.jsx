@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { getMovieImageUrl } from '../utils/imageHelper';
+import { getAudioBadgeInfo } from '../utils/audioHelper';
 
 const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
   const scrollRef = useRef(null);
@@ -134,9 +135,11 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
                   />
 
                   {/* Bottom Badge like P.Đề / Vietsub */}
-                  <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-gray-900/85 border border-gray-700 text-gray-200 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md backdrop-blur-sm shadow-md whitespace-nowrap">
-                    {movie.lang || movie.quality || 'P.Đề'}
+                  {(() => { const badge = getAudioBadgeInfo(movie.lang, movie.quality); return (
+                  <div className={`absolute bottom-2 left-1/2 -translate-x-1/2 border text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md backdrop-blur-sm shadow-md whitespace-nowrap max-w-[92%] truncate ${badge.className}`}>
+                    {badge.label}
                   </div>
+                  ); })()}
 
                   {isContinueWatching && movie.duration > 0 && (
                     <div className="absolute bottom-0 left-0 w-full h-1 bg-gray-700 z-20">

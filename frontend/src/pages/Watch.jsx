@@ -6,8 +6,17 @@ import Hls from 'hls.js';
 import socket from '../services/socket';
 import { AuthContext } from '../context/AuthContext';
 import SEO from '../components/SEO';
+import { toast } from 'react-hot-toast';
 import { saveOmdbRatingToCache } from '../utils/ratingHelper';
 import { getMovieImageUrl } from '../utils/imageHelper';
+import {
+  PREFERRED_AUDIO_STORAGE_KEY,
+  classifyServerAudioType,
+  findPreferredServerIndex,
+  findMatchingEpisodeIndex,
+} from '../utils/audioHelper';
+import { extractEpisodeNumber } from '../utils/srtParser';
+import AIVoiceoverPanel from '../components/AIVoiceoverPanel';
 
 window.Hls = Hls;
 
@@ -25,8 +34,16 @@ const Watch = () => {
   const videoRef = React.useRef(null);
   const hlsRef = React.useRef(null);
   const savedTimeRef = React.useRef(0);
+  const resumePlayingRef = React.useRef(false);
   const { user, syncWatchHistory } = React.useContext(AuthContext);
   const [omdbData, setOmdbData] = useState(null);
+  const [preferredAudio, setPreferredAudio] = useState(() => {
+    try {
+      return localStorage.getItem(PREFERRED_AUDIO_STORAGE_KEY) || 'default';
+    } catch {
+      return 'default';
+    }
+  });
 
   // Auto-play state
   const [showNextEpPrompt, setShowNextEpPrompt] = useState(false);
@@ -90,9 +107,15 @@ const Watch = () => {
           setError('Phim này chưa có bản vietsub hoặc đang cập nhật.');
         } else {
           setServers(allServers);
-          setEpisodes(allServers[0].server_data);
+          let savedPref = 'default';
+          try {
+            savedPref = localStorage.getItem(PREFERRED_AUDIO_STORAGE_KEY) || 'default';
+          } catch {}
+          const initialServerIdx = findPreferredServerIndex(allServers, savedPref);
+          const initialEpisodes = allServers[initialServerIdx]?.server_data || allServers[0].server_data;
+          setEpisodes(initialEpisodes);
           let targetEpIndex = 0;
-          let targetEpUrl = allServers[0].server_data[0].link_m3u8;
+          let targetEpUrl = initialEpisodes[0]?.link_m3u8 || allServers[0].server_data[0].link_m3u8;
 
           // Check history
           try {
@@ -117,8 +140,9 @@ const Watch = () => {
             }
 
             if (saved) {
-              targetEpIndex = saved.episodeIndex || 0;
-              targetEpUrl = allServers[0].server_data[saved.episodeIndex || 0]?.link_m3u8 || allServers[0].server_data[0].link_m3u8;
+              const rawSavedIdx = saved.episodeIndex || 0;
+              targetEpIndex = rawSavedIdx >= 0 && rawSavedIdx < initialEpisodes.length ? rawSavedIdx : 0;
+              targetEpUrl = initialEpisodes[targetEpIndex]?.link_m3u8 || initialEpisodes[0]?.link_m3u8;
               savedTimeRef.current = saved.time || saved.currentTime || 0; // DB uses 'time', local uses 'currentTime'
             }
           } catch (e) {
@@ -126,7 +150,7 @@ const Watch = () => {
           }
 
           setCurrentEpIndex(targetEpIndex);
-          setCurrentServerIndex(0);
+          setCurrentServerIndex(initialServerIdx);
           setVideoUrl(targetEpUrl);
         }
       } catch (err) {
@@ -187,6 +211,10 @@ const Watch = () => {
           videoRef.current.currentTime = savedTimeRef.current;
           savedTimeRef.current = 0; // reset sau khi tua
         }
+        if (resumePlayingRef.current && videoRef.current) {
+          resumePlayingRef.current = false;
+          videoRef.current.play().catch(() => {});
+        }
       });
       hls.on(Hls.Events.ERROR, (_, data) => {
         if (data.fatal) setError('Lỗi tải video. Có thể do nhà mạng chặn nguồn phim.');
@@ -195,11 +223,15 @@ const Watch = () => {
     } else if (videoRef.current.canPlayType('application/vnd.apple.mpegurl')) {
       videoRef.current.src = videoUrl;
       videoRef.current.addEventListener('loadedmetadata', () => {
-        if (savedTimeRef.current > 0) {
+        if (savedTimeRef.current > 0 && videoRef.current) {
           videoRef.current.currentTime = savedTimeRef.current;
           savedTimeRef.current = 0;
         }
-      });
+        if (resumePlayingRef.current && videoRef.current) {
+          resumePlayingRef.current = false;
+          videoRef.current.play().catch(() => {});
+        }
+      }, { once: true });
     }
 
     return () => {
@@ -309,11 +341,53 @@ const Watch = () => {
   };
 
   const handleChangeServer = (idx) => {
+    if (idx === currentServerIndex || !servers[idx]?.server_data?.length) return;
+    const targetEpisodes = servers[idx].server_data;
+    const currentPos = videoRef.current?.currentTime || 0;
+    const wasPlaying = videoRef.current ? !videoRef.current.paused : true;
+    const currentEpisodeObj = episodes[currentEpIndex] || null;
+
+    const { index: matchedEpIdx, matched } = findMatchingEpisodeIndex(
+      targetEpisodes,
+      currentEpisodeObj,
+      currentEpIndex
+    );
+
+    savedTimeRef.current = matched ? currentPos : 0;
+    resumePlayingRef.current = wasPlaying;
     setCurrentServerIndex(idx);
-    setCurrentEpIndex(0);
-    setVideoUrl(servers[idx].server_data[0].link_m3u8);
-    savedTimeRef.current = 0;
+    setEpisodes(targetEpisodes);
+    setCurrentEpIndex(matchedEpIdx);
+    setVideoUrl(targetEpisodes[matchedEpIdx]?.link_m3u8 || targetEpisodes[0].link_m3u8);
     setShowNextEpPrompt(false);
+
+    if (matched) {
+      toast.success(`Đã chuyển sang ${servers[idx].server_name}`);
+    } else {
+      toast(`Nguồn ${servers[idx].server_name} chưa cập nhật tập này, đã chuyển về tập đầu.`, {
+        icon: 'ℹ️',
+      });
+    }
+  };
+
+  const handlePreferredAudioChange = (mode) => {
+    setPreferredAudio(mode);
+    try {
+      localStorage.setItem(PREFERRED_AUDIO_STORAGE_KEY, mode);
+    } catch {}
+    if (mode !== 'default' && servers.length > 1) {
+      const targetIdx = findPreferredServerIndex(servers, mode);
+      if (targetIdx !== currentServerIndex) {
+        handleChangeServer(targetIdx);
+        return;
+      }
+    }
+    const labelMap = {
+      default: 'Mặc định (Gốc)',
+      'thuyet-minh': 'Ưu tiên Thuyết Minh',
+      'long-tieng': 'Ưu tiên Lồng Tiếng',
+    };
+    toast.success(`Đã lưu chế độ: ${labelMap[mode] || mode}`);
   };
 
   if (loading) {
@@ -338,6 +412,16 @@ const Watch = () => {
 
   const currentEpName = episodes[currentEpIndex]?.name || '';
   const seoDescription = `Đang xem phim ${movie?.name} tập ${currentEpName} trên Sook Movie. Tham gia xem chung cùng bạn bè ngay!`;
+  const resolvedImdbId =
+    (movie?.imdb?.id && /^tt\d+$/i.test(movie.imdb.id) ? movie.imdb.id : '') ||
+    (omdbData?.imdbID && /^tt\d+$/i.test(omdbData.imdbID) ? omdbData.imdbID : '');
+  const isSeriesMovie =
+    movie?.type === 'series' || movie?.tmdb?.type === 'tv' || episodes.length > 1;
+  const resolvedSeason = Number(movie?.tmdb?.season) || 1;
+  const resolvedEpisodeNum = extractEpisodeNumber(episodes[currentEpIndex], currentEpIndex);
+  const currentAudioType = classifyServerAudioType(servers[currentServerIndex]?.server_name);
+  const isNativeDubActive =
+    currentAudioType === 'thuyet-minh' || currentAudioType === 'long-tieng';
 
   return (
     <div className="min-h-screen bg-black text-white flex flex-col">
@@ -454,12 +538,52 @@ const Watch = () => {
           </div>
         )}
 
-        {/* Nguồn Phát selector */}
-        {servers.length > 1 && (
+        {/* AI Thuyết Minh Tự Động (Beta) (REQ-DUB-007..010) */}
+        <AIVoiceoverPanel
+          videoRef={videoRef}
+          imdbId={resolvedImdbId}
+          isSeries={isSeriesMovie}
+          seasonNumber={resolvedSeason}
+          episodeNumber={resolvedEpisodeNum}
+          isNativeDubActive={isNativeDubActive}
+        />
+
+        {/* Nguồn Phát & Ưu Tiên Âm Thanh (REQ-DUB-004, REQ-DUB-006) */}
+        {servers.length >= 1 && (
           <div className="border-t border-gray-800 pt-6 mb-6">
-            <h3 className="text-white font-semibold mb-4 flex items-center gap-2">
-              <span className="w-1 h-5 bg-[#46d369] rounded-full"></span> Nguồn Phát
-            </h3>
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
+              <h3 className="text-white font-semibold flex items-center gap-2">
+                <span className="w-1 h-5 bg-[#46d369] rounded-full"></span> Nguồn Phát Âm Thanh
+                {servers.length > 1 && (
+                  <span className="text-xs font-normal text-gray-400">
+                    (Giữ nguyên tập & thời gian khi chuyển đổi)
+                  </span>
+                )}
+              </h3>
+
+              <div className="flex flex-wrap items-center gap-2 bg-[#161616] border border-gray-800 rounded-xl px-3 py-2">
+                <span className="text-xs text-gray-400 font-medium mr-1">Tự động ưu tiên:</span>
+                {[
+                  { value: 'default', label: 'Mặc định' },
+                  { value: 'thuyet-minh', label: '🎙️ Thuyết Minh' },
+                  { value: 'long-tieng', label: '🗣️ Lồng Tiếng' },
+                ].map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => handlePreferredAudioChange(opt.value)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${
+                      preferredAudio === opt.value
+                        ? 'bg-emerald-600 text-white shadow'
+                        : 'bg-[#252525] text-gray-400 hover:bg-[#333] hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="flex flex-wrap gap-2">
               {servers.map((server, idx) => (
                 <button

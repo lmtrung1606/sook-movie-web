@@ -9,6 +9,7 @@ import SEO from '../components/SEO';
 import toast from 'react-hot-toast';
 import { getMovieRating } from '../utils/ratingHelper';
 import { getMovieImageUrl } from '../utils/imageHelper';
+import { getAudioBadgeInfo } from '../utils/audioHelper';
 // import AIChatWidget from '../components/AIChatWidget'; // Tạm ẩn chờ nạp tiền API
 
 // Helpers cho cache blacklist localStorage (TTL 5 phút)
@@ -49,7 +50,7 @@ const Home = () => {
     }
   };
   const [movies, setMovies] = useState([]); // for grid view
-  const [homeData, setHomeData] = useState({ trending: [], movies: [], series: [], anime: [], upcoming: [], tvshows: [], theater: [] });
+  const [homeData, setHomeData] = useState({ trending: [], movies: [], series: [], anime: [], upcoming: [], tvshows: [], theater: [], dubbed: [], voiced: [] });
   const [watchHistory, setWatchHistory] = useState([]);
 
   const [categories, setCategories] = useState([]);
@@ -106,6 +107,8 @@ const Home = () => {
     upcoming: homeData.upcoming.filter(isMovieAllowed),
     tvshows: homeData.tvshows.filter(isMovieAllowed),
     theater: homeData.theater.filter(isMovieAllowed),
+    dubbed: homeData.dubbed.filter(isMovieAllowed),
+    voiced: homeData.voiced.filter(isMovieAllowed),
   }), [homeData, isMovieAllowed]);
 
   const filteredMovies = useMemo(() => movies.filter(isMovieAllowed), [movies, isMovieAllowed]);
@@ -213,14 +216,16 @@ const Home = () => {
       try {
         if (currentFilter.type === 'home') {
           // Fetch Netflix-style home rows
-          const [trendingRes, moviesRes, seriesRes, animeRes, upcomingRes, tvRes, theaterRes] = await Promise.all([
+          const [trendingRes, moviesRes, seriesRes, animeRes, upcomingRes, tvRes, theaterRes, dubbedRes, voicedRes] = await Promise.all([
             axios.get('https://phimapi.com/v1/api/danh-sach/phim-moi-cap-nhat?sortField=view&sortType=desc'),
             axios.get('https://phimapi.com/v1/api/danh-sach/phim-le?sortField=modified.time&sortType=desc'),
             axios.get('https://phimapi.com/v1/api/danh-sach/phim-bo?sortField=view&sortType=desc'),
             axios.get('https://phimapi.com/v1/api/danh-sach/hoat-hinh?sortField=view&sortType=desc'),
             axios.get('https://phimapi.com/v1/api/danh-sach/phim-sap-chieu'),
             axios.get('https://phimapi.com/v1/api/danh-sach/tv-shows'),
-            axios.get('https://phimapi.com/v1/api/danh-sach/phim-chieu-rap')
+            axios.get('https://phimapi.com/v1/api/danh-sach/phim-chieu-rap'),
+            axios.get('https://phimapi.com/v1/api/danh-sach/phim-thuyet-minh').catch(() => ({ data: { data: { items: [] } } })),
+            axios.get('https://phimapi.com/v1/api/danh-sach/phim-long-tieng').catch(() => ({ data: { data: { items: [] } } }))
           ]);
           setHomeData({
             trending: trendingRes.data.data.items || [],
@@ -229,7 +234,9 @@ const Home = () => {
             anime: animeRes.data.data.items || [],
             upcoming: upcomingRes.data.data.items || [],
             tvshows: tvRes.data.data.items || [],
-            theater: theaterRes.data.data.items || []
+            theater: theaterRes.data.data.items || [],
+            dubbed: dubbedRes.data?.data?.items || [],
+            voiced: voicedRes.data?.data?.items || []
           });
         } else {
           // Fetch Grid View data
@@ -360,6 +367,15 @@ const Home = () => {
               {filteredCountries.map(c => <option key={c._id} value={`quoc-gia|${c.slug}|${c.name}`}>{c.name}</option>)}
             </optgroup>
           </select>
+
+          <button
+            type="button"
+            onClick={() => setSearchParams({ type: 'danh-sach', slug: 'phim-thuyet-minh', name: 'Phim Thuyết Minh', page: '1' })}
+            className={`w-full md:w-auto px-3 py-2 rounded text-sm font-semibold transition border flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${currentFilter.slug === 'phim-thuyet-minh' ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-300 border-emerald-700/70'}`}
+          >
+            <span>🎙️</span>
+            <span>Thuyết Minh</span>
+          </button>
 
           <Link to="/filter" className="w-full md:w-auto bg-[#333] hover:bg-[#444] text-white px-3 py-2 rounded text-sm transition border border-gray-600 flex items-center justify-center gap-2 whitespace-nowrap">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
@@ -504,6 +520,8 @@ const Home = () => {
               <MovieCarousel title="Danh Sách Của Tôi" movies={user.favorites} onRemoveItem={handleRemoveFavorite} />
             )}
             <MovieCarousel title="Top Thịnh Hành" movies={filteredHomeData.trending} />
+            <MovieCarousel title="Phim Thuyết Minh Mới" movies={filteredHomeData.dubbed} />
+            <MovieCarousel title="Phim Lồng Tiếng Đặc Sắc" movies={filteredHomeData.voiced} />
             <MovieCarousel title="Phim Chiếu Rạp" movies={filteredHomeData.theater} />
             <MovieCarousel title="Phim Sắp Chiếu (Trailer)" movies={filteredHomeData.upcoming} />
             <MovieCarousel title="Phim Bộ Đang Hot" movies={filteredHomeData.series} />
@@ -545,9 +563,11 @@ const Home = () => {
                         onError={(e) => { e.target.src = 'https://via.placeholder.com/200x300?text=No+Image' }}
                       />
                       {/* Bottom Badge like P.Đề / Vietsub */}
-                      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-gray-900/85 border border-gray-700 text-gray-200 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md backdrop-blur-sm shadow-md whitespace-nowrap">
-                        {movie.lang || movie.quality || 'P.Đề'}
+                      {(() => { const badge = getAudioBadgeInfo(movie.lang, movie.quality); return (
+                      <div className={`absolute bottom-2 left-1/2 -translate-x-1/2 border text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md backdrop-blur-sm shadow-md whitespace-nowrap max-w-[92%] truncate ${badge.className}`}>
+                        {badge.label}
                       </div>
+                      ); })()}
                     </div>
 
                     {/* Normal Card Text below poster */}

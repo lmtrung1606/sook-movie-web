@@ -23,6 +23,7 @@ import userRoutes from './routes/userRoutes';
 import roomRoutes from './routes/roomRoutes';
 import adminRoutes from './routes/adminRoutes';
 import aiRoutes from './routes/aiRoutes';
+import dubbingRoutes from './routes/dubbingRoutes';
 const app = express();
 app.set('trust proxy', 1);
 
@@ -75,6 +76,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/dubbing', dubbingRoutes);
 
 // Health check endpoint for Keep-Alive
 app.get('/api/health', (req, res) => {

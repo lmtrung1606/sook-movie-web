@@ -251,12 +251,12 @@ export default (io) => {
       if (wasHost) {
         room.hostId = socket.id; // Cập nhật lại hostId cho đúng socket mới
         console.log(`👑 Host ${socket.displayName} đã reconnect phòng ${roomId}`);
-        if (callback) callback({ success: true, isHost: true, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0, currentServerIndex: room.currentServerIndex || 0 });
+        if (callback) callback({ success: true, isHost: true, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0, currentServerIndex: room.currentServerIndex || 0, aiDubbing: room.aiDubbing || null });
         io.to(roomId).emit('room-users-update', { clients: room.clients, hostId: room.hostId });
         return;
       }
 
-      if (callback) callback({ success: true, isHost: false, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0, currentServerIndex: room.currentServerIndex || 0 });
+      if (callback) callback({ success: true, isHost: false, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0, currentServerIndex: room.currentServerIndex || 0, aiDubbing: room.aiDubbing || null });
 
       // Thông báo cho cả phòng
       io.to(roomId).emit('notification', {
@@ -323,15 +323,39 @@ export default (io) => {
       socket.to(socket.roomId).emit('change-episode', epIndex);
     });
 
-    // === CHANGE SERVER ===
-    socket.on('change-server', (serverIndex) => {
+    // === CHANGE SERVER (REQ-DUB-005: Hỗ trợ cả payload số cũ và object { serverIndex, epIndex, currentTime }) ===
+    socket.on('change-server', (payload) => {
       if (!socket.roomId) return;
+      const isObjectPayload = payload !== null && typeof payload === 'object';
+      const serverIndex = isObjectPayload ? Number(payload.serverIndex) || 0 : Number(payload) || 0;
+      const epIndex = isObjectPayload && typeof payload.epIndex === 'number' ? payload.epIndex : undefined;
+
       if (activeRooms[socket.roomId]) {
         activeRooms[socket.roomId].currentServerIndex = serverIndex;
-        // Đổi server thì auto reset tập về 0
-        activeRooms[socket.roomId].currentEpIndex = 0;
+        if (epIndex !== undefined && epIndex >= 0) {
+          activeRooms[socket.roomId].currentEpIndex = epIndex;
+        } else if (!isObjectPayload) {
+          // Tương thích ngược nếu client cũ chỉ gửi số serverIndex
+          activeRooms[socket.roomId].currentEpIndex = 0;
+        }
       }
-      socket.to(socket.roomId).emit('change-server', serverIndex);
+      socket.to(socket.roomId).emit('change-server', payload);
+    });
+
+    // === SYNC AI DUBBING (REQ-DUB-009, REQ-DUB-010: Đồng bộ cài đặt AI Thuyết Minh trong phòng) ===
+    socket.on('sync-ai-dubbing', (dubState) => {
+      if (!socket.roomId || !dubState || typeof dubState !== 'object') return;
+      if (activeRooms[socket.roomId]) {
+        activeRooms[socket.roomId].aiDubbing = {
+          enabled: Boolean(dubState.enabled),
+          offset: Number(dubState.offset) || 0,
+        };
+      }
+      socket.to(socket.roomId).emit('sync-ai-dubbing', {
+        enabled: Boolean(dubState.enabled),
+        offset: Number(dubState.offset) || 0,
+        updatedBy: socket.displayName || 'Thành viên',
+      });
     });
 
     // === BUFFERING ===
