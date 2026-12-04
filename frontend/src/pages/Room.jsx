@@ -517,11 +517,6 @@ const Room = () => {
                 : '') || omdbImdbId
             }
             movieQuality={movieData?.quality || 'FHD'}
-            movieContext={{
-              title: movieData?.name || '',
-              genre: (movieData?.category || []).map((c) => c.name).join(', '),
-              plot: movieData?.content || '',
-            }}
             isSeries={
               movieData?.type === 'series' ||
               movieData?.tmdb?.type === 'tv' ||

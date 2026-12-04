@@ -382,29 +382,18 @@ export default (io) => {
       socket.to(socket.roomId).emit('change-server', payload);
     });
 
-    // === SYNC AI DUBBING (REQ-DUB-009, REQ-DUB-010, REQ-MVD-005: Đồng bộ cài đặt & chế độ giọng đọc trong phòng) ===
+    // === SYNC AI DUBBING (REQ-DUB-009, REQ-DUB-010: Đồng bộ cài đặt AI Thuyết Minh trong phòng) ===
     socket.on('sync-ai-dubbing', (dubState) => {
       if (!socket.roomId || !dubState || typeof dubState !== 'object') return;
-      const validVoiceModes = ['auto-duet', 'female', 'male'];
-      const syncedVoiceMode =
-        typeof dubState.voiceMode === 'string' && validVoiceModes.includes(dubState.voiceMode)
-          ? dubState.voiceMode
-          : undefined;
-
-      const storedState: any = {
+      if (activeRooms[socket.roomId]) {
+        activeRooms[socket.roomId].aiDubbing = {
+          enabled: Boolean(dubState.enabled),
+          offset: Number(dubState.offset) || 0,
+        };
+      }
+      socket.to(socket.roomId).emit('sync-ai-dubbing', {
         enabled: Boolean(dubState.enabled),
         offset: Number(dubState.offset) || 0,
-      };
-      if (syncedVoiceMode) {
-        storedState.voiceMode = syncedVoiceMode;
-      }
-
-      if (activeRooms[socket.roomId]) {
-        activeRooms[socket.roomId].aiDubbing = storedState;
-      }
-
-      socket.to(socket.roomId).emit('sync-ai-dubbing', {
-        ...storedState,
         updatedBy: socket.displayName || 'Thành viên',
       });
     });

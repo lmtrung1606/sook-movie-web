@@ -35,7 +35,7 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
 
 *   **`join-room`** (Payload, Callback): Request tạo hoặc tham gia phòng *(Bắt buộc handshake có cookie `token` JWT hợp lệ; server gắn cứng `username` từ JWT để chống mạo danh)*.
     *   *Payload:* `{ roomId, password, displayName, avatarUrl, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword }`
-    *   *Callback:* `{ success: boolean, isHost?: boolean, message: string, currentEpIndex?: number, currentServerIndex?: number, aiDubbing?: { enabled: boolean, offset: number, voiceMode?: 'auto-duet' | 'female' | 'male' } | null, needPassword?: boolean }`
+    *   *Callback:* `{ success: boolean, isHost?: boolean, message: string, currentEpIndex?: number, currentServerIndex?: number, aiDubbing?: { enabled: boolean, offset: number } | null, needPassword?: boolean }`
 *   **`join-solo-watch`** (Payload): Báo cáo đang xem một mình.
     *   *Payload:* `movieSlug` (String)
 *   **`play`** (Payload): Kích hoạt phát video.
@@ -47,8 +47,8 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
     *   *Payload:* `epIndex` (Number)
 *   **`change-server`** (Payload): Đổi server nguồn âm thanh (`Vietsub` / `Thuyết Minh` / `Lồng Tiếng`).
     *   *Payload:* `{ serverIndex: number, epIndex: number, currentTime: number }` (giữ nguyên tập và mốc thời gian đang phát; vẫn tương thích ngược nếu gửi `serverIndex` kiểu `Number`).
-*   **`sync-ai-dubbing`** (Payload): Đồng bộ bật/tắt, độ lệch nhịp thoại và chế độ giọng đọc (`🎭 Đối đáp Nam-Nữ` / `👩 Nữ` / `👨 Nam`) của AI Thuyết Minh trong phòng.
-    *   *Payload:* `{ enabled: boolean, offset: number, voiceMode?: 'auto-duet' | 'female' | 'male' }`
+*   **`sync-ai-dubbing`** (Payload): Đồng bộ bật/tắt và độ lệch nhịp thoại của AI Thuyết Minh trong phòng.
+    *   *Payload:* `{ enabled: boolean, offset: number }`
 *   **`buffering`**: Thông báo mình đang bị xoay (load) video.
 *   **`buffering-complete`**: Thông báo đã load video xong.
 *   **`chat-message`** (Payload): Gửi tin nhắn chat.
@@ -79,7 +79,7 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
 *   **`change-server`**: Lệnh đổi server nguồn âm thanh.
     *   *Payload:* `{ serverIndex: number, epIndex: number, currentTime: number } | number`
 *   **`sync-ai-dubbing`**: Lệnh đồng bộ trạng thái AI Thuyết Minh.
-    *   *Payload:* `{ enabled: boolean, offset: number, voiceMode?: 'auto-duet' | 'female' | 'male', updatedBy: string }`
+    *   *Payload:* `{ enabled: boolean, offset: number, updatedBy: string }`
 *   **`partner-buffering`**: Một người khác đang bị load video.
 *   **`partner-buffering-complete`**: Người đó đã load xong.
 *   **`chat-message`**: Có tin nhắn chat mới.

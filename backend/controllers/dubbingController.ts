@@ -60,52 +60,10 @@ const subtitleCache = new SimpleLRUCache<{
 }>(60, 30 * 60 * 1000);
 
 const translationCache = new SimpleLRUCache<string>(4000, 60 * 60 * 1000);
-const roleCache = new SimpleLRUCache<'M' | 'F'>(4000, 60 * 60 * 1000);
-const ttsAudioCache = new SimpleLRUCache<{ buffer: Buffer; engine: string }>(600, 30 * 60 * 1000);
+const ttsAudioCache = new SimpleLRUCache<Buffer>(600, 30 * 60 * 1000);
 
 const BROWSER_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
-
-/**
- * Suy luận nhanh giới tính người nói ('M' Nam / 'F' Nữ) dựa trên đại từ nhân xưng & ngữ cảnh xưng hô Tiếng Việt (REQ-MVD-001, REQ-MVD-002)
- */
-export const inferViSpeakerGender = (
-  viText: string,
-  fallbackRole: 'M' | 'F' = 'F'
-): 'M' | 'F' => {
-  const norm = String(viText || '').trim().toLowerCase();
-  if (!norm) return fallbackRole;
-
-  // Các dấu hiệu mạnh người nói là Nữ (xưng em/thiếp/mẹ/bổn cung hoặc gọi chồng/chàng/bệ hạ)
-  const strongFemaleSelf =
-    /^(em|thiếp|thần thiếp|nô tỳ|bổn cung|mẹ|má|chị)\b|\b(em sẽ|em không|em biết|em muốn|em yêu|em sợ|em xin|thần thiếp|thiếp không|thiếp sẽ|bổn cung|nô tỳ|chồng ơi|chàng ơi)\b/i;
-  // Các dấu hiệu mạnh người nói là Nam (xưng anh/trẫm/bổn vương/tại hạ/bố hoặc gọi nàng/ái phi/hoàng hậu/vợ ơi)
-  const strongMaleSelf =
-    /^(anh|trẫm|bổn vương|lão phu|tại hạ|bố|ba|cha|đại ca)\b|\b(anh sẽ|anh không|anh biết|anh muốn|anh yêu|anh xin|trẫm sẽ|trẫm đã|trẫm không|bổn vương|tại hạ|vợ ơi|nàng ơi|ái khanh|ái phi)\b/i;
-
-  const isF = strongFemaleSelf.test(norm);
-  const isM = strongMaleSelf.test(norm);
-
-  if (isF && !isM) return 'F';
-  if (isM && !isF) return 'M';
-
-  // Dấu hiệu phụ qua đối tượng được gọi ở đầu câu
-  if (/^(bệ hạ|điện hạ|công tử|thiếu gia|tướng quân|anh ơi)\b/i.test(norm)) return 'F';
-  if (/^(hoàng hậu|công chúa|tiểu thư|nàng|em ơi)\b/i.test(norm)) return 'M';
-
-  return fallbackRole;
-};
-
-export const inferRolesForBatch = (viLines: string[]): Array<'M' | 'F'> => {
-  let lastRole: 'M' | 'F' = 'F';
-  return viLines.map((line) => {
-    // Luân phiên nhẹ cho các câu hội thoại ngắn không có đại từ để tạo cảm giác đối đáp tự nhiên
-    const nextFallback: 'M' | 'F' = lastRole === 'F' ? 'M' : 'F';
-    const detected = inferViSpeakerGender(line, nextFallback);
-    lastRole = detected;
-    return detected;
-  });
-};
 
 const ALLOWED_SUBTITLE_HOST_PATTERNS = [
   /^opensubtitles-v3\.strem\.io$/i,
@@ -415,89 +373,13 @@ const fetchBatchTranslationVi = async (joinedText: string): Promise<string> => {
   return '';
 };
 
-// GET /api/dubbing/capabilities — Kiểm tra các tính năng AI nâng cao đang kích hoạt trên server
-export const getDubbingCapabilities = (_req: Request, res: Response) => {
-  return res.json({
-    contextAI: Boolean(process.env.GEMINI_API_KEY),
-    studioMultiVoice: Boolean(process.env.GOOGLE_TTS_API_KEY),
-  });
-};
-
-// Gọi Gemini 2.5 Flash-Lite dịch ngữ cảnh điện ảnh + phân vai Nam/Nữ (REQ-MVD-001, REQ-MVD-002)
-const callGeminiContextBatch = async (
-  lines: string[],
-  sourceLang: 'eng' | 'vie',
-  movieContext?: { title?: string; genre?: string; plot?: string }
-): Promise<{ translations: string[]; roles: Array<'M' | 'F'> } | null> => {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || lines.length === 0) return null;
-
-  const title = String(movieContext?.title || '').slice(0, 120);
-  const genre = String(movieContext?.genre || '').slice(0, 120);
-  const plot = String(movieContext?.plot || '').replace(/<[^>]+>/g, '').slice(0, 280);
-
-  const contextHeader = title
-    ? `Phim: "${title}" | Thể loại: ${genre || 'Phim truyện'} | Tóm tắt: ${plot}`
-    : 'Phim điện ảnh / truyền hình';
-
-  const prompt =
-    sourceLang === 'vie'
-      ? `${contextHeader}\nPhân tích danh sách ${lines.length} câu thoại Tiếng Việt dưới đây và dự đoán giới tính nhân vật đang nói từng câu ("M" cho Nam, "F" cho Nữ) dựa vào đại từ xưng hô và mạch đối thoại.\nTrả về ĐÚNG một mảng JSON gồm ${lines.length} phần tử chuỗi "M" hoặc "F" theo đúng thứ tự.\nInput:\n${JSON.stringify(lines)}`
-      : `${contextHeader}\nDịch ${lines.length} câu thoại phim dưới đây sang Tiếng Việt tự nhiên như biên kịch thuyết minh phim chuyên nghiệp (chọn đúng đại từ xưng hô phù hợp bối cảnh phim như Anh-Em, Trẫm-Nàng, Bệ hạ-Thần thiếp, Mày-Tao, Cậu-Tớ; câu gọn súc tích dễ đọc thành tiếng) VÀ dự đoán giới tính người nói ("M" cho Nam, "F" cho Nữ).\nTrả về ĐÚNG mảng JSON có đúng ${lines.length} phần tử dạng [{"v":"câu tiếng Việt","r":"M" hoặc "F"}].\nInput:\n${JSON.stringify(lines)}`;
-
-  const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const geminiRes = await axios.post(
-    geminiUrl,
-    {
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0.2,
-      },
-    },
-    { timeout: 10000 }
-  );
-
-  const rawJsonText = geminiRes.data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawJsonText) return null;
-
-  const parsed = JSON.parse(rawJsonText);
-  if (!Array.isArray(parsed) || parsed.length !== lines.length) return null;
-
-  if (sourceLang === 'vie') {
-    const roles: Array<'M' | 'F'> = parsed.map((r: any) =>
-      String(r).toUpperCase() === 'M' ? 'M' : 'F'
-    );
-    return { translations: lines, roles };
-  }
-
-  const translations = parsed.map((item: any, idx: number) =>
-    String(item?.v || lines[idx]).replace(/\s+/g, ' ').trim()
-  );
-  const roles: Array<'M' | 'F'> = parsed.map((item: any, idx: number) => {
-    const r = String(item?.r || '').toUpperCase();
-    if (r === 'M' || r === 'F') return r;
-    return inferViSpeakerGender(translations[idx], idx % 2 === 0 ? 'F' : 'M');
-  });
-
-  return { translations, roles };
-};
-
-// POST /api/dubbing/translate-cues  Body: { texts: string[], sourceLang?: 'eng'|'vie', movieContext?: { title, genre, plot } }
+// POST /api/dubbing/translate-cues  Body: { texts: string[] }
 export const translateCues = async (req: Request, res: Response) => {
   try {
     const texts = req.body?.texts;
     if (!Array.isArray(texts) || texts.length === 0 || texts.length > 80) {
       return res.status(400).json({ message: 'Mảng texts phải chứa từ 1 đến 80 câu thoại.' });
     }
-
-    const sourceLang: 'eng' | 'vie' =
-      String(req.body?.sourceLang || 'eng').toLowerCase() === 'vie' ? 'vie' : 'eng';
-    const movieContext = req.body?.movieContext;
-    const contextKeyPrefix = String(movieContext?.title || '')
-      .trim()
-      .toLowerCase()
-      .slice(0, 40);
 
     const sanitized = texts.map((t) =>
       String(t || '')
@@ -506,175 +388,54 @@ export const translateCues = async (req: Request, res: Response) => {
         .slice(0, 350)
     );
     const results: string[] = new Array(sanitized.length);
-    const roles: Array<'M' | 'F'> = new Array(sanitized.length);
     const uncachedIndices: number[] = [];
 
     sanitized.forEach((txt, idx) => {
       if (!txt) {
         results[idx] = '';
-        roles[idx] = 'F';
         return;
       }
-      const cacheKey = contextKeyPrefix ? `${contextKeyPrefix}|${sourceLang}|${txt}` : `${sourceLang}|${txt}`;
-      const cachedVi = sourceLang === 'vie' ? txt : translationCache.get(cacheKey) ?? translationCache.get(txt);
-      const cachedRole = roleCache.get(cacheKey);
-
-      const isFullyCached =
-        sourceLang === 'vie'
-          ? cachedRole !== undefined
-          : cachedVi !== undefined && (cachedRole !== undefined || !process.env.GEMINI_API_KEY);
-
-      if (isFullyCached && cachedVi !== undefined) {
-        results[idx] = cachedVi;
-        roles[idx] = cachedRole ?? inferViSpeakerGender(cachedVi, idx % 2 === 0 ? 'F' : 'M');
+      const cached = translationCache.get(txt);
+      if (cached !== undefined) {
+        results[idx] = cached;
       } else {
         uncachedIndices.push(idx);
       }
     });
 
-    let engineUsed = process.env.GEMINI_API_KEY
-      ? 'gemini-context'
-      : sourceLang === 'vie'
-      ? 'heuristic-roles'
-      : 'standard-gtx';
-
     if (uncachedIndices.length > 0) {
-      const subsetLines = uncachedIndices.map((i) => sanitized[i]);
-      let geminiSuccess = false;
+      const joined = uncachedIndices.map((i) => sanitized[i]).join('\n');
+      const fullTranslated = await fetchBatchTranslationVi(joined);
+      const splitLines = fullTranslated.split('\n');
 
-      if (process.env.GEMINI_API_KEY) {
-        try {
-          const geminiOut = await callGeminiContextBatch(subsetLines, sourceLang, movieContext);
-          if (geminiOut) {
-            uncachedIndices.forEach((origIdx, pos) => {
-              const viText = geminiOut.translations[pos] || sanitized[origIdx];
-              const role = geminiOut.roles[pos] || 'F';
-              const cacheKey = contextKeyPrefix
-                ? `${contextKeyPrefix}|${sourceLang}|${sanitized[origIdx]}`
-                : `${sourceLang}|${sanitized[origIdx]}`;
-              results[origIdx] = viText;
-              roles[origIdx] = role;
-              if (sourceLang !== 'vie') {
-                translationCache.set(cacheKey, viText);
-                translationCache.set(sanitized[origIdx], viText);
-              }
-              roleCache.set(cacheKey, role);
-            });
-            geminiSuccess = true;
-          }
-        } catch (gemErr: any) {
-          console.warn('Gemini context dubbing fallback triggered:', gemErr.message);
-        }
-      }
-
-      if (!geminiSuccess) {
-        if (sourceLang === 'vie') {
-          engineUsed = 'heuristic-roles';
-          const inferred = inferRolesForBatch(subsetLines);
-          uncachedIndices.forEach((origIdx, pos) => {
-            const cacheKey = contextKeyPrefix
-              ? `${contextKeyPrefix}|${sourceLang}|${sanitized[origIdx]}`
-              : `${sourceLang}|${sanitized[origIdx]}`;
-            results[origIdx] = sanitized[origIdx];
-            roles[origIdx] = inferred[pos];
-            roleCache.set(cacheKey, inferred[pos]);
-          });
-        } else {
-          engineUsed = 'standard-gtx';
-          const joined = subsetLines.join('\n');
-          const fullTranslated = await fetchBatchTranslationVi(joined);
-          const splitLines = fullTranslated.split('\n');
-          const translatedSubset = uncachedIndices.map((origIdx, pos) =>
-            (splitLines[pos] || sanitized[origIdx]).trim()
-          );
-          const inferred = inferRolesForBatch(translatedSubset);
-
-          uncachedIndices.forEach((origIdx, pos) => {
-            const viText = translatedSubset[pos];
-            const cacheKey = contextKeyPrefix
-              ? `${contextKeyPrefix}|${sourceLang}|${sanitized[origIdx]}`
-              : `${sourceLang}|${sanitized[origIdx]}`;
-            results[origIdx] = viText;
-            roles[origIdx] = inferred[pos];
-            translationCache.set(cacheKey, viText);
-            translationCache.set(sanitized[origIdx], viText);
-            roleCache.set(cacheKey, inferred[pos]);
-          });
-        }
-      }
+      uncachedIndices.forEach((origIdx, pos) => {
+        const viText = (splitLines[pos] || sanitized[origIdx]).trim();
+        results[origIdx] = viText;
+        translationCache.set(sanitized[origIdx], viText);
+      });
     }
 
-    return res.json({ translations: results, roles, engine: engineUsed });
+    return res.json({ translations: results });
   } catch (error: any) {
     console.error('Dubbing translateCues error:', error.message);
     return res.status(502).json({ message: 'Dịch phụ đề tự động tạm thời gián đoạn.' });
   }
 };
 
-// GET /api/dubbing/tts?text=...&voice=female|male
+// GET /api/dubbing/tts?text=...
 export const streamTTS = async (req: Request, res: Response) => {
   try {
     const text = String(req.query.text || '').trim();
-    const voice: 'male' | 'female' =
-      String(req.query.voice || 'female').toLowerCase() === 'male' ? 'male' : 'female';
-
     if (!text || text.length > 260) {
       return res.status(400).json({ message: 'Đoạn thoại cần đọc phải từ 1 đến 260 ký tự.' });
     }
 
-    const googleCloudKey = process.env.GOOGLE_TTS_API_KEY;
-    const cacheKey = `${googleCloudKey ? 'gcloud' : 'std'}:${voice}:${text}`;
-
-    const sendAudioResponse = (buffer: Buffer, engine: string) => {
+    const cachedAudio = ttsAudioCache.get(text);
+    if (cachedAudio) {
       res.setHeader('Content-Type', 'audio/mpeg');
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-      res.setHeader('Access-Control-Expose-Headers', 'X-Voice-Engine');
-      res.setHeader('X-Voice-Engine', engine);
       res.setHeader('Cache-Control', 'public, max-age=86400');
-      return res.send(buffer);
-    };
-
-    const cachedAudio = ttsAudioCache.get(cacheKey);
-    if (cachedAudio) {
-      return sendAudioResponse(cachedAudio.buffer, cachedAudio.engine);
-    }
-
-    // Tầng 1: Nếu có GOOGLE_TTS_API_KEY -> Dùng giọng chuẩn phòng thu Google Cloud WaveNet Nam (D) / Nữ (A)
-    if (googleCloudKey) {
-      try {
-        const gcloudUrl = `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(googleCloudKey)}`;
-        const gcloudRes = await axios.post(
-          gcloudUrl,
-          {
-            input: { text },
-            voice: {
-              languageCode: 'vi-VN',
-              name: voice === 'male' ? 'vi-VN-Wavenet-D' : 'vi-VN-Wavenet-A',
-            },
-            audioConfig: {
-              audioEncoding: 'MP3',
-              speakingRate: 1.05,
-              pitch: voice === 'male' ? -1.5 : 0.0,
-            },
-          },
-          { timeout: 7000 }
-        );
-
-        if (gcloudRes.data?.audioContent) {
-          const wavenetBuffer = Buffer.from(gcloudRes.data.audioContent, 'base64');
-          ttsAudioCache.set(cacheKey, { buffer: wavenetBuffer, engine: 'google-wavenet' });
-          return sendAudioResponse(wavenetBuffer, 'google-wavenet');
-        }
-      } catch (gErr: any) {
-        console.warn('Google Cloud WaveNet fallback to standard TTS:', gErr.message);
-      }
-    }
-
-    // Tầng 2 (Mặc định 0đ): Stream MP3 tiêu chuẩn kèm cờ standard-dsp để trình duyệt kích hoạt Web Audio Male/Female DSP
-    const stdCacheKey = `std:shared:${text}`;
-    const cachedStd = ttsAudioCache.get(stdCacheKey);
-    if (cachedStd) {
-      return sendAudioResponse(cachedStd.buffer, 'standard-dsp');
+      return res.send(cachedAudio);
     }
 
     const ttsUrls = [
@@ -706,8 +467,12 @@ export const streamTTS = async (req: Request, res: Response) => {
       throw lastErr || new Error('TTS upstream failed');
     }
 
-    ttsAudioCache.set(stdCacheKey, { buffer: audioBuffer, engine: 'standard-dsp' });
-    return sendAudioResponse(audioBuffer, 'standard-dsp');
+    ttsAudioCache.set(text, audioBuffer);
+
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.send(audioBuffer);
   } catch (error: any) {
     console.error('Dubbing streamTTS error:', error.message);
     return res.status(502).json({ message: 'Không thể tạo giọng đọc TTS lúc này.' });
