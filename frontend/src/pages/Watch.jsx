@@ -4,7 +4,6 @@ import axios from 'axios';
 import Hls from 'hls.js';
 import socket from '../services/socket';
 import { AuthContext } from '../context/AuthContext';
-import SEO from '../components/SEO';
 import { toast } from 'react-hot-toast';
 import { saveOmdbRatingToCache } from '../utils/ratingHelper';
 import { getMovieImageUrl } from '../utils/imageHelper';
@@ -455,8 +454,6 @@ const Watch = () => {
     );
   }
 
-  const currentEpName = episodes[currentEpIndex]?.name || '';
-  const seoDescription = `Đang xem phim ${movie?.name} tập ${currentEpName} trên Sook Movie. Tham gia xem chung cùng bạn bè ngay!`;
   const resolvedImdbId =
     (movie?.imdb?.id && /^tt\d+$/i.test(movie.imdb.id) ? movie.imdb.id : '') ||
     (omdbData?.imdbID && /^tt\d+$/i.test(omdbData.imdbID) ? omdbData.imdbID : '');
@@ -470,13 +467,6 @@ const Watch = () => {
 
   return (
     <div className="min-h-screen bg-black text-white flex flex-col">
-      <SEO
-        title={`Đang xem ${movie?.name} Tập ${currentEpName}`}
-        description={seoDescription}
-        image={getMovieImageUrl(movie?.thumb_url)}
-        url={`/watch/${slug}`}
-      />
-
       {/* Top bar — Netflix watch style */}
       <div className="bg-black/90 backdrop-blur-sm px-4 md:px-6 py-3 flex items-center justify-between border-b border-gray-900/50 z-50">
         <div className="flex items-center gap-4">

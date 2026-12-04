@@ -8,7 +8,7 @@ import { Request, CookieOptions } from 'express';
  */
 
 const PROJECT_VERCEL_PREVIEW_REGEX =
-  /^https:\/\/sook-movie(?:-[a-z0-9-]+)?-lmtrung1606s-projects\.vercel\.app$/i;
+  /^https:\/\/(?:sookk-web|sook-movie)(?:-[a-z0-9-]+)?-lmtrung1606s-projects\.vercel\.app$/i;
 
 const LOCAL_DEV_ORIGIN_REGEX =
   /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+|172\.(1[6-9]|2[0-9]|3[0-1])\.\d+\.\d+):\d+$/;
@@ -29,7 +29,7 @@ export const isAllowedCorsOrigin = (
     .replace(/\/+$/, '');
   const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV ?? 'development';
 
-  const exactAllowed = new Set<string>(['https://sook-movie-web.vercel.app']);
+  const exactAllowed = new Set<string>(['https://sookk-web.vercel.app']);
   if (frontendUrl) {
     exactAllowed.add(frontendUrl);
   }

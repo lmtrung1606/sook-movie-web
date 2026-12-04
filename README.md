@@ -28,7 +28,6 @@ Sook là một nền tảng xem phim trực tuyến thời gian thực (Co-watch
 
 ### 5. Giao Diện (UI/UX)
 - Giao diện chuẩn **Netflix** với Dark Mode sâu (nền `#0d0d0d`).
-- SEO Meta Tags động tối ưu hóa trải nghiệm tìm kiếm (`react-helmet-async`).
 - Các chỉ số thiết kế với phong cách Glassmorphism, Gradient Glowing sang trọng.
 
 ## 🛠️ Công nghệ sử dụng (Tech Stack)
@@ -38,7 +37,7 @@ Sook là một nền tảng xem phim trực tuyến thời gian thực (Co-watch
 - **Styling:** Tailwind CSS v4
 - **Routing:** React Router DOM
 - **Player:** Hls.js (xử lý luồng `.m3u8`) & React-Player
-- **State/SEO:** Context API, React-Helmet-Async
+- **State:** Context API
 
 ### Backend
 - **Runtime:** Node.js

@@ -5,9 +5,9 @@
 1. **CORS Origin Verifier (`backend/utils/securityConfig.ts` & `backend/server.ts`):**
    * Tách hàm `isAllowedCorsOrigin(origin, env)` ra module riêng để kiểm thử trực tiếp bằng Jest (`REQ-SEC-001`).
    * Whitelist chính xác:
-     * `https://sook-movie-web.vercel.app`
+     * `https://sookk-web.vercel.app`
      * `process.env.FRONTEND_URL`
-     * Regex preview chính chủ: `/^https:\/\/sook-movie-web(?:-[a-z0-9-]+)?-lmtrung1606s-projects\.vercel\.app$/i`
+     * Regex preview chính chủ: `/^https:\/\/(?:sookk-web|sook-movie)(?:-[a-z0-9-]+)?-lmtrung1606s-projects\.vercel\.app$/i`
      * Origin mạng nội bộ (`localhost`, `127.0.0.1`, LAN IP) **chỉ được bật khi `NODE_ENV !== 'production'`**.
 
 2. **Socket.IO Cookie JWT Handshake (`backend/socket/socketHandler.ts`):**

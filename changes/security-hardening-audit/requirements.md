@@ -3,7 +3,7 @@
 * **REQ-SEC-001 (Giới hạn chặt CORS Origin):**
   * **GIVEN** một request cross-origin gửi tới Backend có kèm `Origin` header
   * **WHEN** hệ thống kiểm tra quyền truy cập CORS
-  * **THEN** Backend **SHALL** chỉ cho phép chính xác `https://sook-movie-web.vercel.app`, `FRONTEND_URL`, các preview URL thuộc đúng project `sook-movie-web` của chủ sở hữu (`lmtrung1606s-projects.vercel.app`), hoặc mạng nội bộ khi không ở môi trường `production`; VÀ **SHALL** từ chối mọi tên miền `.vercel.app` lạ khác.
+  * **THEN** Backend **SHALL** chỉ cho phép chính xác `https://sookk-web.vercel.app`, `FRONTEND_URL`, các preview URL thuộc đúng project của chủ sở hữu (`lmtrung1606s-projects.vercel.app`), hoặc mạng nội bộ khi không ở môi trường `production`; VÀ **SHALL** từ chối mọi tên miền `.vercel.app` lạ khác.
 
 * **REQ-SEC-002 (Xác thực JWT Cookie trên Socket.IO & Chống Mạo danh):**
   * **GIVEN** một kết nối Socket.IO gửi sự kiện `join-room` hoặc `chat-message`

@@ -3,7 +3,6 @@ import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import Home from './pages/Home';
 import { AuthProvider } from './context/AuthContext';
 import { Toaster } from 'react-hot-toast';
-import { HelmetProvider } from 'react-helmet-async';
 import apiClient from './utils/apiClient';
 import socket from './services/socket';
 import VietnamBadge from './components/VietnamBadge';
@@ -155,20 +154,18 @@ function App() {
   }, []);
 
   return (
-    <HelmetProvider>
-      <AuthProvider>
-        <BrowserRouter>
-          <Toaster position="top-right" />
-          <VietnamBadge />
-          <DisclaimerPopup />
-          <AppRoutes
-            maintenance={maintenance}
-            maintenanceLoading={maintenanceLoading}
-            onRetry={checkMaintenance}
-          />
-        </BrowserRouter>
-      </AuthProvider>
-    </HelmetProvider>
+    <AuthProvider>
+      <BrowserRouter>
+        <Toaster position="top-right" />
+        <VietnamBadge />
+        <DisclaimerPopup />
+        <AppRoutes
+          maintenance={maintenance}
+          maintenanceLoading={maintenanceLoading}
+          onRetry={checkMaintenance}
+        />
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
 

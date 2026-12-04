@@ -5,7 +5,6 @@ import apiClient from '../utils/apiClient';
 import { AuthContext } from '../context/AuthContext';
 import MovieCarousel from '../components/MovieCarousel';
 import SidebarLeaderboard from '../components/SidebarLeaderboard';
-import SEO from '../components/SEO';
 import toast from 'react-hot-toast';
 import { getMovieRating } from '../utils/ratingHelper';
 import { getMovieImageUrl } from '../utils/imageHelper';
@@ -351,8 +350,6 @@ const Home = () => {
 
   return (
     <div className="min-h-screen bg-[#141414] text-white font-sans pb-12 overflow-x-hidden">
-      <SEO />
-
       {/* Netflix-style Navbar */}
       <nav className={`fixed top-0 w-full z-50 transition-all duration-300 px-4 md:px-6 py-4 flex flex-wrap items-center justify-between ${isScrolled || isMobileMenuOpen ? 'bg-[#141414] shadow-lg' : 'bg-gradient-to-b from-black/80 to-transparent'}`}>
         <div className="flex items-center justify-between w-full md:w-auto">
