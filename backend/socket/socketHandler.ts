@@ -1,5 +1,18 @@
 import { isEnabled, getState } from '../middleware/maintenanceState';
 import { isBlacklistedGlobally, isBlacklistedPersonally } from '../services/blacklistService';
+import { verifySocketJwtCookie } from '../utils/securityHelpers';
+
+const GIPHY_URL_REGEX = /^https:\/\/(?:[a-z0-9-]+\.)?giphy\.com\//i;
+const SAFE_HTTPS_URL_REGEX = /^https:\/\/[^\s"'<>]+$/i;
+
+const sanitizeHttpsUrl = (raw: unknown, fallback = ''): string => {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500 || !SAFE_HTTPS_URL_REGEX.test(trimmed)) {
+    return fallback;
+  }
+  return trimmed;
+};
 
 // Lưu trữ trạng thái tất cả phòng đang hoạt động (in-memory)
 const activeRooms: Record<string, any> = {};
@@ -118,6 +131,11 @@ export default (io) => {
   io.on('connection', (socket) => {
     console.log(`🟢 User kết nối: ${socket.id}`);
 
+    // Giải mã danh tính chính chủ từ JWT HttpOnly Cookie trong handshake (REQ-SEC-002)
+    socket.authUser = verifySocketJwtCookie(socket.handshake?.headers?.cookie);
+    const chatTimestamps: number[] = [];
+    const reactionTimestamps: number[] = [];
+
     // Nếu maintenance đang bật → thông báo cho socket mới biết ngay
     if (isEnabled()) {
       const state = getState();
@@ -135,7 +153,29 @@ export default (io) => {
         return;
       }
 
-      const { roomId, password, username, displayName, avatarUrl, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword } = data;
+      if (!data || typeof data !== 'object' || typeof data.roomId !== 'string' || !/^[a-zA-Z0-9_-]{2,40}$/.test(data.roomId.trim())) {
+        if (callback) callback({ success: false, message: 'Mã phòng không hợp lệ!' });
+        return;
+      }
+
+      // Bắt buộc xác thực JWT Cookie cho mọi kết nối vào phòng xem chung (REQ-SEC-002: Chống mạo danh & kick user thật)
+      if (!socket.authUser || !socket.authUser.username) {
+        if (callback) callback({ success: false, message: 'Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại!' });
+        return;
+      }
+
+      const roomId = data.roomId.trim();
+      const { password, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword } = data;
+      const username = socket.authUser.username;
+      const displayName =
+        String(data.displayName || socket.authUser.displayName || username)
+          .replace(/[<>]/g, '')
+          .trim()
+          .slice(0, 40) || username;
+      const avatarUrl = sanitizeHttpsUrl(
+        data.avatarUrl || socket.authUser.avatarUrl,
+        `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(username)}`
+      );
 
       // --- BLACKLIST CHECK ---
       let targetMovieSlug = movieSlug;
@@ -375,24 +415,46 @@ export default (io) => {
       }
     });
 
-    // === CHAT MESSAGE ===
+    // === CHAT MESSAGE (REQ-SEC-002, REQ-SEC-006: Gắn danh tính đã xác thực, lọc Giphy URL & giới hạn tốc độ) ===
     socket.on('chat-message', (data) => {
-      if (socket.roomId) {
-        socket.to(socket.roomId).emit('chat-message', {
-          senderId: data.displayName || data.username || 'Khách',
-          avatarUrl: data.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=fallback',
-          text: data.text,
-          gifUrl: data.gifUrl,
-          timestamp: new Date()
-        });
+      if (!socket.roomId || !socket.authUser) return;
+
+      const now = Date.now();
+      while (chatTimestamps.length > 0 && now - chatTimestamps[0] > 3000) {
+        chatTimestamps.shift();
       }
+      if (chatTimestamps.length >= 5) {
+        return; // Chặn spam quá 5 tin nhắn / 3 giây
+      }
+
+      const safeText = typeof data?.text === 'string' ? data.text.trim().slice(0, 500) : '';
+      const rawGif = typeof data?.gifUrl === 'string' ? data.gifUrl.trim() : '';
+      const safeGifUrl =
+        rawGif && rawGif.length <= 500 && GIPHY_URL_REGEX.test(rawGif) ? rawGif : null;
+
+      if (!safeText && !safeGifUrl) return;
+      chatTimestamps.push(now);
+
+      socket.to(socket.roomId).emit('chat-message', {
+        senderId: socket.displayName || socket.authUser.username || 'Thành viên',
+        avatarUrl:
+          socket.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=fallback',
+        text: safeText,
+        gifUrl: safeGifUrl,
+        timestamp: new Date(),
+      });
     });
 
-    // === REACTION ===
+    // === REACTION (REQ-SEC-006: Giới hạn chống spam thả tim gây giật UI) ===
     socket.on('reaction', () => {
-      if (socket.roomId) {
-        socket.to(socket.roomId).emit('reaction');
+      if (!socket.roomId) return;
+      const now = Date.now();
+      while (reactionTimestamps.length > 0 && now - reactionTimestamps[0] > 2000) {
+        reactionTimestamps.shift();
       }
+      if (reactionTimestamps.length >= 10) return;
+      reactionTimestamps.push(now);
+      socket.to(socket.roomId).emit('reaction');
     });
 
     // === DISCONNECT ===

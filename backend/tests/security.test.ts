@@ -16,6 +16,13 @@ import authMiddleware from '../middleware/authMiddleware';
 import adminAuthMiddleware from '../middleware/adminAuthMiddleware';
 import authRoutes from '../routes/authRoutes';
 import adminRoutes from '../routes/adminRoutes';
+import userRoutes from '../routes/userRoutes';
+import User from '../models/User';
+import setupSocket from '../socket/socketHandler';
+import {
+  isAllowedCorsOrigin,
+  constantTimeCompare,
+} from '../utils/securityHelpers';
 
 let mongoServer: MongoMemoryServer;
 let app: express.Application;
@@ -40,6 +47,7 @@ beforeAll(async () => {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/users', userRoutes);
 
   // Test endpoints using raw middleware
   app.get('/api/test/user-protected', authMiddleware, (req: any, res) => {
@@ -252,5 +260,211 @@ describe('User Login API — No token in response body', () => {
       .get('/api/test/user-protected')
       .set('Cookie', [`token=${fakeToken}`]);
     expect(res.status).toBe(401);
+  });
+});
+
+// ============================================================
+// TEST SUITE 5: Security Hardening Audit (REQ-SEC-001..006)
+// ============================================================
+describe('Full-Stack Security Hardening (REQ-SEC-001..006)', () => {
+  test('[REQ-SEC-001] CORS strict whitelist blocks foreign *.vercel.app domains and localhost in production', () => {
+    expect(isAllowedCorsOrigin('https://sook-movie-web.vercel.app', { nodeEnv: 'production' })).toBe(true);
+    expect(
+      isAllowedCorsOrigin('https://sook-movie-web-git-main-lmtrung1606s-projects.vercel.app', {
+        nodeEnv: 'production',
+      })
+    ).toBe(true);
+
+    // Chặn tuyệt đối các trang lạ trên Vercel và localhost khi đang ở môi trường production
+    expect(isAllowedCorsOrigin('https://evil-attacker.vercel.app', { nodeEnv: 'production' })).toBe(false);
+    expect(isAllowedCorsOrigin('https://sook-movie-web.vercel.app.evil.com', { nodeEnv: 'production' })).toBe(false);
+    expect(isAllowedCorsOrigin('http://localhost:5173', { nodeEnv: 'production' })).toBe(false);
+
+    // Vẫn cho phép localhost ở môi trường dev
+    expect(isAllowedCorsOrigin('http://localhost:5173', { nodeEnv: 'development' })).toBe(true);
+  });
+
+  test('[REQ-SEC-004] Cross-site HTTPS logout clears cookies with SameSite=None and Secure, and prevents username enumeration', async () => {
+    const logoutUserRes = await request(app)
+      .post('/api/auth/logout')
+      .set('Origin', 'https://sook-movie-web.vercel.app');
+    expect(logoutUserRes.status).toBe(200);
+    const userSetCookie = String(logoutUserRes.headers['set-cookie'] || '');
+    expect(userSetCookie).toMatch(/SameSite=None/i);
+    expect(userSetCookie).toMatch(/Secure/i);
+
+    const logoutAdminRes = await request(app)
+      .post('/api/admin/logout')
+      .set('Origin', 'https://sook-movie-web.vercel.app');
+    expect(logoutAdminRes.status).toBe(200);
+    const adminSetCookie = String(logoutAdminRes.headers['set-cookie'] || '');
+    expect(adminSetCookie).toMatch(/SameSite=None/i);
+    expect(adminSetCookie).toMatch(/Secure/i);
+
+    // Kiểm tra chống dò tài khoản (Username Enumeration): 2 lỗi trả cùng 1 nội dung thông báo
+    const nonExistRes = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'ghost_user_999', password: 'wrongpassword' });
+    const wrongPassRes = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'securitytestuser', password: 'wrongpassword' });
+    expect(nonExistRes.body.message).toBe(wrongPassRes.body.message);
+
+    // Kiểm tra constantTimeCompare an toàn với chuỗi khác độ dài
+    expect(constantTimeCompare('short', 'very_long_password_12345')).toBe(false);
+    expect(constantTimeCompare('ExactMatch@1', 'ExactMatch@1')).toBe(true);
+  });
+
+  test('[REQ-SEC-005] Personal Blacklist ignores spoofed x-user-id header and honors only signed JWT cookie', async () => {
+    const victim = await User.findOne({ username: 'securitytestuser' });
+    expect(victim).toBeTruthy();
+    victim!.personalBlacklist = {
+      movieSlugs: ['phim-bi-chan-rieng'],
+      categorySlugs: [],
+      countrySlugs: [],
+    } as any;
+    await victim!.save();
+
+    // Kẻ lạ gắn x-user-id giả mạo không có JWT cookie -> KHÔNG được lộ phim-bi-chan-rieng
+    const spoofedRes = await request(app)
+      .get('/api/admin/blacklist/public')
+      .set('x-user-id', String(victim!._id));
+    expect(spoofedRes.status).toBe(200);
+    expect(spoofedRes.body.movieSlugs).not.toContain('phim-bi-chan-rieng');
+
+    // Chính chủ có JWT cookie hợp lệ -> nhận đúng danh sách chặn cá nhân
+    const validToken = jwt.sign(
+      { user: { id: String(victim!._id), username: victim!.username } },
+      process.env.JWT_SECRET!,
+      { expiresIn: '1h' }
+    );
+    const authRes = await request(app)
+      .get('/api/admin/blacklist/public')
+      .set('Cookie', [`token=${validToken}`]);
+    expect(authRes.status).toBe(200);
+    expect(authRes.body.movieSlugs).toContain('phim-bi-chan-rieng');
+  });
+
+  test('[REQ-SEC-006] Profile update rejects javascript:/HTTP avatarUrl and HTML tags in displayName', async () => {
+    const victim = await User.findOne({ username: 'securitytestuser' });
+    const validToken = jwt.sign(
+      { user: { id: String(victim!._id), username: victim!.username } },
+      process.env.JWT_SECRET!,
+      { expiresIn: '1h' }
+    );
+
+    const jsAvatarRes = await request(app)
+      .put('/api/users/profile')
+      .set('Cookie', [`token=${validToken}`])
+      .send({ displayName: 'CleanName', avatarUrl: 'javascript:alert(1)' });
+    expect(jsAvatarRes.status).toBe(400);
+
+    const htmlNameRes = await request(app)
+      .put('/api/users/profile')
+      .set('Cookie', [`token=${validToken}`])
+      .send({ displayName: '<img src=x onerror=alert(1)>' });
+    expect(htmlNameRes.status).toBe(400);
+
+    const validProfileRes = await request(app)
+      .put('/api/users/profile')
+      .set('Cookie', [`token=${validToken}`])
+      .send({
+        displayName: 'Minh Trung',
+        avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=trung',
+      });
+    expect(validProfileRes.status).toBe(200);
+  });
+
+  test('[REQ-SEC-002 & REQ-SEC-006] Socket.IO rejects unauthenticated join-room, prevents username spoofing, and strips untrusted gifUrl', async () => {
+    let connectionHandler: ((s: any) => void) | null = null;
+    const rooms = new Map<string, Set<any>>();
+    const fakeIo: any = {
+      sockets: { sockets: new Map() },
+      on: (ev: string, cb: any) => {
+        if (ev === 'connection') connectionHandler = cb;
+      },
+      to: (roomId: string) => ({
+        emit: (ev: string, payload: any) => {
+          (rooms.get(roomId) || new Set()).forEach((m) => m.received.push({ ev, payload }));
+        },
+      }),
+      emit: jest.fn(),
+    };
+    setupSocket(fakeIo);
+
+    const makeSock = (id: string, cookieStr?: string) => {
+      const handlers: Record<string, any> = {};
+      const sock: any = {
+        id,
+        handshake: { headers: cookieStr ? { cookie: cookieStr } : {} },
+        received: [],
+        disconnect: jest.fn(),
+        on: (ev: string, fn: any) => {
+          handlers[ev] = fn;
+        },
+        join: (r: string) => {
+          if (!rooms.has(r)) rooms.set(r, new Set());
+          rooms.get(r)!.add(sock);
+        },
+        to: (r: string) => ({
+          emit: (ev: string, payload: any) => {
+            (rooms.get(r) || new Set()).forEach((m) => {
+              if (m !== sock) m.received.push({ ev, payload });
+            });
+          },
+        }),
+        emit: (ev: string, payload: any) => sock.received.push({ ev, payload }),
+        trigger: async (ev: string, ...args: any[]) => handlers[ev]?.(...args),
+      };
+      fakeIo.sockets.sockets.set(id, sock);
+      connectionHandler!(sock);
+      return sock;
+    };
+
+    // 1. Socket không có JWT cookie cố tình join-room giả danh 'alice' -> PHẢI bị từ chối!
+    const unauthSock = makeSock('unauth-1');
+    let unauthRes: any;
+    await unauthSock.trigger(
+      'join-room',
+      { roomId: 'sec-room', username: 'alice', displayName: 'Fake Alice' },
+      (r: any) => {
+        unauthRes = r;
+      }
+    );
+    expect(unauthRes.success).toBe(false);
+
+    // 2. Alice thật vào phòng với JWT cookie hợp lệ
+    const aliceToken = jwt.sign(
+      { user: { id: 'u1', username: 'alice', displayName: 'Alice' } },
+      process.env.JWT_SECRET!
+    );
+    const aliceSock = makeSock('alice-sock', `token=${aliceToken}`);
+    let aliceJoin: any;
+    await aliceSock.trigger('join-room', { roomId: 'sec-room' }, (r: any) => {
+      aliceJoin = r;
+    });
+    expect(aliceJoin.success).toBe(true);
+
+    // 3. Mallory có tài khoản riêng nhưng cố tình truyền username='alice' để đá Alice khỏi phòng -> KHÔNG đá được Alice!
+    const malloryToken = jwt.sign(
+      { user: { id: 'u2', username: 'mallory', displayName: 'Mallory' } },
+      process.env.JWT_SECRET!
+    );
+    const mallorySock = makeSock('mallory-sock', `token=${malloryToken}`);
+    await mallorySock.trigger(
+      'join-room',
+      { roomId: 'sec-room', username: 'alice' },
+      () => {}
+    );
+    expect(aliceSock.disconnect).not.toHaveBeenCalled();
+
+    // 4. Mallory gửi link ảnh theo dõi IP ngoài Giphy -> gifUrl không hợp lệ bị loại bỏ
+    await mallorySock.trigger('chat-message', {
+      text: 'Hello',
+      gifUrl: 'https://evil-ip-logger.example.com/pixel.gif',
+    });
+    const chatEvent = aliceSock.received.find((x: any) => x.ev === 'chat-message');
+    expect(chatEvent.payload.gifUrl).toBeNull();
+    expect(chatEvent.payload.text).toBe('Hello');
   });
 });

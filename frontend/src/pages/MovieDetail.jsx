@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast';
 import MovieCarousel from '../components/MovieCarousel';
 import SEO from '../components/SEO';
 import { getMovieImageUrl } from '../utils/imageHelper';
+import { sanitizeMovieHtml } from '../utils/sanitizeHtml';
 
 const MovieDetail = () => {
   const { slug } = useParams();
@@ -208,7 +209,7 @@ const MovieDetail = () => {
 
           <div
             className="text-gray-300 mb-8 text-lg line-clamp-4 leading-relaxed hidden md:block"
-            dangerouslySetInnerHTML={{ __html: movie.content }}
+            dangerouslySetInnerHTML={{ __html: sanitizeMovieHtml(movie.content) }}
           ></div>
 
           <div className="flex flex-col sm:flex-row items-center sm:items-start justify-center md:justify-start gap-3 w-full">

@@ -1,5 +1,6 @@
 import User from '../models/User';
 import { getGlobalBlacklist } from '../services/blacklistService';
+import { extractOptionalUserId } from '../utils/securityHelpers';
 
 // Lấy danh sách phòng Public đang hoạt động, lọc theo blacklist của user
 export const getPublicRooms = async (req, res) => {
@@ -14,8 +15,8 @@ export const getPublicRooms = async (req, res) => {
     let categorySlugs = [...globalBlacklist.categorySlugs];
     let countrySlugs  = [...globalBlacklist.countrySlugs];
 
-    // --- Merge Personal Blacklist của user (nếu có) ---
-    const userId = req.headers['x-user-id'];
+    // --- Merge Personal Blacklist của user chính chủ từ JWT Cookie (REQ-SEC-005) ---
+    const userId = extractOptionalUserId(req);
     if (userId) {
       try {
         const user = await User.findById(userId).select('personalBlacklist').lean();

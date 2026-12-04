@@ -8,14 +8,7 @@ const apiClient = axios.create({
 });
 
 // Authentication relies solely on HttpOnly cookies (sent automatically with withCredentials: true)
-// Interceptor: Gắn token vào header Authorization nếu có
-apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
+// Không đọc hay đính kèm JWT từ localStorage để chống đánh cắp token qua XSS (OWASP A07)
 
 // Interceptor: bắt response 503 maintenance từ BẤT KỲ API nào
 // → dispatch event để App.jsx chuyển sang trang bảo trì NGAY LẬP TỨC

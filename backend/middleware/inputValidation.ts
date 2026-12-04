@@ -128,3 +128,60 @@ export const userBlacklistAddValidation = [
     .isLength({ max: 300 }).withMessage('name quá dài'),
   validate
 ];
+
+// =============================================
+// Validation rules cho Cập nhật Hồ sơ, Yêu thích & Lịch sử xem (REQ-SEC-006)
+// =============================================
+export const profileUpdateValidation = [
+  body('displayName')
+    .optional()
+    .trim()
+    .isLength({ min: 1, max: 40 }).withMessage('Tên hiển thị phải từ 1-40 ký tự')
+    .custom((val) => !/[<>]/.test(val)).withMessage('Tên hiển thị không được chứa ký tự thẻ HTML'),
+  body('avatarUrl')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 500 }).withMessage('URL ảnh đại diện quá dài')
+    .isURL({ protocols: ['https'], require_protocol: true }).withMessage('Ảnh đại diện phải là đường dẫn HTTPS hợp lệ'),
+  validate,
+];
+
+export const historySyncValidation = [
+  body('slug')
+    .trim()
+    .notEmpty().withMessage('Missing slug')
+    .isLength({ max: 200 }).withMessage('Slug quá dài')
+    .customSanitizer(sanitizeMongoQuery),
+  body('name')
+    .optional()
+    .trim()
+    .isLength({ max: 300 }).withMessage('Tên phim quá dài'),
+  body('thumb_url')
+    .optional()
+    .trim()
+    .isLength({ max: 500 }).withMessage('URL ảnh thu nhỏ quá dài'),
+  body('episodeIndex')
+    .optional()
+    .isInt({ min: 0, max: 5000 }).withMessage('episodeIndex không hợp lệ'),
+  body('time')
+    .optional()
+    .isFloat({ min: 0, max: 86400 }).withMessage('Thời gian xem không hợp lệ'),
+  validate,
+];
+
+export const favoriteBodyValidation = [
+  body('slug')
+    .trim()
+    .notEmpty().withMessage('Thiếu slug')
+    .isLength({ max: 200 }).withMessage('Slug quá dài')
+    .customSanitizer(sanitizeMongoQuery),
+  body('name')
+    .optional()
+    .trim()
+    .isLength({ max: 300 }).withMessage('Tên phim quá dài'),
+  body('thumb_url')
+    .optional()
+    .trim()
+    .isLength({ max: 500 }).withMessage('URL ảnh thu nhỏ quá dài'),
+  validate,
+];

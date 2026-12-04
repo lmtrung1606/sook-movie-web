@@ -33,8 +33,8 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
 
 ## Socket.io Events (Từ Client gửi lên Server)
 
-*   **`join-room`** (Payload, Callback): Request tạo hoặc tham gia phòng.
-    *   *Payload:* `{ roomId, password, username, displayName, avatarUrl, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword }`
+*   **`join-room`** (Payload, Callback): Request tạo hoặc tham gia phòng *(Bắt buộc handshake có cookie `token` JWT hợp lệ; server gắn cứng `username` từ JWT để chống mạo danh)*.
+    *   *Payload:* `{ roomId, password, displayName, avatarUrl, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword }`
     *   *Callback:* `{ success: boolean, isHost?: boolean, message: string, currentEpIndex?: number, currentServerIndex?: number, aiDubbing?: { enabled: boolean, offset: number } | null, needPassword?: boolean }`
 *   **`join-solo-watch`** (Payload): Báo cáo đang xem một mình.
     *   *Payload:* `movieSlug` (String)

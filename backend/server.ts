@@ -24,24 +24,12 @@ import roomRoutes from './routes/roomRoutes';
 import adminRoutes from './routes/adminRoutes';
 import aiRoutes from './routes/aiRoutes';
 import dubbingRoutes from './routes/dubbingRoutes';
+import { isAllowedCorsOrigin } from './utils/securityHelpers';
 const app = express();
 app.set('trust proxy', 1);
 
-const isLocalOrigin = (origin: string) => {
-  return /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+|172\.(1[6-9]|2[0-9]|3[0-1])\.\d+\.\d+):\d+$/.test(origin);
-};
-
-const allowedOrigins = [
-  'https://sook-movie-web.vercel.app',
-  process.env.FRONTEND_URL
-].filter(Boolean) as string[];
-
-const isVercelOrigin = (origin: string) => {
-  return origin.endsWith('.vercel.app');
-};
-
 const verifyOrigin = (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
-  if (!origin || allowedOrigins.includes(origin) || isLocalOrigin(origin) || isVercelOrigin(origin)) {
+  if (isAllowedCorsOrigin(origin)) {
     callback(null, true);
   } else {
     console.error(`Blocked origin by CORS: ${origin}`);

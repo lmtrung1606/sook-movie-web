@@ -3,7 +3,7 @@ const router = express.Router();
 import * as authController from '../controllers/authController';
 import auth  from '../middleware/authMiddleware';
 import { loginLimiter, registerLimiter }  from '../middleware/rateLimiter';
-import { loginValidation, registerValidation }  from '../middleware/inputValidation';
+import { loginValidation, registerValidation, historySyncValidation }  from '../middleware/inputValidation';
 
 // @route   POST api/auth/register
 // @desc    Register user
@@ -28,7 +28,7 @@ router.post('/logout', authController.logout);
 // @route   POST api/auth/history
 // @desc    Sync watch history
 // @access  Private
-router.post('/history', auth, authController.syncHistory);
+router.post('/history', auth, historySyncValidation, authController.syncHistory);
 
 // @route   DELETE api/auth/history/:slug
 // @desc    Remove an item from watch history

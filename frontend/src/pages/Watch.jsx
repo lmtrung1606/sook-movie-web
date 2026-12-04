@@ -16,6 +16,7 @@ import {
   findMatchingEpisodeIndex,
 } from '../utils/audioHelper';
 import { extractEpisodeNumber } from '../utils/srtParser';
+import { sanitizeMovieHtml } from '../utils/sanitizeHtml';
 import AIVoiceoverPanel from '../components/AIVoiceoverPanel';
 
 window.Hls = Hls;
@@ -501,9 +502,9 @@ const Watch = () => {
           </button>
         </div>
 
-        {/* Description */}
+        {/* Description (đã làm sạch chống XSS - REQ-SEC-003) */}
         {movie?.content && (
-          <div className="text-gray-400 text-sm leading-relaxed mb-8 line-clamp-3 max-w-4xl" dangerouslySetInnerHTML={{ __html: movie.content }}></div>
+          <div className="text-gray-400 text-sm leading-relaxed mb-8 line-clamp-3 max-w-4xl" dangerouslySetInnerHTML={{ __html: sanitizeMovieHtml(movie.content) }}></div>
         )}
 
         {/* OMDB Info: IMDB Rating & Cast */}

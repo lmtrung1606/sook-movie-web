@@ -1,25 +1,19 @@
 import User from '../models/User';
 import Blacklist from '../models/Blacklist';
 import jwt from 'jsonwebtoken';
-import crypto from 'crypto';
 import axios from 'axios';
 import * as maintenance from '../middleware/maintenanceState';
+import {
+  constantTimeCompare,
+  getSessionCookieOptions,
+  extractOptionalUserId,
+} from '../utils/securityHelpers';
 
 // Cache blacklist in-memory (TTL 5 phút) để giảm query MongoDB lặp lại
 let publicBlacklistCache: { data: object; expiry: number } | null = null;
 const BLACKLIST_CACHE_TTL_MS = 5 * 60 * 1000; // 5 phút
 
 const invalidatePublicBlacklistCache = () => { publicBlacklistCache = null; };
-
-
-// Timing-safe string comparison to prevent timing attacks (OWASP A04)
-const safeCompare = (a: string, b: string): boolean => {
-  try {
-    return crypto.timingSafeEqual(Buffer.from(a, 'utf-8'), Buffer.from(b, 'utf-8'));
-  } catch {
-    return false; // Different lengths
-  }
-};
 
 // POST /api/admin/login — Admin đăng nhập (tách biệt hoàn toàn khỏi User)
 export const login = (req, res) => {
@@ -28,7 +22,7 @@ export const login = (req, res) => {
   const adminUsername = process.env.ADMIN_USERNAME;
   const adminPassword = process.env.ADMIN_PASSWORD;
 
-  if (!safeCompare(username, adminUsername) || !safeCompare(password, adminPassword)) {
+  if (!constantTimeCompare(username, adminUsername) || !constantTimeCompare(password, adminPassword)) {
     return res.status(401).json({ message: 'Sai tài khoản hoặc mật khẩu admin' });
   }
 
@@ -39,13 +33,9 @@ export const login = (req, res) => {
     { expiresIn: '2h' }
   );
 
-  const isProduction = process.env.NODE_ENV === 'production' || (req.headers.origin && req.headers.origin.startsWith('https://'));
-
   res.cookie('admin_token', token, {
-    httpOnly: true,
-    secure: !!isProduction,
-    sameSite: isProduction ? 'none' : 'lax',
-    maxAge: 2 * 60 * 60 * 1000 // 2 hours
+    ...getSessionCookieOptions(req),
+    maxAge: 2 * 60 * 60 * 1000, // 2 hours
   });
 
   res.json({ username: adminUsername, expiresIn: '2 giờ' });
@@ -53,7 +43,7 @@ export const login = (req, res) => {
 
 // POST /api/admin/logout
 export const logout = (req, res) => {
-  res.clearCookie('admin_token');
+  res.clearCookie('admin_token', getSessionCookieOptions(req));
   res.json({ message: 'Đăng xuất admin thành công' });
 };
 
@@ -278,8 +268,8 @@ export const getPublicBlacklist = async (req, res) => {
 
     const globalBl = publicBlacklistCache.data as any;
 
-    // --- Personal BL (nếu có userId trong header) ---
-    const userId = req.headers['x-user-id'];
+    // --- Personal BL (lấy userId chính chủ từ JWT Cookie đã ký - REQ-SEC-005) ---
+    const userId = extractOptionalUserId(req);
     if (userId) {
       try {
         const user = await User.findById(userId).select('personalBlacklist').lean();

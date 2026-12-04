@@ -1,6 +1,7 @@
 import User from '../models/User';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { getSessionCookieOptions } from '../utils/securityHelpers';
 
 // Register
 export const register = async (req, res) => {
@@ -40,16 +41,15 @@ export const login = async (req, res) => {
   try {
     const { username, password, rememberMe } = req.body;
 
-    // Find user
+    // Find user & check password (gộp thông báo lỗi chống Username Enumeration - REQ-SEC-004)
     const user = await User.findOne({ username });
     if (!user) {
-      return res.status(400).json({ message: 'Tài khoản không tồn tại' });
+      return res.status(400).json({ message: 'Sai tài khoản hoặc mật khẩu' });
     }
 
-    // Check password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      return res.status(400).json({ message: 'Mật khẩu không đúng' });
+      return res.status(400).json({ message: 'Sai tài khoản hoặc mật khẩu' });
     }
 
     // Dữ liệu mã hóa vào JWT (Chỉ giữ thông tin cơ bản để token nhẹ)
@@ -84,15 +84,7 @@ export const login = async (req, res) => {
       (err, token) => {
         if (err) throw err;
 
-        const isProduction = process.env.NODE_ENV === 'production' || (req.headers.origin && req.headers.origin.startsWith('https://'));
-
-        // Set HttpOnly cookie
-        const cookieOptions: any = {
-          httpOnly: true,
-          secure: !!isProduction,
-          sameSite: isProduction ? 'none' : 'lax'
-        };
-        
+        const cookieOptions: any = getSessionCookieOptions(req);
         if (cookieMaxAge) {
           cookieOptions.maxAge = cookieMaxAge;
         }
@@ -130,9 +122,9 @@ export const me = async (req, res) => {
   }
 };
 
-// Logout
+// Logout (truyền đúng thuộc tính SameSite/Secure để trình duyệt xóa sạch cookie cross-site - REQ-SEC-004)
 export const logout = (req, res) => {
-  res.clearCookie('token');
+  res.clearCookie('token', getSessionCookieOptions(req));
   res.json({ message: 'Đăng xuất thành công' });
 };
 

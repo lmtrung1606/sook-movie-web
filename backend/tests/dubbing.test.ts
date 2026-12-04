@@ -1,6 +1,9 @@
 import request from 'supertest';
 import express from 'express';
 import axios from 'axios';
+import jwt from 'jsonwebtoken';
+
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'dubbing_test_jwt_secret_key';
 import dubbingRoutes from '../routes/dubbingRoutes';
 import {
   isAllowedSubtitleUrl,
@@ -289,11 +292,21 @@ Câu thoại chuẩn VTT đầu tiên.`;
 
       setupSocket(fakeIo);
 
-      const connectClient = (id: string) => {
+      const connectClient = (id: string, username = id, displayName = username) => {
         const handlers: Record<string, (...args: any[]) => any> = {};
         const received: Array<{ event: string; payload: any }> = [];
+        const signedToken = jwt.sign(
+          { user: { id: `uid-${username}`, username, displayName } },
+          process.env.JWT_SECRET as string,
+          { expiresIn: '1h' }
+        );
         const sock: any = {
           id,
+          handshake: {
+            headers: {
+              cookie: `token=${signedToken}`,
+            },
+          },
           on: (ev: string, fn: (...args: any[]) => any) => {
             handlers[ev] = fn;
           },
@@ -333,8 +346,8 @@ Câu thoại chuẩn VTT đầu tiên.`;
 
     it('should preserve epIndex & broadcast currentTime on object change-server payload, while staying backward-compatible with numeric payload', async () => {
       const { connectClient } = createMockSocketEnv();
-      const host = connectClient('sock-host');
-      const guest = connectClient('sock-guest');
+      const host = connectClient('sock-host', 'alice', 'Alice');
+      const guest = connectClient('sock-guest', 'bob', 'Bob');
 
       let hostJoinRes: any;
       await host.trigger(
@@ -376,7 +389,7 @@ Câu thoại chuẩn VTT đầu tiên.`;
       });
 
       // Thành viên thứ 3 vào sau phải nhận đúng currentServerIndex=1, currentEpIndex=4 và aiDubbing
-      const lateJoiner = connectClient('sock-late');
+      const lateJoiner = connectClient('sock-late', 'charlie', 'Charlie');
       let lateRes: any;
       await lateJoiner.trigger(
         'join-room',
@@ -391,7 +404,7 @@ Câu thoại chuẩn VTT đầu tiên.`;
 
       // Tương thích ngược: gửi payload số nguyên cũ sẽ reset currentEpIndex về 0
       await host.trigger('change-server', 0);
-      const lateJoiner2 = connectClient('sock-late-2');
+      const lateJoiner2 = connectClient('sock-late-2', 'dave', 'Dave');
       let lateRes2: any;
       await lateJoiner2.trigger(
         'join-room',

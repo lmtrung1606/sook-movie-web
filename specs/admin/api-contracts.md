@@ -15,8 +15,8 @@ Lấy trạng thái bảo trì hiện tại.
 *   **Response (200):** `{ "enabled": boolean, "message": string, "enabledAt": Date }`
 
 ### `GET /api/admin/blacklist/public`
-Lấy blacklist toàn cục (đã được trộn thêm blacklist cá nhân nếu có truyền `x-user-id`).
-*   **Headers:** `x-user-id` (optional)
+Lấy blacklist toàn cục (đã được trộn thêm blacklist cá nhân nếu người dùng có phiên đăng nhập hợp lệ qua JWT Cookie `token`).
+*   **Cookies:** `token` (optional, HttpOnly JWT — xác thực chính chủ để trộn `personalBlacklist`)
 *   **Response (200):** `{ "movieSlugs": [], "categorySlugs": [], "countrySlugs": [] }`
 
 ## Endpoints Được bảo vệ (Cần cookie `admin_token`)
