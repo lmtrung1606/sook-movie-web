@@ -1,9 +1,10 @@
 import { Request, Response } from 'express';
 import axios from 'axios';
+import https from 'https';
 
 /**
  * Controller xử lý Phụ đề tự động, Dịch thuật & Giọng đọc TTS cho AI Thuyết Minh
- * Refs: REQ-DUB-007, REQ-DUB-009, REQ-DUB-011
+ * Refs: REQ-DUB-007, REQ-DUB-009, REQ-DUB-011, REQ-DUB-016
  */
 
 export interface SubtitleCue {
@@ -60,7 +61,18 @@ const subtitleCache = new SimpleLRUCache<{
 }>(60, 30 * 60 * 1000);
 
 const translationCache = new SimpleLRUCache<string>(4000, 60 * 60 * 1000);
-const ttsAudioCache = new SimpleLRUCache<Buffer>(600, 30 * 60 * 1000);
+const ttsAudioCache = new SimpleLRUCache<Buffer>(800, 30 * 60 * 1000);
+
+// Tái sử dụng kết nối TCP/TLS Keep-Alive để giảm ~180-250ms bắt tay SSL mỗi câu thoại khi tua (REQ-DUB-016)
+export const keepAliveHttpsAgent = new https.Agent({
+  keepAlive: true,
+  maxSockets: 32,
+  maxFreeSockets: 12,
+  keepAliveMsecs: 30000,
+});
+
+// Gộp chung các request TTS trùng nội dung đang bay đồng thời (ví dụ nhiều người trong Phòng Xem Chung cùng tua)
+const inFlightTtsMap = new Map<string, Promise<Buffer>>();
 
 const BROWSER_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
@@ -334,6 +346,7 @@ const fetchBatchTranslationVi = async (joinedText: string): Promise<string> => {
       body,
       {
         timeout: 8000,
+        httpsAgent: keepAliveHttpsAgent,
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
           'User-Agent': BROWSER_USER_AGENT,
@@ -355,6 +368,7 @@ const fetchBatchTranslationVi = async (joinedText: string): Promise<string> => {
     fallbackBody,
     {
       timeout: 8000,
+      httpsAgent: keepAliveHttpsAgent,
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
         'User-Agent': BROWSER_USER_AGENT,
@@ -430,49 +444,62 @@ export const streamTTS = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Đoạn thoại cần đọc phải từ 1 đến 260 ký tự.' });
     }
 
-    const cachedAudio = ttsAudioCache.get(text);
-    if (cachedAudio) {
+    const sendMp3 = (buf: Buffer) => {
       res.setHeader('Content-Type', 'audio/mpeg');
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       res.setHeader('Cache-Control', 'public, max-age=86400');
-      return res.send(cachedAudio);
+      return res.send(buf);
+    };
+
+    const cachedAudio = ttsAudioCache.get(text);
+    if (cachedAudio) {
+      return sendMp3(cachedAudio);
     }
 
-    const ttsUrls = [
-      `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(text)}`,
-      `https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=vi&client=gtx&q=${encodeURIComponent(text)}`,
-    ];
+    let pendingPromise = inFlightTtsMap.get(text);
+    if (!pendingPromise) {
+      pendingPromise = (async () => {
+        const ttsUrls = [
+          `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(text)}`,
+          `https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=vi&client=gtx&q=${encodeURIComponent(text)}`,
+        ];
 
-    let audioBuffer: Buffer | null = null;
-    let lastErr: any = null;
+        let audioBuffer: Buffer | null = null;
+        let lastErr: any = null;
 
-    for (const ttsUrl of ttsUrls) {
-      try {
-        const ttsRes = await axios.get(ttsUrl, {
-          responseType: 'arraybuffer',
-          timeout: 7000,
-          maxContentLength: 1024 * 1024,
-          headers: {
-            'User-Agent': BROWSER_USER_AGENT,
-          },
-        });
-        audioBuffer = Buffer.from(ttsRes.data);
-        break;
-      } catch (err) {
-        lastErr = err;
-      }
+        for (const ttsUrl of ttsUrls) {
+          try {
+            const ttsRes = await axios.get(ttsUrl, {
+              responseType: 'arraybuffer',
+              timeout: 7000,
+              maxContentLength: 1024 * 1024,
+              httpsAgent: keepAliveHttpsAgent,
+              headers: {
+                'User-Agent': BROWSER_USER_AGENT,
+              },
+            });
+            audioBuffer = Buffer.from(ttsRes.data);
+            break;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+
+        if (!audioBuffer) {
+          throw lastErr || new Error('TTS upstream failed');
+        }
+
+        ttsAudioCache.set(text, audioBuffer);
+        return audioBuffer;
+      })().finally(() => {
+        inFlightTtsMap.delete(text);
+      });
+
+      inFlightTtsMap.set(text, pendingPromise);
     }
 
-    if (!audioBuffer) {
-      throw lastErr || new Error('TTS upstream failed');
-    }
-
-    ttsAudioCache.set(text, audioBuffer);
-
-    res.setHeader('Content-Type', 'audio/mpeg');
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
-    return res.send(audioBuffer);
+    const resolvedBuffer = await pendingPromise;
+    return sendMp3(resolvedBuffer);
   } catch (error: any) {
     console.error('Dubbing streamTTS error:', error.message);
     return res.status(502).json({ message: 'Không thể tạo giọng đọc TTS lúc này.' });

@@ -9,6 +9,7 @@ import {
   isAllowedSubtitleUrl,
   parseSrtContent,
   detectSubtitleReleaseInfo,
+  keepAliveHttpsAgent,
 } from '../controllers/dubbingController';
 import setupSocket from '../socket/socketHandler';
 
@@ -265,6 +266,38 @@ Câu thoại chuẩn VTT đầu tiên.`;
       const res2 = await request(app).get('/api/dubbing/tts?text=Xin%20chao%20cac%20ban');
       expect(res2.status).toBe(200);
       expect(mockedAxios.get).toHaveBeenCalledTimes(1);
+    });
+
+    it('[REQ-DUB-016] should reuse Keep-Alive HTTPS agent and deduplicate concurrent identical TTS requests (Co-Watching seek burst)', async () => {
+      expect(keepAliveHttpsAgent.options.keepAlive).toBe(true);
+
+      const sharedMp3 = Buffer.from([0x49, 0x44, 0x33, 0x04, 0x77]);
+      mockedAxios.get.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            setTimeout(() => resolve({ data: sharedMp3 } as any), 45);
+          })
+      );
+
+      // Giả lập 4 thành viên trong Phòng Xem Chung cùng tua tới phút 85:00 và gọi TTS cùng 1 câu đồng thời
+      const concurrentText = encodeURIComponent('Câu thoại phút 85 đồng thời cho cả phòng xem chung');
+      const responses = await Promise.all([
+        request(app).get(`/api/dubbing/tts?text=${concurrentText}`),
+        request(app).get(`/api/dubbing/tts?text=${concurrentText}`),
+        request(app).get(`/api/dubbing/tts?text=${concurrentText}`),
+        request(app).get(`/api/dubbing/tts?text=${concurrentText}`),
+      ]);
+
+      responses.forEach((r) => {
+        expect(r.status).toBe(200);
+        expect(r.headers['content-type']).toContain('audio/mpeg');
+      });
+      // Chỉ được gọi lên Google TTS đúng 1 lần duy nhất thay vì 4 lần!
+      expect(mockedAxios.get).toHaveBeenCalledTimes(1);
+      expect(mockedAxios.get).toHaveBeenCalledWith(
+        expect.stringContaining('translate_tts'),
+        expect.objectContaining({ httpsAgent: keepAliveHttpsAgent })
+      );
     });
   });
 

@@ -1,24 +1,31 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import apiClient from '../utils/apiClient';
 import { parseSubtitleText } from '../utils/srtParser';
+import {
+  isVideoFramePlayable,
+  selectCueForPlayback,
+  computeRemainingPlaybackRate,
+  selectUpcomingPreloadCues,
+  partitionTranslationCandidates,
+} from '../utils/dubbingSchedulerCore';
 
 /**
- * Custom Hook điều phối "AI Thuyết Minh Tự Động (Beta)" (Tối ưu độ trễ thấp & chống rớt câu)
- * - Tự động tải phụ đề theo IMDb ID (OpenSubtitles v3 qua Backend)
- * - Dịch cuốn chiếu cụm lớn (65 câu/lượt) qua POST + ưu tiên tức thì khi Tua (seeked) + cooldown chống 429
- * - Chia sẻ chung Promise đang tải (In-flight Dedup Map) chống mất tiếng do race condition
- * - Bộ đếm nhịp 80ms + bù trễ đầu file MP3 (LEAD_TIME = 0.25s) + preload 6 câu trong 20s tới
- * - Audio Ducking tự động hạ âm lượng phim gốc khi có thoại & khôi phục mượt mà
- * Refs: REQ-DUB-007, REQ-DUB-008, REQ-DUB-009, REQ-DUB-010
+ * Custom Hook điều phối "AI Thuyết Minh Tự Động (Beta)" — Kiến trúc Smooth Seek & Zero-Drop Sync
+ * - Tự động tải phụ đề theo IMDb ID (ưu tiên WEB-DL khớp bản FHD/HD)
+ * - Khóa loa chờ khung hình HLS sẵn sàng (readyState >= 3 & không waiting), tận dụng lúc chờ hình để nạp sẵn MP3 vào RAM
+ * - Hủy tức thì luồng tải cũ bằng AbortController + seekEpoch khi người dùng bấm Tua / kéo thanh thời gian
+ * - Dịch nhanh 2 tầng khi Tua trên sub Anh (gói siêu nhỏ 4 câu phát ngay + gói 60 câu chạy ngầm)
+ * - Tự gắn lại listener khi thẻ <video> khởi tạo trễ hoặc đổi nguồn phát trong Watch / Room
+ * Refs: REQ-DUB-007..010, REQ-DUB-012..015
  */
 
 const VI_DIACRITIC_REGEX =
   /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 
-// Bù khoảng lặng ~180ms đầu file MP3 TTS + ~50ms giải mã âm thanh để tiếng khớp ngay lúc mở miệng
-const LEAD_TIME_SEC = 0.25;
-const MAX_BLOB_CACHE = 90;
-const MAX_CONCURRENT_PRELOADS = 3;
+const MAX_BLOB_CACHE = 120;
+const MAX_CONCURRENT_PRELOADS = 4;
+const SEEK_DEBOUNCE_MS = 90;
+const TICK_INTERVAL_MS = 60;
 
 const detectNeedsTranslation = (cues = []) => {
   if (!cues.length) return false;
@@ -56,16 +63,28 @@ export const useAIVoiceover = ({
 
   const cuesRef = useRef([]);
   const needsTranslationRef = useRef(false);
-  const translatingBatchRef = useRef(false);
+  const translatingBgRef = useRef(false);
   const translateCooldownUntilRef = useRef(0);
   const enabledRef = useRef(false);
   const duckRatioRef = useRef(0.25);
   const syncOffsetRef = useRef(0);
+  const readyLabelRef = useRef('');
 
   const ttsAudioRef = useRef(null);
   const ttsBlobCacheRef = useRef(new Map());
-  // Map<text, Promise<string | null>> dùng chung Promise cho cả Preload lẫn Speak thật (không bao giờ rớt câu)
+  // Map<text, Promise<string | null>> chia sẻ chung Promise giữa Preload và Speak trong cùng phiên tua
   const ttsInFlightMapRef = useRef(new Map());
+  // Map<text, AbortController> hủy tức thì các request cũ khi Tua sang khúc mới
+  const ttsAbortMapRef = useRef(new Map());
+  const priorityTranslateAbortRef = useRef(null);
+
+  const seekEpochRef = useRef(0);
+  const seekDebounceTimerRef = useRef(null);
+  const justSeekedRef = useRef(false);
+  const isVideoBufferingRef = useRef(false);
+  const pausedByBufferRef = useRef(false);
+  const activeCueEndEffRef = useRef(0);
+
   const speakGenIdRef = useRef(0);
   const lastSpokenCueIndexRef = useRef(-1);
   const isSpeakingRef = useRef(false);
@@ -109,10 +128,36 @@ export const useAIVoiceover = ({
     video.volume = Math.max(0.05, Math.min(1, baseVolumeRef.current * duckRatioRef.current));
   }, [videoRef]);
 
+  /**
+   * Hủy sạch toàn bộ các HTTP request preload/dịch ưu tiên của mốc thời gian cũ (REQ-DUB-013)
+   */
+  const abortStaleNetworkWork = useCallback(() => {
+    seekEpochRef.current += 1;
+    if (seekDebounceTimerRef.current) {
+      clearTimeout(seekDebounceTimerRef.current);
+      seekDebounceTimerRef.current = null;
+    }
+    if (priorityTranslateAbortRef.current) {
+      try {
+        priorityTranslateAbortRef.current.abort();
+      } catch {}
+      priorityTranslateAbortRef.current = null;
+    }
+    for (const ctrl of ttsAbortMapRef.current.values()) {
+      try {
+        ctrl.abort();
+      } catch {}
+    }
+    ttsAbortMapRef.current.clear();
+    ttsInFlightMapRef.current.clear();
+    return seekEpochRef.current;
+  }, []);
+
   const stopSpeaking = useCallback(
     (resetLastCue = false) => {
       speakGenIdRef.current += 1;
       isSpeakingRef.current = false;
+      pausedByBufferRef.current = false;
       if (ttsAudioRef.current) {
         try {
           ttsAudioRef.current.onended = null;
@@ -136,85 +181,99 @@ export const useAIVoiceover = ({
   );
 
   const clearBlobCache = useCallback(() => {
+    abortStaleNetworkWork();
     for (const url of ttsBlobCacheRef.current.values()) {
       try {
         URL.revokeObjectURL(url);
       } catch {}
     }
     ttsBlobCacheRef.current.clear();
-    ttsInFlightMapRef.current.clear();
-  }, []);
+  }, [abortStaleNetworkWork]);
 
   /**
-   * Tải âm thanh TTS có chia sẻ chung Promise đang bay (deduplicated in-flight promise)
+   * Tải âm thanh TTS có gắn AbortController theo seekEpoch & chia sẻ chung Promise đang bay
    */
-  const fetchTtsBlobUrl = useCallback(async (rawText, { urgent = false } = {}) => {
-    const text = truncateForTTS(rawText);
-    if (!text) return null;
+  const fetchTtsBlobUrl = useCallback(
+    async (rawText, { urgent = false, epoch = seekEpochRef.current } = {}) => {
+      const text = truncateForTTS(rawText);
+      if (!text) return null;
 
-    if (ttsBlobCacheRef.current.has(text)) {
-      return ttsBlobCacheRef.current.get(text);
-    }
+      if (ttsBlobCacheRef.current.has(text)) {
+        // Làm tươi vị trí LRU
+        const existingUrl = ttsBlobCacheRef.current.get(text);
+        ttsBlobCacheRef.current.delete(text);
+        ttsBlobCacheRef.current.set(text, existingUrl);
+        return existingUrl;
+      }
 
-    if (ttsInFlightMapRef.current.has(text)) {
-      return ttsInFlightMapRef.current.get(text);
-    }
+      if (epoch !== seekEpochRef.current) return null;
 
-    // Nếu là tải trước nền (không khẩn cấp) thì giới hạn số luồng song song để nhường băng thông cho câu hiện tại
-    if (!urgent && ttsInFlightMapRef.current.size >= MAX_CONCURRENT_PRELOADS) {
-      return null;
-    }
+      if (ttsInFlightMapRef.current.has(text)) {
+        return ttsInFlightMapRef.current.get(text);
+      }
 
-    const reqPromise = apiClient
-      .get('/api/dubbing/tts', {
-        params: { text },
-        responseType: 'blob',
-        timeout: 7500,
-      })
-      .then((res) => {
-        const blobUrl = URL.createObjectURL(res.data);
-        if (ttsBlobCacheRef.current.size >= MAX_BLOB_CACHE) {
-          const oldestKey = ttsBlobCacheRef.current.keys().next().value;
-          if (oldestKey) {
-            const oldUrl = ttsBlobCacheRef.current.get(oldestKey);
-            if (oldUrl) URL.revokeObjectURL(oldUrl);
-            ttsBlobCacheRef.current.delete(oldestKey);
+      if (!urgent && ttsInFlightMapRef.current.size >= MAX_CONCURRENT_PRELOADS) {
+        return null;
+      }
+
+      const abortCtrl = new AbortController();
+      ttsAbortMapRef.current.set(text, abortCtrl);
+
+      const reqPromise = apiClient
+        .get('/api/dubbing/tts', {
+          params: { text },
+          responseType: 'blob',
+          timeout: 7500,
+          signal: abortCtrl.signal,
+        })
+        .then((res) => {
+          const blobUrl = URL.createObjectURL(res.data);
+          if (ttsBlobCacheRef.current.size >= MAX_BLOB_CACHE) {
+            const oldestKey = ttsBlobCacheRef.current.keys().next().value;
+            if (oldestKey) {
+              const oldUrl = ttsBlobCacheRef.current.get(oldestKey);
+              if (oldUrl) URL.revokeObjectURL(oldUrl);
+              ttsBlobCacheRef.current.delete(oldestKey);
+            }
           }
-        }
-        ttsBlobCacheRef.current.set(text, blobUrl);
-        return blobUrl;
-      })
-      .catch(() => null)
-      .finally(() => {
-        ttsInFlightMapRef.current.delete(text);
-      });
+          ttsBlobCacheRef.current.set(text, blobUrl);
+          return blobUrl;
+        })
+        .catch(() => null)
+        .finally(() => {
+          if (ttsAbortMapRef.current.get(text) === abortCtrl) {
+            ttsAbortMapRef.current.delete(text);
+          }
+          if (ttsInFlightMapRef.current.get(text) === reqPromise) {
+            ttsInFlightMapRef.current.delete(text);
+          }
+        });
 
-    ttsInFlightMapRef.current.set(text, reqPromise);
-    return reqPromise;
-  }, []);
+      ttsInFlightMapRef.current.set(text, reqPromise);
+      return reqPromise;
+    },
+    []
+  );
 
   /**
-   * Preload trước tối đa 6 câu thoại sắp tới trong 20 giây tiếp theo
+   * Preload trước tối đa 10 câu thoại trong 32 giây tiếp theo (ưu tiên urgent cho các câu sát mốc tua)
    */
   const preloadUpcomingAround = useCallback(
-    (currentVideoTime = 0) => {
+    (currentVideoTime = 0, { urgentCount = 1, epoch = seekEpochRef.current } = {}) => {
       const cues = cuesRef.current;
       if (!cues.length || !enabledRef.current) return;
-      const offset = syncOffsetRef.current;
+      if (epoch !== seekEpochRef.current) return;
 
-      const upcoming = cues
-        .filter((c) => {
-          const endEff = c.end + offset;
-          const startEff = c.start + offset;
-          return endEff >= currentVideoTime && startEff <= currentVideoTime + 20;
-        })
-        .slice(0, 6);
+      const upcoming = selectUpcomingPreloadCues(cues, currentVideoTime, {
+        offset: syncOffsetRef.current,
+        horizonSec: 32,
+        maxCount: 10,
+      });
 
       upcoming.forEach((u, idx) => {
         const txt = needsTranslationRef.current ? u.viText : u.text;
         if (txt) {
-          // Câu đầu tiên ngay sát mốc hiện tại được đánh dấu urgent để nạp lập tức
-          fetchTtsBlobUrl(txt, { urgent: idx === 0 });
+          fetchTtsBlobUrl(txt, { urgent: idx < urgentCount, epoch });
         }
       });
     },
@@ -222,72 +281,131 @@ export const useAIVoiceover = ({
   );
 
   /**
-   * Dịch cuốn chiếu sang Tiếng Việt.
-   * Khi priority = true (vừa bật AI hoặc vừa Tua phim), cho phép chạy song song ngay tại mốc mới mà không bị khóa bởi đoạn cũ!
+   * Dịch một mảng câu thoại cụ thể và gán vào cue.viText
+   */
+  const translateCandidateList = useCallback(async (candidates, signal) => {
+    if (!candidates.length) return false;
+    candidates.forEach((c) => {
+      c._translating = true;
+    });
+
+    try {
+      const texts = candidates.map((c) => c.text);
+      const res = await apiClient.post(
+        '/api/dubbing/translate-cues',
+        { texts },
+        signal ? { signal } : undefined
+      );
+      const translations = Array.isArray(res.data?.translations) ? res.data.translations : [];
+      candidates.forEach((cue, i) => {
+        cue.viText = translations[i] || cue.text;
+        cue._translating = false;
+      });
+      translateCooldownUntilRef.current = 0;
+      return true;
+    } catch (err) {
+      const isCanceled =
+        err?.name === 'CanceledError' ||
+        err?.code === 'ERR_CANCELED' ||
+        signal?.aborted;
+      if (!isCanceled) {
+        translateCooldownUntilRef.current = Date.now() + 2500;
+      }
+      candidates.forEach((cue) => {
+        cue._translating = false;
+      });
+      return false;
+    }
+  }, []);
+
+  /**
+   * Dịch cuốn chiếu 2 tầng (REQ-DUB-014):
+   * - Khi priority = true (vừa bật AI hoặc vừa Tua): Dịch gói siêu nhỏ 4 câu ngay tại điểm tua (~200ms) -> nạp TTS ngay -> đẩy 60 câu tiếp theo chạy ngầm!
+   * - Khi priority = false (đang chạy bình thường): Duy trì đệm trước 260 giây.
    */
   const ensureTranslatedAround = useCallback(
-    async (currentVideoTime = 0, priority = false) => {
+    async (currentVideoTime = 0, priority = false, epoch = seekEpochRef.current) => {
       if (!needsTranslationRef.current) return;
       const cues = cuesRef.current;
       if (!cues.length) return;
 
-      if (!priority) {
-        if (translatingBatchRef.current) return;
-        if (Date.now() < translateCooldownUntilRef.current) return;
-      }
-
       const effectiveNow = currentVideoTime - syncOffsetRef.current;
-      const batchLimit = priority ? 50 : 65;
 
-      const candidates = cues
-        .filter(
-          (c) =>
-            c.end >= effectiveNow - 1.5 &&
-            c.start <= effectiveNow + 260 &&
-            !c.viText &&
-            !c._translating
-        )
-        .slice(0, batchLimit);
+      if (priority) {
+        const { fastBatch, backgroundBatch } = partitionTranslationCandidates(cues, effectiveNow);
+        if (fastBatch.length > 0) {
+          if (priorityTranslateAbortRef.current) {
+            try {
+              priorityTranslateAbortRef.current.abort();
+            } catch {}
+          }
+          const abortCtrl = new AbortController();
+          priorityTranslateAbortRef.current = abortCtrl;
 
-      if (candidates.length === 0) return;
+          const ok = await translateCandidateList(fastBatch, abortCtrl.signal);
+          if (priorityTranslateAbortRef.current === abortCtrl) {
+            priorityTranslateAbortRef.current = null;
+          }
+          if (!ok || epoch !== seekEpochRef.current) return;
 
-      if (!priority) {
-        translatingBatchRef.current = true;
+          if (enabledRef.current) {
+            setStatus('ready');
+            setStatusMessage(
+              readyLabelRef.current ||
+                `Sẵn sàng (${cuesRef.current.length} câu thoại - Đã dịch tự động VI)`
+            );
+            const latestTime = videoRef?.current?.currentTime ?? currentVideoTime;
+            preloadUpcomingAround(latestTime, { urgentCount: 2, epoch });
+          }
+        }
+
+        // Gói mở rộng 60 câu chạy ngầm hoàn toàn (không await chặn luồng đọc câu đầu tiên!)
+        if (backgroundBatch.length > 0 && !translatingBgRef.current) {
+          translatingBgRef.current = true;
+          translateCandidateList(backgroundBatch, undefined)
+            .then((bgOk) => {
+              if (bgOk && enabledRef.current && epoch === seekEpochRef.current) {
+                setStatus('ready');
+                setStatusMessage(
+                  readyLabelRef.current ||
+                    `Sẵn sàng (${cuesRef.current.length} câu thoại - Đã dịch tự động VI)`
+                );
+                const latestTime = videoRef?.current?.currentTime ?? currentVideoTime;
+                preloadUpcomingAround(latestTime, { urgentCount: 1, epoch });
+              }
+            })
+            .finally(() => {
+              translatingBgRef.current = false;
+            });
+        }
+        return;
       }
-      candidates.forEach((c) => {
-        c._translating = true;
-      });
 
+      // Chế độ dịch đệm bình thường khi đang phát
+      if (translatingBgRef.current) return;
+      if (Date.now() < translateCooldownUntilRef.current) return;
+
+      const { fastBatch, backgroundBatch } = partitionTranslationCandidates(cues, effectiveNow);
+      const combined = [...fastBatch, ...backgroundBatch].slice(0, 65);
+      if (combined.length === 0) return;
+
+      translatingBgRef.current = true;
       try {
-        const texts = candidates.map((c) => c.text);
-        const res = await apiClient.post('/api/dubbing/translate-cues', { texts });
-        const translations = Array.isArray(res.data?.translations) ? res.data.translations : [];
-        candidates.forEach((cue, i) => {
-          cue.viText = translations[i] || cue.text;
-          cue._translating = false;
-        });
-
-        translateCooldownUntilRef.current = 0;
-        if (enabledRef.current) {
+        const ok = await translateCandidateList(combined, undefined);
+        if (ok && enabledRef.current && epoch === seekEpochRef.current) {
           setStatus('ready');
-          setStatusMessage(`Sẵn sàng (${cuesRef.current.length} câu thoại - Đã dịch tự động VI)`);
-          // Tải trước ngay lập tức các file âm thanh của cụm vừa dịch xong
+          setStatusMessage(
+            readyLabelRef.current ||
+              `Sẵn sàng (${cuesRef.current.length} câu thoại - Đã dịch tự động VI)`
+          );
           const latestTime = videoRef?.current?.currentTime ?? currentVideoTime;
-          preloadUpcomingAround(latestTime);
+          preloadUpcomingAround(latestTime, { urgentCount: 1, epoch });
         }
-      } catch {
-        // Cooldown 2.5s tránh spam liên hoàn khi mạng chập chờn
-        translateCooldownUntilRef.current = Date.now() + 2500;
-        candidates.forEach((cue) => {
-          cue._translating = false;
-        });
       } finally {
-        if (!priority) {
-          translatingBatchRef.current = false;
-        }
+        translatingBgRef.current = false;
       }
     },
-    [preloadUpcomingAround, videoRef]
+    [preloadUpcomingAround, translateCandidateList, videoRef]
   );
 
   const speakWithWebSpeechFallback = useCallback(
@@ -303,7 +421,6 @@ export const useAIVoiceover = ({
       try {
         const voices = window.speechSynthesis.getVoices?.() || [];
         const viVoice = voices.find((v) => v.lang?.toLowerCase().startsWith('vi'));
-        // Nếu hệ điều hành không có giọng Tiếng Việt offline, không đọc giọng tiếng Anh lơ lớ hay câm lặng giữ ducking
         if (voices.length > 0 && !viVoice) {
           if (speakGenIdRef.current === expectedGenId) {
             isSpeakingRef.current = false;
@@ -347,44 +464,65 @@ export const useAIVoiceover = ({
   );
 
   const speakCue = useCallback(
-    async (cue, nextCue, spokenText) => {
+    async (cue, nextCue, spokenText, epochAtTrigger) => {
       const clean = truncateForTTS(spokenText);
       if (!clean || !enabledRef.current) return;
 
       const myGenId = ++speakGenIdRef.current;
-
-      // Tính toán khung thời gian khả dụng để câu trước đọc gọn gàng không lấn sang câu kế tiếp
-      const rawDuration = Math.max(1.1, cue.end - cue.start);
-      const gapToNext = nextCue ? Math.max(1.0, nextCue.start - cue.start - 0.08) : rawDuration + 0.5;
-      const availableSec = Math.min(rawDuration + 0.45, gapToNext);
-      const estimatedReadSec = clean.length / 13.5;
-      const playbackRate = Math.min(1.45, Math.max(1.12, estimatedReadSec / availableSec));
+      const offset = syncOffsetRef.current;
+      activeCueEndEffRef.current = cue.end + offset;
 
       setActiveText(clean);
 
       let blobUrl = ttsBlobCacheRef.current.get(clean) || null;
       if (!blobUrl) {
-        blobUrl = await fetchTtsBlobUrl(clean, { urgent: true });
+        blobUrl = await fetchTtsBlobUrl(clean, { urgent: true, epoch: epochAtTrigger });
       }
 
-      // Hủy nếu trong lúc chờ tải, người dùng đã tua sang chỗ khác, bấm Pause hoặc câu mới đã chiếm quyền
       const video = videoRef?.current;
+      // Kiểm tra lại sau khi tải mạng: nếu người dùng đã bấm Tua sang chỗ khác, Pause, hoặc video đang xoay buffering thì KHÔNG phát đè!
       if (
         myGenId !== speakGenIdRef.current ||
+        epochAtTrigger !== seekEpochRef.current ||
         !enabledRef.current ||
-        !video ||
-        video.paused
+        !video
       ) {
         return;
       }
 
-      // Nếu mạng quá chậm khiến video đã trôi qua quá xa mốc kết thúc của câu này (> 1.2s) thì bỏ qua không đọc trễ
-      if (video.currentTime > cue.end + syncOffsetRef.current + 1.2) {
+      // Nếu trong lúc tải MP3 mà video lỡ rơi vào trạng thái đang xoay nạp hình (readyState < 3), trả quyền lại cho bộ lập lịch để phát ngay khi có hình!
+      if (
+        !isVideoFramePlayable({
+          paused: video.paused,
+          ended: video.ended,
+          seeking: video.seeking,
+          isBuffering: isVideoBufferingRef.current,
+          readyState: video.readyState,
+        })
+      ) {
+        lastSpokenCueIndexRef.current = -1;
         isSpeakingRef.current = false;
         setActiveText('');
         restoreVideoVolume();
         return;
       }
+
+      // Nếu mạng quá chậm khiến video đã trôi qua xa mốc kết thúc của câu này (> 1.1s) thì bỏ qua không đọc trễ
+      if (video.currentTime > cue.end + offset + 1.1) {
+        isSpeakingRef.current = false;
+        setActiveText('');
+        restoreVideoVolume();
+        return;
+      }
+
+      // Tính tốc độ đọc ngay tại thời điểm THỰC SỰ bắt đầu phát âm thanh (tự bù nếu vừa tua vào giữa câu hoặc chờ mạng mất vài trăm ms)
+      const playbackRate = computeRemainingPlaybackRate({
+        cue,
+        nextCue,
+        cleanText: clean,
+        currentTime: video.currentTime,
+        offset,
+      });
 
       if (blobUrl) {
         try {
@@ -399,11 +537,13 @@ export const useAIVoiceover = ({
           audio.playbackRate = playbackRate;
 
           isSpeakingRef.current = true;
+          pausedByBufferRef.current = false;
           applyAudioDucking();
 
           audio.onended = () => {
             if (myGenId === speakGenIdRef.current) {
               isSpeakingRef.current = false;
+              pausedByBufferRef.current = false;
               setActiveText('');
               restoreVideoVolume();
             }
@@ -439,11 +579,19 @@ export const useAIVoiceover = ({
     const type = isSeries ? 'series' : 'movie';
     const lookupKey = `${imdbId}:${type}:s${seasonNumber}:e${episodeNumber}:${movieQuality}`;
     if (loadedLookupKeyRef.current === lookupKey && cuesRef.current.length > 0) {
+      const epoch = seekEpochRef.current;
+      const nowTime = videoRef?.current?.currentTime || 0;
       setStatus('ready');
-      preloadUpcomingAround(videoRef?.current?.currentTime || 0);
+      if (readyLabelRef.current) setStatusMessage(readyLabelRef.current);
+      if (needsTranslationRef.current) {
+        await ensureTranslatedAround(nowTime, true, epoch);
+      } else {
+        preloadUpcomingAround(nowTime, { urgentCount: 2, epoch });
+      }
       return;
     }
 
+    const myEpoch = abortStaleNetworkWork();
     setStatus('loading');
     setStatusMessage('Đang tìm phụ đề khớp thời gian trên OpenSubtitles...');
     stopSpeaking(true);
@@ -458,6 +606,8 @@ export const useAIVoiceover = ({
           quality: movieQuality || 'FHD',
         },
       });
+
+      if (myEpoch !== seekEpochRef.current) return;
 
       if (!res.data?.found || !Array.isArray(res.data.cues) || res.data.cues.length === 0) {
         cuesRef.current = [];
@@ -479,137 +629,310 @@ export const useAIVoiceover = ({
       setSelectedTrackId(res.data.selectedTrackId || '');
       setCuesCount(rawCues.length);
 
-      const nowTime = videoRef?.current?.currentTime || 0;
       const chosenTrack = (res.data.tracks || []).find(
         (t) => t.id === res.data.selectedTrackId
       );
       const trackHint = chosenTrack ? ` - ${chosenTrack.label}` : '';
+      readyLabelRef.current = res.data.needsTranslation
+        ? `Sẵn sàng (${rawCues.length} câu thoại - Đã dịch tự động VI${trackHint})`
+        : `Sẵn sàng (${rawCues.length} câu thoại${trackHint})`;
+
+      const liveNow = videoRef?.current?.currentTime || 0;
       if (res.data.needsTranslation) {
         setStatus('translating');
-        setStatusMessage(`Đang dịch tự động phụ đề sang Tiếng Việt${trackHint}...`);
-        await ensureTranslatedAround(nowTime, true);
+        setStatusMessage(`Đang dịch nhanh thoại tại vị trí hiện tại${trackHint}...`);
+        await ensureTranslatedAround(liveNow, true, myEpoch);
       } else {
         setStatus('ready');
-        setStatusMessage(`Sẵn sàng (${rawCues.length} câu thoại${trackHint})`);
-        preloadUpcomingAround(nowTime);
+        setStatusMessage(readyLabelRef.current);
+        preloadUpcomingAround(liveNow, { urgentCount: 2, epoch: myEpoch });
       }
     } catch {
-      setStatus('error');
-      setStatusMessage('Không thể tải phụ đề tự động lúc này. Hãy thử tải lên file .srt/.vtt từ máy.');
+      if (myEpoch === seekEpochRef.current) {
+        setStatus('error');
+        setStatusMessage('Không thể tải phụ đề tự động lúc này. Hãy thử tải lên file .srt/.vtt từ máy.');
+      }
     }
-  }, [ensureTranslatedAround, episodeNumber, imdbId, isSeries, movieQuality, preloadUpcomingAround, seasonNumber, stopSpeaking, videoRef]);
+  }, [
+    abortStaleNetworkWork,
+    ensureTranslatedAround,
+    episodeNumber,
+    imdbId,
+    isSeries,
+    movieQuality,
+    preloadUpcomingAround,
+    seasonNumber,
+    stopSpeaking,
+    videoRef,
+  ]);
 
-  // Tự động nạp lại phụ đề khi người dùng chuyển tập phim lúc AI Thuyết Minh đang bật
   useEffect(() => {
     if (!enabled) return;
     if (selectedTrackId === 'manual') return;
     fetchAutoSubtitles();
   }, [enabled, imdbId, isSeries, seasonNumber, episodeNumber, selectedTrackId, fetchAutoSubtitles]);
 
-  // Bộ điều phối phát thoại độ chính xác cao (80ms interval + sự kiện seeking/seeked)
+  // Bộ điều phối phát thoại tự gắn kết động thẻ <video> + khóa loa khi HLS đang buffering (REQ-DUB-012..015)
   useEffect(() => {
     if (!enabled) return undefined;
-    const video = videoRef?.current;
-    if (!video) return undefined;
 
-    if (!isDuckedRef.current && video.volume > 0) {
-      baseVolumeRef.current = video.volume;
-    }
+    let attachedVideo = null;
 
     const evaluatePlaybackTick = () => {
-      if (!enabledRef.current || video.paused || video.ended || video.seeking) return;
+      const video = videoRef?.current;
+      if (video !== attachedVideo) {
+        rebindVideoElement(video);
+      }
+      if (!enabledRef.current || !video) return;
+
       const cues = cuesRef.current;
       if (!cues.length) return;
 
       const currentTime = video.currentTime;
       const offset = syncOffsetRef.current;
+      const currentEpoch = seekEpochRef.current;
 
-      // Dịch cuốn chiếu giữ khoảng đệm trước mặt ~3-4 phút
-      if (needsTranslationRef.current) {
-        ensureTranslatedAround(currentTime, false);
+      // NGAY CẢ KHI video đang xoay buffering (readyState < 3), vẫn duy trì dịch đệm & preload ngầm để có hình là đọc liền!
+      if (!video.seeking) {
+        if (needsTranslationRef.current) {
+          ensureTranslatedAround(currentTime, false, currentEpoch);
+        }
+        preloadUpcomingAround(currentTime, { urgentCount: 1, epoch: currentEpoch });
       }
 
-      // Preload trước 6 câu thoại kế tiếp trong 20 giây
-      preloadUpcomingAround(currentTime);
+      // CHỈ PHÁT TIẾNG khi khung hình video thực sự đang chạy (không đọc trước trong lúc video đứng xoay vòng!)
+      if (
+        !isVideoFramePlayable({
+          paused: video.paused,
+          ended: video.ended,
+          seeking: video.seeking,
+          isBuffering: isVideoBufferingRef.current,
+          readyState: video.readyState,
+        })
+      ) {
+        return;
+      }
 
-      // Tìm câu thoại khớp thời điểm hiện tại (bù sớm LEAD_TIME_SEC để triệt tiêu khoảng lặng đầu MP3)
-      const activeIdx = cues.findIndex((c) => {
-        const triggerStart = c.start + offset - LEAD_TIME_SEC;
-        const triggerEnd = Math.max(c.end + offset, c.start + offset + 0.65);
-        return currentTime >= triggerStart && currentTime <= triggerEnd;
-      });
+      const { cue: activeCue, nextCue, skippedTailCueIndex } = selectCueForPlayback(
+        cues,
+        currentTime,
+        {
+          offset,
+          lastSpokenCueIndex: lastSpokenCueIndexRef.current,
+          isSpeaking: isSpeakingRef.current,
+          justSeeked: justSeekedRef.current,
+        }
+      );
 
-      if (activeIdx !== -1) {
-        const activeCue = cues[activeIdx];
-        if (lastSpokenCueIndexRef.current !== activeCue.index) {
-          // Nếu câu ngay trước đó còn dưới 0.3s cuối cùng đang đọc nốt thì nhường đọc trọn chữ rồi mới chuyển câu
-          const currentAudio = ttsAudioRef.current;
-          if (
-            isSpeakingRef.current &&
-            currentAudio &&
-            !currentAudio.paused &&
-            Number.isFinite(currentAudio.duration) &&
-            currentAudio.duration - currentAudio.currentTime > 0 &&
-            currentAudio.duration - currentAudio.currentTime < 0.32
-          ) {
-            return;
-          }
+      if (skippedTailCueIndex !== null) {
+        lastSpokenCueIndexRef.current = skippedTailCueIndex;
+        justSeekedRef.current = false;
+      }
 
-          const textToRead = needsTranslationRef.current ? activeCue.viText : activeCue.text;
-          if (textToRead) {
-            lastSpokenCueIndexRef.current = activeCue.index;
-            const nextCue = cues[activeIdx + 1] || null;
-            speakCue(activeCue, nextCue, textToRead);
-          }
+      if (activeCue) {
+        // Nếu câu trước còn dưới 0.28s cuối cùng đang đọc dốt chữ cuối thì nhường đọc trọn vẹn rồi mới nối câu kế
+        const currentAudio = ttsAudioRef.current;
+        if (
+          isSpeakingRef.current &&
+          currentAudio &&
+          !currentAudio.paused &&
+          Number.isFinite(currentAudio.duration) &&
+          currentAudio.duration - currentAudio.currentTime > 0 &&
+          currentAudio.duration - currentAudio.currentTime < 0.28
+        ) {
+          return;
+        }
+
+        const textToRead = needsTranslationRef.current ? activeCue.viText : activeCue.text;
+        if (textToRead) {
+          justSeekedRef.current = false;
+          lastSpokenCueIndexRef.current = activeCue.index;
+          speakCue(activeCue, nextCue, textToRead, currentEpoch);
         }
       }
     };
 
-    const handlePauseOrEnd = () => {
+    const handlePause = () => {
+      const video = videoRef?.current;
+      // Một số trình duyệt bắn pause tạm thời trong lúc seeking -> bỏ qua nếu đang seeking
+      if (video?.seeking) return;
+      isVideoBufferingRef.current = false;
       stopSpeaking(false);
     };
 
-    const handleSeeking = () => {
+    const handleEnded = () => {
+      isVideoBufferingRef.current = false;
       stopSpeaking(true);
     };
 
-    const handleSeeked = async () => {
-      stopSpeaking(true);
-      const targetTime = video.currentTime;
-      if (needsTranslationRef.current) {
-        await ensureTranslatedAround(targetTime, true);
+    // Khi video đứng hình xoay vòng do chưa tải kịp khúc mới (REQ-DUB-012)
+    const handleWaiting = () => {
+      isVideoBufferingRef.current = true;
+      const audio = ttsAudioRef.current;
+      if (isSpeakingRef.current && audio && !audio.paused) {
+        try {
+          audio.pause();
+          pausedByBufferRef.current = true;
+          restoreVideoVolume();
+        } catch {}
       }
-      preloadUpcomingAround(targetTime);
+    };
+
+    // Ngay khoảnh khắc HLS tải xong khúc mới và hình bắt đầu chạy!
+    const handleFrameReady = () => {
+      const video = videoRef?.current;
+      isVideoBufferingRef.current = false;
+
+      if (readyLabelRef.current && enabledRef.current && cuesRef.current.length > 0) {
+        setStatus('ready');
+        setStatusMessage(readyLabelRef.current);
+      }
+
+      const audio = ttsAudioRef.current;
+      if (
+        pausedByBufferRef.current &&
+        audio &&
+        audio.src &&
+        video &&
+        !video.paused &&
+        video.currentTime <= activeCueEndEffRef.current + 0.9
+      ) {
+        pausedByBufferRef.current = false;
+        isSpeakingRef.current = true;
+        applyAudioDucking();
+        audio.play().catch(() => {});
+        return;
+      }
+
+      pausedByBufferRef.current = false;
       evaluatePlaybackTick();
     };
 
+    // Ngay lúc người dùng chạm thanh tua (seeking): Hủy sạch request cũ ngay lập tức!
+    const handleSeeking = () => {
+      abortStaleNetworkWork();
+      justSeekedRef.current = true;
+      stopSpeaking(true);
+    };
+
+    // Khi thả chuột tại vị trí tua mới (kể cả khi khúc đó chưa load hình!)
+    const handleSeeked = () => {
+      const video = videoRef?.current;
+      if (!video) return;
+
+      justSeekedRef.current = true;
+      stopSpeaking(true);
+
+      // Nếu video chưa có sẵn dữ liệu khung hình tại điểm tua (readyState < 3), đánh dấu đang chờ hình
+      if (typeof video.readyState === 'number' && video.readyState < 3) {
+        isVideoBufferingRef.current = true;
+        if (cuesRef.current.length > 0) {
+          setStatusMessage('Đang nạp sẵn thoại trong lúc chờ video tải hình...');
+        }
+      } else {
+        isVideoBufferingRef.current = false;
+      }
+
+      if (seekDebounceTimerRef.current) {
+        clearTimeout(seekDebounceTimerRef.current);
+      }
+
+      const myEpoch = seekEpochRef.current;
+      seekDebounceTimerRef.current = setTimeout(async () => {
+        seekDebounceTimerRef.current = null;
+        if (myEpoch !== seekEpochRef.current || !enabledRef.current) return;
+
+        const latestVideo = videoRef?.current;
+        if (!latestVideo) return;
+        const targetTime = latestVideo.currentTime;
+
+        if (needsTranslationRef.current) {
+          await ensureTranslatedAround(targetTime, true, myEpoch);
+        } else {
+          preloadUpcomingAround(targetTime, { urgentCount: 2, epoch: myEpoch });
+        }
+
+        if (myEpoch === seekEpochRef.current) {
+          if (
+            !isVideoBufferingRef.current &&
+            readyLabelRef.current &&
+            cuesRef.current.length > 0
+          ) {
+            setStatus('ready');
+            setStatusMessage(readyLabelRef.current);
+          }
+          evaluatePlaybackTick();
+        }
+      }, SEEK_DEBOUNCE_MS);
+    };
+
     const handleVolumeChange = () => {
-      if (!isDuckedRef.current && !video.muted) {
+      const video = videoRef?.current;
+      if (video && !isDuckedRef.current && !video.muted) {
         baseVolumeRef.current = video.volume;
       }
     };
 
-    const tickTimer = setInterval(evaluatePlaybackTick, 80);
-    video.addEventListener('play', evaluatePlaybackTick);
-    video.addEventListener('pause', handlePauseOrEnd);
-    video.addEventListener('ended', handlePauseOrEnd);
-    video.addEventListener('seeking', handleSeeking);
-    video.addEventListener('seeked', handleSeeked);
-    video.addEventListener('volumechange', handleVolumeChange);
+    function detachVideoListeners(v) {
+      if (!v) return;
+      v.removeEventListener('play', handleFrameReady);
+      v.removeEventListener('playing', handleFrameReady);
+      v.removeEventListener('canplay', handleFrameReady);
+      v.removeEventListener('waiting', handleWaiting);
+      v.removeEventListener('pause', handlePause);
+      v.removeEventListener('ended', handleEnded);
+      v.removeEventListener('seeking', handleSeeking);
+      v.removeEventListener('seeked', handleSeeked);
+      v.removeEventListener('volumechange', handleVolumeChange);
+    }
+
+    function rebindVideoElement(nextVideo) {
+      if (attachedVideo === nextVideo) return;
+      detachVideoListeners(attachedVideo);
+      attachedVideo = nextVideo;
+      if (!nextVideo) return;
+
+      if (!isDuckedRef.current && nextVideo.volume > 0) {
+        baseVolumeRef.current = nextVideo.volume;
+      }
+      isVideoBufferingRef.current =
+        typeof nextVideo.readyState === 'number' && nextVideo.readyState < 3 && !nextVideo.paused;
+
+      nextVideo.addEventListener('play', handleFrameReady);
+      nextVideo.addEventListener('playing', handleFrameReady);
+      nextVideo.addEventListener('canplay', handleFrameReady);
+      nextVideo.addEventListener('waiting', handleWaiting);
+      nextVideo.addEventListener('pause', handlePause);
+      nextVideo.addEventListener('ended', handleEnded);
+      nextVideo.addEventListener('seeking', handleSeeking);
+      nextVideo.addEventListener('seeked', handleSeeked);
+      nextVideo.addEventListener('volumechange', handleVolumeChange);
+    }
+
+    rebindVideoElement(videoRef?.current || null);
+    const tickTimer = setInterval(evaluatePlaybackTick, TICK_INTERVAL_MS);
 
     return () => {
       clearInterval(tickTimer);
-      video.removeEventListener('play', evaluatePlaybackTick);
-      video.removeEventListener('pause', handlePauseOrEnd);
-      video.removeEventListener('ended', handlePauseOrEnd);
-      video.removeEventListener('seeking', handleSeeking);
-      video.removeEventListener('seeked', handleSeeked);
-      video.removeEventListener('volumechange', handleVolumeChange);
+      if (seekDebounceTimerRef.current) {
+        clearTimeout(seekDebounceTimerRef.current);
+        seekDebounceTimerRef.current = null;
+      }
+      detachVideoListeners(attachedVideo);
       stopSpeaking(false);
     };
-  }, [enabled, videoRef, ensureTranslatedAround, preloadUpcomingAround, speakCue, stopSpeaking]);
+  }, [
+    abortStaleNetworkWork,
+    applyAudioDucking,
+    enabled,
+    ensureTranslatedAround,
+    preloadUpcomingAround,
+    restoreVideoVolume,
+    speakCue,
+    stopSpeaking,
+    videoRef,
+  ]);
 
-  // Cleanup toàn bộ tài nguyên khi rời trang
   useEffect(() => {
     return () => {
       stopSpeaking(true);
@@ -622,6 +945,7 @@ export const useAIVoiceover = ({
       const next = typeof forceValue === 'boolean' ? forceValue : !enabledRef.current;
       setEnabled(next);
       if (!next) {
+        abortStaleNetworkWork();
         stopSpeaking(true);
         setStatus('idle');
         setStatusMessage('Đã tắt AI Thuyết Minh');
@@ -630,7 +954,7 @@ export const useAIVoiceover = ({
         onSyncBroadcast({ enabled: next, offset: syncOffsetRef.current });
       }
     },
-    [onSyncBroadcast, stopSpeaking]
+    [abortStaleNetworkWork, onSyncBroadcast, stopSpeaking]
   );
 
   const selectTrack = useCallback(
@@ -644,11 +968,14 @@ export const useAIVoiceover = ({
       setStatusMessage(`Đang nạp bản phụ đề: ${target.label}...`);
       stopSpeaking(true);
       clearBlobCache();
+      const myEpoch = seekEpochRef.current;
 
       try {
         const res = await apiClient.get('/api/dubbing/subtitles/load', {
           params: { url: target.url, lang: target.lang },
         });
+        if (myEpoch !== seekEpochRef.current) return;
+
         if (!res.data?.found || !res.data.cues?.length) {
           setStatus('no-subs');
           setStatusMessage('Bản phụ đề này trống hoặc lỗi định dạng.');
@@ -662,19 +989,25 @@ export const useAIVoiceover = ({
         needsTranslationRef.current = Boolean(res.data.needsTranslation);
         setCuesCount(rawCues.length);
 
-        const nowTime = videoRef?.current?.currentTime || 0;
+        readyLabelRef.current = res.data.needsTranslation
+          ? `Sẵn sàng (${rawCues.length} câu thoại - Đã dịch tự động VI - ${target.label})`
+          : `Sẵn sàng (${rawCues.length} câu thoại - ${target.label})`;
+
+        const liveNow = videoRef?.current?.currentTime || 0;
         if (res.data.needsTranslation) {
           setStatus('translating');
-          setStatusMessage('Đang dịch tự động phụ đề sang Tiếng Việt...');
-          await ensureTranslatedAround(nowTime, true);
+          setStatusMessage('Đang dịch nhanh thoại tại vị trí hiện tại...');
+          await ensureTranslatedAround(liveNow, true, myEpoch);
         } else {
           setStatus('ready');
-          setStatusMessage(`Sẵn sàng (${rawCues.length} câu thoại - ${target.label})`);
-          preloadUpcomingAround(nowTime);
+          setStatusMessage(readyLabelRef.current);
+          preloadUpcomingAround(liveNow, { urgentCount: 2, epoch: myEpoch });
         }
       } catch {
-        setStatus('error');
-        setStatusMessage('Không thể tải bản phụ đề đã chọn.');
+        if (myEpoch === seekEpochRef.current) {
+          setStatus('error');
+          setStatusMessage('Không thể tải bản phụ đề đã chọn.');
+        }
       }
     },
     [clearBlobCache, ensureTranslatedAround, preloadUpcomingAround, stopSpeaking, tracks, videoRef]
@@ -685,6 +1018,7 @@ export const useAIVoiceover = ({
       if (!file) return;
       stopSpeaking(true);
       clearBlobCache();
+      const myEpoch = seekEpochRef.current;
       setStatus('loading');
       setStatusMessage(`Đang đọc file ${file.name}...`);
 
@@ -707,19 +1041,21 @@ export const useAIVoiceover = ({
         needsTranslationRef.current = shouldTranslate;
         setSelectedTrackId('manual');
         setCuesCount(mapped.length);
+        readyLabelRef.current = `Đang dùng file: ${file.name} (${mapped.length} câu thoại)`;
+
         if (!enabledRef.current) {
           setEnabled(true);
         }
 
-        const nowTime = videoRef?.current?.currentTime || 0;
+        const liveNow = videoRef?.current?.currentTime || 0;
         if (shouldTranslate) {
           setStatus('translating');
-          setStatusMessage(`Đã nạp ${file.name} (${mapped.length} câu) — Đang dịch tự động sang Tiếng Việt...`);
-          await ensureTranslatedAround(nowTime, true);
+          setStatusMessage(`Đã nạp ${file.name} (${mapped.length} câu) — Đang dịch nhanh đoạn hiện tại...`);
+          await ensureTranslatedAround(liveNow, true, myEpoch);
         } else {
           setStatus('ready');
-          setStatusMessage(`Đang dùng file: ${file.name} (${mapped.length} câu thoại)`);
-          preloadUpcomingAround(nowTime);
+          setStatusMessage(readyLabelRef.current);
+          preloadUpcomingAround(liveNow, { urgentCount: 2, epoch: myEpoch });
         }
       } catch {
         setStatus('error');
@@ -731,31 +1067,46 @@ export const useAIVoiceover = ({
 
   const adjustSyncOffset = useCallback(
     (delta) => {
+      const myEpoch = abortStaleNetworkWork();
+      stopSpeaking(true);
+      justSeekedRef.current = true;
+
       setSyncOffset((prev) => {
         const next = Math.round((prev + delta) * 10) / 10;
         syncOffsetRef.current = next;
-        lastSpokenCueIndexRef.current = -1;
+        const nowTime = videoRef?.current?.currentTime || 0;
+        if (needsTranslationRef.current) {
+          ensureTranslatedAround(nowTime, true, myEpoch);
+        } else {
+          preloadUpcomingAround(nowTime, { urgentCount: 2, epoch: myEpoch });
+        }
         if (onSyncBroadcast) {
           onSyncBroadcast({ enabled: enabledRef.current, offset: next });
         }
         return next;
       });
     },
-    [onSyncBroadcast]
+    [abortStaleNetworkWork, ensureTranslatedAround, onSyncBroadcast, preloadUpcomingAround, stopSpeaking, videoRef]
   );
 
   const resetSyncOffset = useCallback(() => {
+    const myEpoch = abortStaleNetworkWork();
+    stopSpeaking(true);
+    justSeekedRef.current = true;
     setSyncOffset(0);
     syncOffsetRef.current = 0;
-    lastSpokenCueIndexRef.current = -1;
+
+    const nowTime = videoRef?.current?.currentTime || 0;
+    if (needsTranslationRef.current) {
+      ensureTranslatedAround(nowTime, true, myEpoch);
+    } else {
+      preloadUpcomingAround(nowTime, { urgentCount: 2, epoch: myEpoch });
+    }
     if (onSyncBroadcast) {
       onSyncBroadcast({ enabled: enabledRef.current, offset: 0 });
     }
-  }, [onSyncBroadcast]);
+  }, [abortStaleNetworkWork, ensureTranslatedAround, onSyncBroadcast, preloadUpcomingAround, stopSpeaking, videoRef]);
 
-  /**
-   * Lấy danh sách ~14 câu thoại quanh thời điểm hiện tại (±60s) để người dùng bấm 1 chạm khớp ngay câu đang hiện trên hình
-   */
   const getNearbyCuesForSync = useCallback(() => {
     const cues = cuesRef.current;
     if (!cues.length) return [];
@@ -775,44 +1126,51 @@ export const useAIVoiceover = ({
     }));
   }, [videoRef]);
 
-  /**
-   * Đồng bộ tức thì độ lệch Sync Offset sao cho câu được chọn khớp đúng giây video hiện tại
-   */
   const syncToCueAtCurrentTime = useCallback(
     (cue) => {
       if (!cue || typeof cue.start !== 'number') return;
+      const myEpoch = abortStaleNetworkWork();
       const currentVideoTime = videoRef?.current?.currentTime || 0;
       const computedOffset = Math.round((currentVideoTime - cue.start) * 10) / 10;
       stopSpeaking(true);
+      justSeekedRef.current = false;
       setSyncOffset(computedOffset);
       syncOffsetRef.current = computedOffset;
-      preloadUpcomingAround(currentVideoTime);
+
+      if (needsTranslationRef.current) {
+        ensureTranslatedAround(currentVideoTime, true, myEpoch);
+      } else {
+        preloadUpcomingAround(currentVideoTime, { urgentCount: 2, epoch: myEpoch });
+      }
       if (onSyncBroadcast) {
         onSyncBroadcast({ enabled: enabledRef.current, offset: computedOffset });
       }
     },
-    [onSyncBroadcast, preloadUpcomingAround, stopSpeaking, videoRef]
+    [abortStaleNetworkWork, ensureTranslatedAround, onSyncBroadcast, preloadUpcomingAround, stopSpeaking, videoRef]
   );
 
-  // Đồng bộ trạng thái từ thành viên khác trong Phòng Xem Chung (không phát ngược lại tránh vòng lặp)
   const applyRemoteSyncState = useCallback(
     (remoteState) => {
       if (!remoteState || typeof remoteState !== 'object') return;
       if (typeof remoteState.offset === 'number') {
+        const myEpoch = abortStaleNetworkWork();
+        stopSpeaking(true);
         setSyncOffset(remoteState.offset);
         syncOffsetRef.current = remoteState.offset;
-        lastSpokenCueIndexRef.current = -1;
+        const nowTime = videoRef?.current?.currentTime || 0;
+        preloadUpcomingAround(nowTime, { urgentCount: 2, epoch: myEpoch });
       }
       if (typeof remoteState.enabled === 'boolean') {
         setEnabled(remoteState.enabled);
         if (!remoteState.enabled) {
+          abortStaleNetworkWork();
           stopSpeaking(true);
           setStatus('idle');
           setStatusMessage('Đã tắt AI Thuyết Minh');
         }
       }
     },
-    [stopSpeaking]
+    [abortStaleNetworkWork, preloadUpcomingAround, stopSpeaking, videoRef]
   );
 
   return {
