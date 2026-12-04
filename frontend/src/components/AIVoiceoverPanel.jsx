@@ -1,5 +1,16 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAIVoiceover } from '../hooks/useAIVoiceover';
+
+const formatSecondsMMSS = (sec = 0) => {
+  const safe = Math.max(0, Math.floor(sec));
+  const h = Math.floor(safe / 3600);
+  const m = Math.floor((safe % 3600) / 60);
+  const s = safe % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+};
 
 /**
  * Bảng điều khiển "AI Thuyết Minh Tự Động (Beta)" cho 100% phim (kể cả phim chỉ có Vietsub)
@@ -8,6 +19,7 @@ import { useAIVoiceover } from '../hooks/useAIVoiceover';
 const AIVoiceoverPanel = ({
   videoRef,
   imdbId,
+  movieQuality = 'FHD',
   isSeries = false,
   seasonNumber = 1,
   episodeNumber = 1,
@@ -16,6 +28,8 @@ const AIVoiceoverPanel = ({
   remoteSyncEvent,
 }) => {
   const fileInputRef = useRef(null);
+  const [showSyncPicker, setShowSyncPicker] = useState(false);
+  const [nearbyCues, setNearbyCues] = useState([]);
 
   const {
     enabled,
@@ -33,10 +47,13 @@ const AIVoiceoverPanel = ({
     setDuckRatio,
     adjustSyncOffset,
     resetSyncOffset,
+    getNearbyCuesForSync,
+    syncToCueAtCurrentTime,
     applyRemoteSyncState,
   } = useAIVoiceover({
     videoRef,
     imdbId,
+    movieQuality,
     isSeries,
     seasonNumber,
     episodeNumber,
@@ -63,6 +80,19 @@ const AIVoiceoverPanel = ({
       uploadSubtitleFile(file);
       e.target.value = '';
     }
+  };
+
+  const handleToggleSyncPicker = () => {
+    if (!showSyncPicker) {
+      setNearbyCues(getNearbyCuesForSync());
+      setShowSyncPicker(true);
+    } else {
+      setShowSyncPicker(false);
+    }
+  };
+
+  const handleRefreshNearbyCues = () => {
+    setNearbyCues(getNearbyCuesForSync());
   };
 
   const statusBadgeColor = {
@@ -97,7 +127,7 @@ const AIVoiceoverPanel = ({
             <p className="text-xs text-gray-400 mt-0.5">
               {isNativeDubActive
                 ? 'Nguồn phát hiện tại đã có sẵn Thuyết Minh / Lồng Tiếng gốc chuẩn phòng thu.'
-                : 'Đọc thuyết minh tiếng Việt tự động kết hợp hạ nhỏ tiếng phim nền (Audio Ducking) cho phim chỉ có Vietsub.'}
+                : 'Tự ưu tiên phụ đề WEB-DL chuẩn HD & hạ nhỏ tiếng phim nền (Audio Ducking) khi đọc.'}
             </p>
           </div>
         </div>
@@ -158,6 +188,7 @@ const AIVoiceoverPanel = ({
                   value={selectedTrackId}
                   onChange={(e) => {
                     if (e.target.value !== 'manual') {
+                      setShowSyncPicker(false);
                       selectTrack(e.target.value);
                     }
                   }}
@@ -177,7 +208,7 @@ const AIVoiceoverPanel = ({
           </div>
 
           {/* Audio Ducking & Sync Offset Controls */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-black/40 p-3 rounded-lg border border-gray-800/80">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 bg-black/40 p-3 rounded-lg border border-gray-800/80">
             {/* Ducking Volume Slider */}
             <div className="flex items-center justify-between gap-3">
               <div className="text-xs">
@@ -195,14 +226,22 @@ const AIVoiceoverPanel = ({
               />
             </div>
 
-            {/* Sync Offset Buttons */}
-            <div className="flex items-center justify-between gap-2">
+            {/* Sync Offset Buttons + 1-Click Visual Sync */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-gray-300 font-semibold">Căn nhịp thoại:</span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => adjustSyncOffset(-5)}
+                  className="px-2 py-1 rounded bg-[#252525] hover:bg-[#353535] text-xs font-bold text-gray-300 border border-gray-700 transition"
+                  title="Đọc sớm hơn 5 giây"
+                >
+                  -5s
+                </button>
                 <button
                   type="button"
                   onClick={() => adjustSyncOffset(-0.5)}
-                  className="px-2.5 py-1 rounded bg-[#252525] hover:bg-[#353535] text-xs font-bold text-gray-200 border border-gray-700 transition"
+                  className="px-2 py-1 rounded bg-[#252525] hover:bg-[#353535] text-xs font-bold text-gray-200 border border-gray-700 transition"
                   title="Đọc sớm hơn 0.5 giây"
                 >
                   -0.5s
@@ -218,14 +257,80 @@ const AIVoiceoverPanel = ({
                 <button
                   type="button"
                   onClick={() => adjustSyncOffset(0.5)}
-                  className="px-2.5 py-1 rounded bg-[#252525] hover:bg-[#353535] text-xs font-bold text-gray-200 border border-gray-700 transition"
+                  className="px-2 py-1 rounded bg-[#252525] hover:bg-[#353535] text-xs font-bold text-gray-200 border border-gray-700 transition"
                   title="Đọc trễ hơn 0.5 giây"
                 >
                   +0.5s
                 </button>
+                <button
+                  type="button"
+                  onClick={() => adjustSyncOffset(5)}
+                  className="px-2 py-1 rounded bg-[#252525] hover:bg-[#353535] text-xs font-bold text-gray-300 border border-gray-700 transition"
+                  title="Đọc trễ hơn 5 giây"
+                >
+                  +5s
+                </button>
+
+                {cuesCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleToggleSyncPicker}
+                    className={`ml-1 px-2.5 py-1 rounded text-xs font-bold border transition flex items-center gap-1 ${
+                      showSyncPicker
+                        ? 'bg-emerald-600 text-white border-emerald-400'
+                        : 'bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-300 border-emerald-700/60'
+                    }`}
+                    title="Chọn đúng câu đang hiện trên màn hình để khớp nhịp tự động bằng 1 cú click"
+                  >
+                    <span>🎯</span>
+                    <span>Khớp câu</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
+
+          {/* 1-Click Visual Cue Sync Drawer */}
+          {showSyncPicker && (
+            <div className="bg-[#121619] border border-emerald-800/50 rounded-lg p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-gray-300">
+                  🎯 <span className="font-semibold text-white">Chọn câu thoại đang xuất hiện trên màn hình</span> — hệ thống sẽ tự tính độ lệch giây chuẩn cho cả bộ phim:
+                </p>
+                <button
+                  type="button"
+                  onClick={handleRefreshNearbyCues}
+                  className="text-xs px-2.5 py-1 rounded bg-[#222] hover:bg-[#333] text-emerald-300 border border-gray-700 shrink-0"
+                >
+                  🔄 Làm mới mốc hiện tại
+                </button>
+              </div>
+              <div className="max-h-44 overflow-y-auto space-y-1 pr-1">
+                {nearbyCues.length === 0 ? (
+                  <p className="text-xs text-gray-500 py-2 text-center">
+                    Không có câu thoại nào quanh mốc thời gian này. Hãy tua tới đoạn nhân vật đang nói rồi bấm Làm mới!
+                  </p>
+                ) : (
+                  nearbyCues.map((c) => (
+                    <button
+                      key={c.index}
+                      type="button"
+                      onClick={() => {
+                        syncToCueAtCurrentTime(c);
+                        setShowSyncPicker(false);
+                      }}
+                      className="w-full text-left px-3 py-1.5 rounded bg-[#1b2024] hover:bg-emerald-900/50 border border-transparent hover:border-emerald-600/50 transition flex items-center gap-3 text-xs"
+                    >
+                      <span className="font-mono text-emerald-400 shrink-0">
+                        {formatSecondsMMSS(c.start)}
+                      </span>
+                      <span className="text-gray-200 truncate">{c.displayText}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Live Spoken Line Preview */}
           {activeText && (

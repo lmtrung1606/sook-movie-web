@@ -38,6 +38,7 @@ const truncateForTTS = (text = '', maxLen = 250) => {
 export const useAIVoiceover = ({
   videoRef,
   imdbId,
+  movieQuality = 'FHD',
   isSeries = false,
   seasonNumber = 1,
   episodeNumber = 1,
@@ -436,7 +437,7 @@ export const useAIVoiceover = ({
     }
 
     const type = isSeries ? 'series' : 'movie';
-    const lookupKey = `${imdbId}:${type}:s${seasonNumber}:e${episodeNumber}`;
+    const lookupKey = `${imdbId}:${type}:s${seasonNumber}:e${episodeNumber}:${movieQuality}`;
     if (loadedLookupKeyRef.current === lookupKey && cuesRef.current.length > 0) {
       setStatus('ready');
       preloadUpcomingAround(videoRef?.current?.currentTime || 0);
@@ -454,6 +455,7 @@ export const useAIVoiceover = ({
           type,
           season: seasonNumber || 1,
           episode: episodeNumber || 1,
+          quality: movieQuality || 'FHD',
         },
       });
 
@@ -478,20 +480,24 @@ export const useAIVoiceover = ({
       setCuesCount(rawCues.length);
 
       const nowTime = videoRef?.current?.currentTime || 0;
+      const chosenTrack = (res.data.tracks || []).find(
+        (t) => t.id === res.data.selectedTrackId
+      );
+      const trackHint = chosenTrack ? ` - ${chosenTrack.label}` : '';
       if (res.data.needsTranslation) {
         setStatus('translating');
-        setStatusMessage('Đang dịch tự động phụ đề sang Tiếng Việt...');
+        setStatusMessage(`Đang dịch tự động phụ đề sang Tiếng Việt${trackHint}...`);
         await ensureTranslatedAround(nowTime, true);
       } else {
         setStatus('ready');
-        setStatusMessage(`Sẵn sàng (${rawCues.length} câu thoại Tiếng Việt)`);
+        setStatusMessage(`Sẵn sàng (${rawCues.length} câu thoại${trackHint})`);
         preloadUpcomingAround(nowTime);
       }
     } catch {
       setStatus('error');
       setStatusMessage('Không thể tải phụ đề tự động lúc này. Hãy thử tải lên file .srt/.vtt từ máy.');
     }
-  }, [ensureTranslatedAround, episodeNumber, imdbId, isSeries, preloadUpcomingAround, seasonNumber, stopSpeaking, videoRef]);
+  }, [ensureTranslatedAround, episodeNumber, imdbId, isSeries, movieQuality, preloadUpcomingAround, seasonNumber, stopSpeaking, videoRef]);
 
   // Tự động nạp lại phụ đề khi người dùng chuyển tập phim lúc AI Thuyết Minh đang bật
   useEffect(() => {
@@ -632,6 +638,8 @@ export const useAIVoiceover = ({
       const target = tracks.find((t) => t.id === trackId);
       if (!target) return;
       setSelectedTrackId(trackId);
+      setSyncOffset(0);
+      syncOffsetRef.current = 0;
       setStatus('loading');
       setStatusMessage(`Đang nạp bản phụ đề: ${target.label}...`);
       stopSpeaking(true);
@@ -745,6 +753,47 @@ export const useAIVoiceover = ({
     }
   }, [onSyncBroadcast]);
 
+  /**
+   * Lấy danh sách ~14 câu thoại quanh thời điểm hiện tại (±60s) để người dùng bấm 1 chạm khớp ngay câu đang hiện trên hình
+   */
+  const getNearbyCuesForSync = useCallback(() => {
+    const cues = cuesRef.current;
+    if (!cues.length) return [];
+    const currentVideoTime = videoRef?.current?.currentTime || 0;
+    const centerTime = currentVideoTime - syncOffsetRef.current;
+
+    const nearby = cues.filter(
+      (c) => c.start >= centerTime - 55 && c.start <= centerTime + 55
+    );
+
+    const sliced = nearby.length > 0 ? nearby.slice(0, 18) : cues.slice(0, 15);
+    return sliced.map((c) => ({
+      index: c.index,
+      start: c.start,
+      end: c.end,
+      displayText: needsTranslationRef.current ? c.viText || c.text : c.text,
+    }));
+  }, [videoRef]);
+
+  /**
+   * Đồng bộ tức thì độ lệch Sync Offset sao cho câu được chọn khớp đúng giây video hiện tại
+   */
+  const syncToCueAtCurrentTime = useCallback(
+    (cue) => {
+      if (!cue || typeof cue.start !== 'number') return;
+      const currentVideoTime = videoRef?.current?.currentTime || 0;
+      const computedOffset = Math.round((currentVideoTime - cue.start) * 10) / 10;
+      stopSpeaking(true);
+      setSyncOffset(computedOffset);
+      syncOffsetRef.current = computedOffset;
+      preloadUpcomingAround(currentVideoTime);
+      if (onSyncBroadcast) {
+        onSyncBroadcast({ enabled: enabledRef.current, offset: computedOffset });
+      }
+    },
+    [onSyncBroadcast, preloadUpcomingAround, stopSpeaking, videoRef]
+  );
+
   // Đồng bộ trạng thái từ thành viên khác trong Phòng Xem Chung (không phát ngược lại tránh vòng lặp)
   const applyRemoteSyncState = useCallback(
     (remoteState) => {
@@ -782,6 +831,8 @@ export const useAIVoiceover = ({
     setDuckRatio,
     adjustSyncOffset,
     resetSyncOffset,
+    getNearbyCuesForSync,
+    syncToCueAtCurrentTime,
     applyRemoteSyncState,
   };
 };

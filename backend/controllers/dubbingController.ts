@@ -162,13 +162,49 @@ export const parseSrtContent = (content: string): SubtitleCue[] => {
   return cues.sort((a, b) => a.start - b.start);
 };
 
-// GET /api/dubbing/subtitles?imdbId=tt...&type=movie|series&season=1&episode=1
+/**
+ * Nhận diện nguồn bản phát hành (WEB-DL, WEBRip, BluRay, HDTS/CAM) từ metadata của OpenSubtitles
+ * để tự động ưu tiên bản sub khớp thời gian với nguồn phim HD/FHD trên KKPhim
+ */
+export const detectSubtitleReleaseInfo = (
+  sub: any,
+  movieQuality = 'FHD'
+): { tag: string; score: number } => {
+  const rawMeta = `${sub?.subtitleFileName || ''} ${sub?.movieReleaseName || ''} ${sub?.releaseOther || ''}`;
+  const isCamVideo = /\b(CAM|HDTS|HDCAM|TS|TELESYNC)\b/i.test(movieQuality || '');
+
+  const isCamSub = /\b(HDCAM|HDTS|CAMRIP|CAM|TELESYNC|TS|TELECINE|TC|HDTC|SCR|DVDSCR)\b/i.test(rawMeta);
+  const isWebDlSub = /\b(WEB[-\s.]?DL|NF|AMZN|ATVP|DSNP|HMAX|ITUNES|PCOK)\b/i.test(rawMeta);
+  const isWebRipSub = /\b(WEBRIP|WEB[-\s.]?RIP|WEB)\b/i.test(rawMeta);
+  const isBluRaySub = /\b(BLURAY|BLU[-\s.]?RAY|BDRIP|BRRIP|REMUX)\b/i.test(rawMeta);
+  const isSdh = /\b(SDH|HI)\b/i.test(rawMeta);
+  const sdhPenalty = isSdh ? 3 : 0;
+
+  if (isCamVideo) {
+    if (isCamSub) return { tag: 'HDTS/CAM', score: 150 - sdhPenalty };
+    if (isWebDlSub) return { tag: 'WEB-DL', score: 30 - sdhPenalty };
+    if (isWebRipSub) return { tag: 'WEBRip', score: 20 - sdhPenalty };
+    return { tag: 'Bản thường', score: 10 - sdhPenalty };
+  }
+
+  // Mặc định cho phim FHD / HD chuẩn trên KKPhim: ưu tiên tuyệt đối WEB-DL, đẩy HDTS/CAM xuống cuối
+  if (isCamSub) return { tag: 'HDTS/CAM', score: -200 - sdhPenalty };
+  if (isWebDlSub) return { tag: 'WEB-DL', score: 120 - sdhPenalty };
+  if (isWebRipSub) return { tag: 'WEBRip', score: 85 - sdhPenalty };
+  if (isBluRaySub) return { tag: 'BluRay', score: 60 - sdhPenalty };
+
+  return { tag: 'Bản chuẩn', score: 35 - sdhPenalty };
+};
+
+// GET /api/dubbing/subtitles?imdbId=tt...&type=movie|series&season=1&episode=1&quality=FHD
 export const getSubtitles = async (req: Request, res: Response) => {
   try {
     const imdbId = String(req.query.imdbId || '').trim();
     const type = String(req.query.type || 'movie').trim().toLowerCase();
     const season = parseInt(String(req.query.season || '1'), 10);
     const episode = parseInt(String(req.query.episode || '1'), 10);
+    const movieQuality = String(req.query.quality || 'FHD').trim().slice(0, 30);
+    const isCamQuality = /\b(CAM|HDTS|HDCAM|TS)\b/i.test(movieQuality);
 
     if (!/^tt\d{5,12}$/.test(imdbId)) {
       return res.status(400).json({ message: 'Mã IMDb ID không hợp lệ (ví dụ hợp lệ: tt1375666).' });
@@ -180,7 +216,8 @@ export const getSubtitles = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Tham số season hoặc episode không hợp lệ.' });
     }
 
-    const cacheKey = type === 'series' ? `${imdbId}:s${season}:e${episode}` : imdbId;
+    const qKey = isCamQuality ? 'cam' : 'hd';
+    const cacheKey = type === 'series' ? `${imdbId}:s${season}:e${episode}:${qKey}` : `${imdbId}:${qKey}`;
     const cached = subtitleCache.get(cacheKey);
     if (cached) {
       return res.json({ found: true, ...cached });
@@ -192,28 +229,34 @@ export const getSubtitles = async (req: Request, res: Response) => {
     const listRes = await axios.get(apiUrl, { timeout: 10000, maxContentLength: 1024 * 1024 });
     const rawSubs: any[] = Array.isArray(listRes.data?.subtitles) ? listRes.data.subtitles : [];
 
-    const validSubs = rawSubs.filter(
-      (s) => (s.lang === 'vie' || s.lang === 'eng') && isAllowedSubtitleUrl(s.url)
-    );
+    const validSubs = rawSubs
+      .filter((s) => (s.lang === 'vie' || s.lang === 'eng') && isAllowedSubtitleUrl(s.url))
+      .map((s, origIdx) => {
+        const info = detectSubtitleReleaseInfo(s, movieQuality);
+        return { ...s, _tag: info.tag, _score: info.score, _origIdx: origIdx };
+      });
 
     if (validSubs.length === 0) {
       return res.json({ found: false, tracks: [], cues: [] });
     }
 
-    const vieSubs = validSubs.filter((s) => s.lang === 'vie');
-    const engSubs = validSubs.filter((s) => s.lang === 'eng');
+    const sortByScore = (a: any, b: any) =>
+      b._score !== a._score ? b._score - a._score : a._origIdx - b._origIdx;
+
+    const vieSubs = validSubs.filter((s) => s.lang === 'vie').sort(sortByScore);
+    const engSubs = validSubs.filter((s) => s.lang === 'eng').sort(sortByScore);
 
     const tracks: SubtitleTrackInfo[] = [
-      ...vieSubs.slice(0, 5).map((s, idx) => ({
+      ...vieSubs.slice(0, 6).map((s, idx) => ({
         id: String(s.id || `vie-${idx}`),
         lang: 'vie',
-        label: `Tiếng Việt #${idx + 1}`,
+        label: `Tiếng Việt #${idx + 1} • ${s._tag}`,
         url: s.url,
       })),
-      ...engSubs.slice(0, 3).map((s, idx) => ({
+      ...engSubs.slice(0, 4).map((s, idx) => ({
         id: String(s.id || `eng-${idx}`),
         lang: 'eng',
-        label: `Tiếng Anh (Tự dịch VI) #${idx + 1}`,
+        label: `Tiếng Anh -> Dịch VI #${idx + 1} • ${s._tag}`,
         url: s.url,
       })),
     ];

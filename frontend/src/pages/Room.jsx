@@ -516,6 +516,7 @@ const Room = () => {
                 ? movieData.imdb.id
                 : '') || omdbImdbId
             }
+            movieQuality={movieData?.quality || 'FHD'}
             isSeries={
               movieData?.type === 'series' ||
               movieData?.tmdb?.type === 'tv' ||

@@ -542,6 +542,7 @@ const Watch = () => {
         <AIVoiceoverPanel
           videoRef={videoRef}
           imdbId={resolvedImdbId}
+          movieQuality={movie?.quality || 'FHD'}
           isSeries={isSeriesMovie}
           seasonNumber={resolvedSeason}
           episodeNumber={resolvedEpisodeNum}

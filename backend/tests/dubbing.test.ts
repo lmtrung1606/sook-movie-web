@@ -2,7 +2,11 @@ import request from 'supertest';
 import express from 'express';
 import axios from 'axios';
 import dubbingRoutes from '../routes/dubbingRoutes';
-import { isAllowedSubtitleUrl, parseSrtContent } from '../controllers/dubbingController';
+import {
+  isAllowedSubtitleUrl,
+  parseSrtContent,
+  detectSubtitleReleaseInfo,
+} from '../controllers/dubbingController';
 import setupSocket from '../socket/socketHandler';
 
 jest.mock('axios');
@@ -147,6 +151,44 @@ Câu thoại chuẩn VTT đầu tiên.`;
       expect(res.body.lang).toBe('vie');
       expect(res.body.needsTranslation).toBe(false);
       expect(res.body.cues[0].text).toBe('Xin chào Việt Nam!');
+    });
+
+    it('should rank WEB-DL subtitle above HDTS/CAM for FHD movies and reverse for CAM movies', async () => {
+      expect(
+        detectSubtitleReleaseInfo({ subtitleFileName: 'Obsession.2026.720p.VI.HDTS.srt' }, 'FHD').score
+      ).toBeLessThan(0);
+      expect(
+        detectSubtitleReleaseInfo({ subtitleFileName: 'Obsession.1080p.MA.WEB-DL.vi.srt' }, 'FHD').score
+      ).toBeGreaterThan(100);
+
+      mockedAxios.get
+        .mockResolvedValueOnce({
+          data: {
+            subtitles: [
+              {
+                id: 'cam-sub',
+                lang: 'vie',
+                subtitleFileName: 'Obsession.2026.720p.VI.HDTS.x264-DKS.srt',
+                url: 'https://subs5.strem.io/file/cam',
+              },
+              {
+                id: 'webdl-sub',
+                lang: 'vie',
+                subtitleFileName: 'Obsession.2025.1080p.MA.WEB-DL.DDP5.1.vi.srt',
+                url: 'https://subs5.strem.io/file/webdl',
+              },
+            ],
+          },
+        } as any)
+        .mockResolvedValueOnce({
+          data: '1\n00:02:34,354 --> 00:02:36,423\nTôi sẽ chọn bạn hơn tất cả mọi thứ.\n',
+        } as any);
+
+      const res = await request(app).get('/api/dubbing/subtitles?imdbId=tt9990009&type=movie&quality=FHD');
+      expect(res.status).toBe(200);
+      expect(res.body.selectedTrackId).toBe('webdl-sub');
+      expect(res.body.tracks[0].label).toContain('WEB-DL');
+      expect(res.body.tracks[1].label).toContain('HDTS/CAM');
     });
 
     it('should fallback to English subtitle with needsTranslation=true if VIE is absent', async () => {
