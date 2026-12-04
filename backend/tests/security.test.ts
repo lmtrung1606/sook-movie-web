@@ -274,6 +274,11 @@ describe('Full-Stack Security Hardening (REQ-SEC-001..006)', () => {
         nodeEnv: 'production',
       })
     ).toBe(true);
+    expect(
+      isAllowedCorsOrigin('https://sook-movie-4vimmuroi-lmtrung1606s-projects.vercel.app', {
+        nodeEnv: 'production',
+      })
+    ).toBe(true);
 
     // Chặn tuyệt đối các trang lạ trên Vercel và localhost khi đang ở môi trường production
     expect(isAllowedCorsOrigin('https://evil-attacker.vercel.app', { nodeEnv: 'production' })).toBe(false);
