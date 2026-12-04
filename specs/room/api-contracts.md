@@ -24,7 +24,7 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
         "movieCategories": ["string"],
         "movieCountry": ["string"],
         "clientCount": 1,
-        "maxClients": 3,
+        "maxClients": 5,
         "createdAt": "2023-10-27T10:00:00.000Z",
         "isPrivate": false
       }
@@ -33,6 +33,8 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
 
 ## Socket.io Events (Từ Client gửi lên Server)
 
+*   **`join-lobby`**: Đăng ký nhận thông báo cập nhật danh sách phòng công khai tại Sảnh chờ.
+*   **`leave-lobby`**: Hủy đăng ký nhận thông báo Sảnh chờ khi rời trang `/lobby`.
 *   **`join-room`** (Payload, Callback): Request tạo hoặc tham gia phòng *(Bắt buộc handshake có cookie `token` JWT hợp lệ; server gắn cứng `username` từ JWT để chống mạo danh)*.
     *   *Payload:* `{ roomId, password, displayName, avatarUrl, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword }`
     *   *Callback:* `{ success: boolean, isHost?: boolean, message: string, currentEpIndex?: number, currentServerIndex?: number, aiDubbing?: { enabled: boolean, offset: number } | null, needPassword?: boolean }`
@@ -57,6 +59,7 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
 
 ## Socket.io Events (Từ Server gửi xuống Client)
 
+*   **`lobby-updated`**: Tín hiệu thông báo danh sách phòng công khai vừa thay đổi (được throttle tối đa 1 lần / 500ms) để client ở kênh `lobby` tải lại dữ liệu mới.
 *   **`maintenance-mode`**: Thông báo server đang bảo trì.
     *   *Payload:* `{ enabled: boolean, message: string }`
 *   **`room-closed`**: Thông báo bị kick khỏi phòng (do admin ép đóng hoặc do trùng tab).

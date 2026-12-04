@@ -10,22 +10,30 @@ import toast from 'react-hot-toast';
 import { getMovieRating } from '../utils/ratingHelper';
 import { getMovieImageUrl } from '../utils/imageHelper';
 import { getAudioBadgeInfo } from '../utils/audioHelper';
+import { loadBlacklistCache, fetchBlacklistWithCache } from '../utils/blacklistHelper';
 // import AIChatWidget from '../components/AIChatWidget'; // Tạm ẩn chờ nạp tiền API
 
-// Helpers cho cache blacklist localStorage (TTL 5 phút)
-const BL_CACHE_KEY = 'sook_blacklist_cache';
-const BL_CACHE_TTL = 5 * 60 * 1000;
-const loadBlacklistCache = () => {
+const HOME_SESSION_CACHE_KEY = 'sook_home_data_cache';
+const FILTER_META_CACHE_KEY = 'sook_filter_meta_cache';
+const SESSION_CACHE_TTL = 3 * 60 * 1000; // 3 phút (REQ-OPT-009)
+
+const loadSessionCache = (key) => {
   try {
-    const raw = localStorage.getItem(BL_CACHE_KEY);
+    const raw = sessionStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (Date.now() > parsed.expiry) { localStorage.removeItem(BL_CACHE_KEY); return null; }
+    if (!parsed || Date.now() > parsed.expiry) {
+      sessionStorage.removeItem(key);
+      return null;
+    }
     return parsed.data;
   } catch { return null; }
 };
-const saveBlacklistCache = (data) => {
-  try { localStorage.setItem(BL_CACHE_KEY, JSON.stringify({ data, expiry: Date.now() + BL_CACHE_TTL })); } catch { }
+
+const saveSessionCache = (key, data) => {
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ data, expiry: Date.now() + SESSION_CACHE_TTL }));
+  } catch { }
 };
 
 const Home = () => {
@@ -56,8 +64,8 @@ const Home = () => {
   const [categories, setCategories] = useState([]);
   const [countries, setCountries] = useState([]);
 
-  // Blacklist state — fetch once on mount, cache localStorage 5 phút
-  const [blacklist, setBlacklist] = useState(() => loadBlacklistCache() || { movieSlugs: [], categorySlugs: [], countrySlugs: [] });
+  // Blacklist state — ưu tiên cache localStorage 5 phút theo userId (REQ-OPT-007)
+  const [blacklist, setBlacklist] = useState(() => loadBlacklistCache(user?.id) || { movieSlugs: [], categorySlugs: [], countrySlugs: [] });
 
   const [loading, setLoading] = useState(false);
   const [searchInput, setSearchInput] = useState('');
@@ -78,16 +86,9 @@ const Home = () => {
 
   const navigate = useNavigate();
 
-  // Fetch blacklist (với localStorage cache 5 phút)
-  // Nếu user đã login, truyền userId để server merge Personal BL vào Global BL
+  // Fetch blacklist (tái sử dụng localStorage cache 5 phút theo userId — REQ-OPT-007)
   useEffect(() => {
-    const headers = user?.id ? { 'x-user-id': user.id } : {};
-    apiClient.get('/api/admin/blacklist/public', { headers })
-      .then(res => { setBlacklist(res.data); saveBlacklistCache(res.data); })
-      .catch(() => {
-        const cached = loadBlacklistCache();
-        if (cached) setBlacklist(cached);
-      });
+    fetchBlacklistWithCache(user?.id).then(data => setBlacklist(data));
   }, [user?.id]);
 
   // Helper để kiểm tra 1 phim có bị chặn (theo phim/thể loại/quốc gia)
@@ -194,14 +195,24 @@ const Home = () => {
   };
 
   useEffect(() => {
+    const cachedMeta = loadSessionCache(FILTER_META_CACHE_KEY);
+    if (cachedMeta) {
+      setCategories(cachedMeta.categories || []);
+      setCountries(cachedMeta.countries || []);
+      return;
+    }
+
     const fetchFilters = async () => {
       try {
         const [catRes, countRes] = await Promise.all([
           axios.get('https://phimapi.com/v1/api/the-loai'),
           axios.get('https://phimapi.com/v1/api/quoc-gia')
         ]);
-        setCategories(catRes.data.data.items || []);
-        setCountries(countRes.data.data.items || []);
+        const nextCategories = catRes.data.data.items || [];
+        const nextCountries = countRes.data.data.items || [];
+        setCategories(nextCategories);
+        setCountries(nextCountries);
+        saveSessionCache(FILTER_META_CACHE_KEY, { categories: nextCategories, countries: nextCountries });
       } catch (err) {
         console.error("Lỗi fetch filters:", err);
       }
@@ -212,6 +223,15 @@ const Home = () => {
   // Fetch movies based on filter
   useEffect(() => {
     const fetchMovies = async () => {
+      if (currentFilter.type === 'home') {
+        const cachedHome = loadSessionCache(HOME_SESSION_CACHE_KEY);
+        if (cachedHome) {
+          setHomeData(cachedHome);
+          setLoading(false);
+          return;
+        }
+      }
+
       setLoading(true);
       try {
         if (currentFilter.type === 'home') {
@@ -227,7 +247,7 @@ const Home = () => {
             axios.get('https://phimapi.com/v1/api/danh-sach/phim-thuyet-minh').catch(() => ({ data: { data: { items: [] } } })),
             axios.get('https://phimapi.com/v1/api/danh-sach/phim-long-tieng').catch(() => ({ data: { data: { items: [] } } }))
           ]);
-          setHomeData({
+          const nextHomeData = {
             trending: trendingRes.data.data.items || [],
             movies: moviesRes.data.data.items || [],
             series: seriesRes.data.data.items || [],
@@ -237,7 +257,9 @@ const Home = () => {
             theater: theaterRes.data.data.items || [],
             dubbed: dubbedRes.data?.data?.items || [],
             voiced: voicedRes.data?.data?.items || []
-          });
+          };
+          setHomeData(nextHomeData);
+          saveSessionCache(HOME_SESSION_CACHE_KEY, nextHomeData);
         } else {
           // Fetch Grid View data
           let endpoint = '';
@@ -532,7 +554,7 @@ const Home = () => {
           
           {/* Sidebar Leaderboard */}
           <div className="w-full lg:w-[320px] xl:w-[350px] flex-shrink-0 mt-8 lg:mt-4 mb-12">
-             <SidebarLeaderboard />
+             <SidebarLeaderboard movies={filteredHomeData.trending} loading={loading} />
           </div>
         </div>
       ) : (

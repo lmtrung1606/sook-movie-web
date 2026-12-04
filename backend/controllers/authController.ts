@@ -29,6 +29,7 @@ export const register = async (req, res) => {
 
     await newUser.save();
 
+    console.log(`🆕 [AUTH] Đăng ký tài khoản mới: ${username}`);
     res.status(201).json({ message: 'Đăng ký thành công!' });
   } catch (error) {
     console.error("Lỗi đăng ký:", error);
@@ -91,6 +92,7 @@ export const login = async (req, res) => {
 
         res.cookie('token', token, cookieOptions);
 
+        console.log(`🔑 [AUTH] User đăng nhập: ${user.username}`);
         res.json({ user: responseUser });
       }
     );
@@ -135,7 +137,7 @@ export const syncHistory = async (req, res) => {
     
     if (!slug) return res.status(400).json({ message: 'Missing slug' });
 
-    const user = await User.findById(req.user.id);
+    const user = await User.findById(req.user.id).select('watchHistory');
     if (!user) return res.status(404).json({ message: 'User not found' });
 
     const historyIndex = user.watchHistory.findIndex(h => h.slug === slug);

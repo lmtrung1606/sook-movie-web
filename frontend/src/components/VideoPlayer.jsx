@@ -14,6 +14,7 @@ const VideoPlayer = ({ url, pendingSeekTimeRef, externalVideoRef }) => {
   const isProgrammatic = useRef(false);
   const isRestoringSeekRef = useRef(false);
   const playingRef = useRef(false);
+  const keySeekDebounceRef = useRef(null);
 
   useEffect(() => {
     playingRef.current = playing;
@@ -183,13 +184,23 @@ const VideoPlayer = ({ url, pendingSeekTimeRef, externalVideoRef }) => {
           playerRef.current.seekTo(newTime, 'seconds');
         }
 
-        socket.emit('seek', newTime);
+        // Debounce 250ms khi giữ phím mũi tên để không spam hàng chục sự kiện seek/giây (REQ-OPT-002)
+        if (keySeekDebounceRef.current) {
+          clearTimeout(keySeekDebounceRef.current);
+        }
+        keySeekDebounceRef.current = setTimeout(() => {
+          socket.emit('seek', newTime);
+          keySeekDebounceRef.current = null;
+        }, 250);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      if (keySeekDebounceRef.current) {
+        clearTimeout(keySeekDebounceRef.current);
+      }
     };
   }, [isHls]);
 

@@ -100,17 +100,19 @@ function App() {
       setMaintenanceLoading(false);
     }
 
-    // Smart Polling:
-    // - Khi đang bảo trì: kiểm tra mỗi 30s để tự mở lại khi Admin tắt bảo trì
-    // - Khi hoạt động bình thường: kiểm tra mỗi 60s, nhưng bỏ qua nếu tab đang ẩn hoặc đã có kết nối Socket.IO realtime
-    const pollDelay = maintenance.enabled ? 30000 : 60000;
-
-    const interval = setInterval(() => {
-      if (document.hidden) return;
-      if (window.location.pathname.startsWith('/admin')) return;
-      if (socket.connected && !maintenance.enabled) return;
-      checkMaintenance();
-    }, pollDelay);
+    // Smart Polling (REQ-OPT-008):
+    // - Khi đang bảo trì: <Maintenance onRetry={checkMaintenance} /> đã tự đếm ngược 30s,
+    //   nên KHÔNG tạo thêm interval trùng lặp ở App.jsx để tránh nhân đôi lượng request.
+    // - Khi hoạt động bình thường: kiểm tra mỗi 60s, bỏ qua nếu tab ẩn hoặc đã có kết nối Socket.IO realtime.
+    let interval = null;
+    if (!maintenance.enabled) {
+      interval = setInterval(() => {
+        if (document.hidden) return;
+        if (window.location.pathname.startsWith('/admin')) return;
+        if (socket.connected) return;
+        checkMaintenance();
+      }, 60000);
+    }
 
     const handleVisibilityChange = () => {
       if (!document.hidden && !window.location.pathname.startsWith('/admin')) {
@@ -122,7 +124,7 @@ function App() {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
-      clearInterval(interval);
+      if (interval) clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [checkMaintenance, maintenance.enabled]);

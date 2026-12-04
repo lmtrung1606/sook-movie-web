@@ -24,7 +24,7 @@ export const registerLimiter = rateLimit({
 // Rate limit chung cho tất cả API — chống DoS (OWASP A06)
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 phút
-  max: isDev ? 1000 : 100,  // 100 requests / 15 phút (1000 cho dev/test)
+  max: isDev ? 1000 : 300,  // 300 requests / 15 phút trên production (tránh chặn nhầm Wi-Fi gia đình/quán cafe)
   skip: (req) => req.originalUrl.startsWith('/api/dubbing'),
   message: { message: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.' },
   standardHeaders: true,

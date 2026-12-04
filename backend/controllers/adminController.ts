@@ -8,21 +8,24 @@ import {
   getSessionCookieOptions,
   extractOptionalUserId,
 } from '../utils/securityHelpers';
+import { getGlobalBlacklist, invalidateGlobalBlacklistCache } from '../services/blacklistService';
 
-// Cache blacklist in-memory (TTL 5 phút) để giảm query MongoDB lặp lại
-let publicBlacklistCache: { data: object; expiry: number } | null = null;
-const BLACKLIST_CACHE_TTL_MS = 5 * 60 * 1000; // 5 phút
-
-const invalidatePublicBlacklistCache = () => { publicBlacklistCache = null; };
+const getClientIp = (req: any): string => {
+  const forwarded = req.headers?.['x-forwarded-for'];
+  const raw = Array.isArray(forwarded) ? forwarded[0] : (forwarded || req.ip || 'unknown');
+  return String(raw).split(',')[0].trim();
+};
 
 // POST /api/admin/login — Admin đăng nhập (tách biệt hoàn toàn khỏi User)
 export const login = (req, res) => {
   const { username, password } = req.body;
+  const ip = getClientIp(req);
 
   const adminUsername = process.env.ADMIN_USERNAME;
   const adminPassword = process.env.ADMIN_PASSWORD;
 
   if (!constantTimeCompare(username, adminUsername) || !constantTimeCompare(password, adminPassword)) {
+    console.warn(`⚠️ [ADMIN] Đăng nhập thất bại với username="${String(username || '')}" (IP: ${ip})`);
     return res.status(401).json({ message: 'Sai tài khoản hoặc mật khẩu admin' });
   }
 
@@ -38,12 +41,14 @@ export const login = (req, res) => {
     maxAge: 2 * 60 * 60 * 1000, // 2 hours
   });
 
+  console.log(`🔐 [ADMIN] Đăng nhập thành công: ${adminUsername} (IP: ${ip})`);
   res.json({ username: adminUsername, expiresIn: '2 giờ' });
 };
 
 // POST /api/admin/logout
 export const logout = (req, res) => {
   res.clearCookie('admin_token', getSessionCookieOptions(req));
+  console.log(`🔓 [ADMIN] Đăng xuất phiên Admin (IP: ${getClientIp(req)})`);
   res.json({ message: 'Đăng xuất admin thành công' });
 };
 
@@ -154,6 +159,7 @@ export const deleteUser = async (req, res) => {
   try {
     const user = await User.findByIdAndDelete(req.params.id);
     if (!user) return res.status(404).json({ message: 'Không tìm thấy user' });
+    console.log(`🛡️ [ADMIN] ${req.admin?.username || 'admin'} đã xóa user "${user.username}"`);
     res.json({ message: `Đã xóa user "${user.username}" thành công` });
   } catch (error) {
     console.error('Admin deleteUser error:', error);
@@ -208,7 +214,8 @@ export const addToBlacklist = async (req, res) => {
       { type, slug, name, thumb_url: thumb_url || '' },
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
-    invalidatePublicBlacklistCache();
+    invalidateGlobalBlacklistCache();
+    console.log(`🚫 [ADMIN] ${req.admin?.username || 'admin'} đã thêm ${type} "${slug}" ("${name}") vào Global Blacklist`);
     res.status(201).json(item);
   } catch (error: any) {
     // Duplicate key — upsert sẽ không throw, nhưng phòng trường hợp race condition
@@ -225,7 +232,8 @@ export const removeFromBlacklist = async (req, res) => {
   try {
     const item = await Blacklist.findByIdAndDelete(req.params.id);
     if (!item) return res.status(404).json({ message: 'Không tìm thấy mục trong blacklist' });
-    invalidatePublicBlacklistCache();
+    invalidateGlobalBlacklistCache();
+    console.log(`♻️ [ADMIN] ${req.admin?.username || 'admin'} đã gỡ ${item.type} "${item.slug}" khỏi Global Blacklist`);
     res.json({ message: `Đã xóa "${item.name}" khỏi danh sách chặn` });
   } catch (error) {
     console.error('Admin removeFromBlacklist error:', error);
@@ -255,18 +263,8 @@ export const searchMovieSuggest = async (req, res) => {
 // Nếu request có userId header (từ JWT user), merge personal BL vào kết quả
 export const getPublicBlacklist = async (req, res) => {
   try {
-    const now = Date.now();
-
-    // --- Global BL (cached) ---
-    if (!publicBlacklistCache || now >= publicBlacklistCache.expiry) {
-      const all = await Blacklist.find({}, 'type slug').lean();
-      const movieSlugs    = all.filter(i => i.type === 'movie').map(i => i.slug);
-      const categorySlugs = all.filter(i => i.type === 'category').map(i => i.slug);
-      const countrySlugs  = all.filter(i => i.type === 'country').map(i => i.slug);
-      publicBlacklistCache = { data: { movieSlugs, categorySlugs, countrySlugs }, expiry: now + BLACKLIST_CACHE_TTL_MS };
-    }
-
-    const globalBl = publicBlacklistCache.data as any;
+    // --- Global BL (dùng chung 1 nguồn cache duy nhất từ blacklistService) ---
+    const globalBl = await getGlobalBlacklist();
 
     // --- Personal BL (lấy userId chính chủ từ JWT Cookie đã ký - REQ-SEC-005) ---
     const userId = extractOptionalUserId(req);
@@ -324,6 +322,7 @@ export const addToUserBlacklist = async (req, res) => {
       $addToSet: { [field]: slug },
     });
 
+    console.log(`🚫 [ADMIN] ${req.admin?.username || 'admin'} đã thêm ${type} "${slug}" vào Blacklist cá nhân của "${user.username}"`);
     res.status(201).json({ message: `Đã thêm "${name}" vào BL cá nhân của ${user.username}` });
   } catch (error) {
     console.error('addToUserBlacklist error:', error);
@@ -346,6 +345,7 @@ export const removeFromUserBlacklist = async (req, res) => {
       $pull: { [field]: slug },
     });
 
+    console.log(`♻️ [ADMIN] ${req.admin?.username || 'admin'} đã gỡ ${type} "${slug}" khỏi Blacklist cá nhân của "${user.username}"`);
     res.json({ message: `Đã xóa "${slug}" khỏi BL cá nhân của ${user.username}` });
   } catch (error) {
     console.error('removeFromUserBlacklist error:', error);
@@ -372,7 +372,7 @@ export const enableMaintenance = (req, res) => {
   const { message } = req.body;
   maintenance.enable(message || '', req.admin.username);
   const state = maintenance.getState();
-  console.log(`🔧 Admin ${req.admin.username} đã BẬT chế độ bảo trì`);
+  console.log(`🔧 [ADMIN] ${req.admin.username} đã BẬT chế độ bảo trì${message ? ` ("${message}")` : ''}`);
 
   // Broadcast tới tất cả socket đang kết nối → user thấy trang bảo trì NGAY LẬP TỨC
   const io = req.app.get('io');
@@ -391,7 +391,7 @@ export const enableMaintenance = (req, res) => {
 // DELETE /api/admin/maintenance — PROTECTED (tắt maintenance)
 export const disableMaintenance = (req, res) => {
   maintenance.disable();
-  console.log(`✅ Admin ${req.admin.username} đã TẮT chế độ bảo trì`);
+  console.log(`✅ [ADMIN] ${req.admin.username} đã TẮT chế độ bảo trì`);
 
   // Broadcast tới tất cả socket → user có thể truy cập lại
   const io = req.app.get('io');

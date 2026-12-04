@@ -83,11 +83,20 @@ app.use((err, req, res, next) => {
 
 const server = http.createServer(app);
 const io = new Server(server, {
+  maxHttpBufferSize: 100 * 1024, // Giới hạn gói tin Socket tối đa 100 KB (REQ-OPT-002)
   cors: {
     origin: verifyOrigin as any,
     methods: ['GET', 'POST'],
     credentials: true
   }
+});
+
+// Ngăn tiến trình sập đột ngột do lỗi bất đồng bộ không mong muốn (REQ-OPT-001)
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled Promise Rejection:', reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err);
 });
 
 setupSocket(io);

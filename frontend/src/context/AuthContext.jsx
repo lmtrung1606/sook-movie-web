@@ -88,12 +88,20 @@ export const AuthProvider = ({ children }) => {
     });
   };
 
-  const syncWatchHistory = async (movieData) => {
+  const syncWatchHistory = async (movieData, options = {}) => {
     try {
       const res = await apiClient.post('/api/auth/history', movieData);
-      const updatedUser = { ...user, watchHistory: res.data.watchHistory };
-      setUser(updatedUser);
-      localStorage.setItem('user', JSON.stringify(updatedUser));
+      try {
+        const storedRaw = localStorage.getItem('user');
+        const baseUser = storedRaw ? JSON.parse(storedRaw) : user;
+        if (baseUser) {
+          const updatedUser = { ...baseUser, watchHistory: res.data.watchHistory };
+          localStorage.setItem('user', JSON.stringify(updatedUser));
+          if (!options.silent) {
+            setUser(updatedUser);
+          }
+        }
+      } catch { /* ignore storage error */ }
       return res.data;
     } catch (err) {
       console.error('Error syncing watch history', err);

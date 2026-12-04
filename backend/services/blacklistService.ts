@@ -6,6 +6,13 @@ let publicBlacklistCache: { data: any; expiry: number } | null = null;
 const BLACKLIST_CACHE_TTL_MS = 5 * 60 * 1000;
 
 /**
+ * Xóa cache Global Blacklist ngay lập tức khi Admin thêm/xóa mục cấm
+ */
+export const invalidateGlobalBlacklistCache = () => {
+  publicBlacklistCache = null;
+};
+
+/**
  * Lấy Global Blacklist (có cache)
  */
 export const getGlobalBlacklist = async () => {

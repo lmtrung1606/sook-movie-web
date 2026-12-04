@@ -3,25 +3,34 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { getMovieImageUrl } from '../utils/imageHelper';
 
-const SidebarLeaderboard = () => {
-  const [topMovies, setTopMovies] = useState([]);
-  const [loading, setLoading] = useState(true);
+const SidebarLeaderboard = ({ movies: externalMovies, loading: externalLoading }) => {
+  const [fetchedMovies, setFetchedMovies] = useState([]);
+  const [internalLoading, setInternalLoading] = useState(externalMovies === undefined);
   const navigate = useNavigate();
 
   useEffect(() => {
+    // Nếu cha (Home.jsx) đã truyền sẵn danh sách phim trending đã lọc Blacklist -> không gọi trùng API nữa (REQ-OPT-009)
+    if (externalMovies !== undefined) {
+      setInternalLoading(false);
+      return;
+    }
+
     const fetchTopMovies = async () => {
       try {
         const res = await axios.get('https://phimapi.com/v1/api/danh-sach/phim-moi-cap-nhat?sortField=view&sortType=desc&limit=10');
         // If API doesn't support limit properly, just slice it
         const movies = res.data.data.items || [];
-        setTopMovies(movies.slice(0, 10));
+        setFetchedMovies(movies.slice(0, 10));
       } catch (error) {
         console.error("Error fetching top movies:", error);
       }
-      setLoading(false);
+      setInternalLoading(false);
     };
     fetchTopMovies();
-  }, []);
+  }, [externalMovies]);
+
+  const loading = externalMovies !== undefined ? Boolean(externalLoading) : internalLoading;
+  const topMovies = externalMovies !== undefined ? externalMovies.slice(0, 10) : fetchedMovies;
 
   if (loading) {
     return (

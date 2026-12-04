@@ -1,25 +1,13 @@
 import React, { useEffect, useState, useContext, useCallback, useMemo } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
-import apiClient from '../utils/apiClient';
 import { AuthContext } from '../context/AuthContext';
 import SEO from '../components/SEO';
 import toast from 'react-hot-toast';
 import { getMovieRating } from '../utils/ratingHelper';
 import { getMovieImageUrl } from '../utils/imageHelper';
 import { getAudioBadgeInfo } from '../utils/audioHelper';
-
-const BL_CACHE_KEY = 'sook_blacklist_cache';
-
-const loadBlacklistCache = () => {
-  try {
-    const raw = localStorage.getItem(BL_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (Date.now() > parsed.expiry) return null;
-    return parsed.data;
-  } catch { return null; }
-};
+import { loadBlacklistCache, fetchBlacklistWithCache } from '../utils/blacklistHelper';
 
 const Filter = () => {
   const { user, logout, toggleFavorite } = useContext(AuthContext);
@@ -51,7 +39,7 @@ const Filter = () => {
   const [movies, setMovies] = useState([]);
   const [loading, setLoading] = useState(false);
   const [totalPages, setTotalPages] = useState(1);
-  const [blacklist, setBlacklist] = useState(() => loadBlacklistCache() || { movieSlugs: [], categorySlugs: [], countrySlugs: [] });
+  const [blacklist, setBlacklist] = useState(() => loadBlacklistCache(user?.id) || { movieSlugs: [], categorySlugs: [], countrySlugs: [] });
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Parse current params
@@ -83,10 +71,7 @@ const Filter = () => {
     };
     fetchFilters();
 
-    const headers = user?.id ? { 'x-user-id': user.id } : {};
-    apiClient.get('/api/admin/blacklist/public', { headers })
-      .then(res => setBlacklist(res.data))
-      .catch(() => {});
+    fetchBlacklistWithCache(user?.id).then(data => setBlacklist(data));
   }, [user?.id]);
 
   const isMovieAllowed = useCallback((m) => {

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
-import apiClient from '../utils/apiClient';
 import Hls from 'hls.js';
 import socket from '../services/socket';
 import { AuthContext } from '../context/AuthContext';
@@ -18,6 +17,7 @@ import {
 import { extractEpisodeNumber } from '../utils/srtParser';
 import { sanitizeMovieHtml } from '../utils/sanitizeHtml';
 import AIVoiceoverPanel from '../components/AIVoiceoverPanel';
+import { fetchBlacklistWithCache } from '../utils/blacklistHelper';
 
 window.Hls = Hls;
 
@@ -36,6 +36,8 @@ const Watch = () => {
   const hlsRef = React.useRef(null);
   const savedTimeRef = React.useRef(0);
   const resumePlayingRef = React.useRef(false);
+  const lastSyncedTimeRef = React.useRef(-1);
+  const lastSyncedEpRef = React.useRef(-1);
   const { user, syncWatchHistory } = React.useContext(AuthContext);
   const [omdbData, setOmdbData] = useState(null);
   const [preferredAudio, setPreferredAudio] = useState(() => {
@@ -53,43 +55,15 @@ const Watch = () => {
   useEffect(() => {
     const fetchMovie = async () => {
       try {
-        // Kiểm tra blacklist — luôn fetch API mới nhất (merge Personal BL nếu user đã login)
-        let bl = null;
-        const blHeaders = user?.id ? { 'x-user-id': user.id } : {};
-        try {
-          const blRes = await apiClient.get('/api/admin/blacklist/public', { headers: blHeaders });
-          bl = blRes.data;
-          try { localStorage.setItem('sook_blacklist_cache', JSON.stringify({ data: bl, expiry: Date.now() + 5 * 60 * 1000 })); } catch {}
-          // Check if movie slug is directly blacklisted
-          if (bl?.movieSlugs?.includes(slug)) {
-            navigate('/404', { replace: true });
-            return;
-          }
-        } catch {
-          try {
-            const blRaw = localStorage.getItem('sook_blacklist_cache');
-            if (blRaw) {
-              const blParsed = JSON.parse(blRaw);
-              bl = blParsed.data;
-              if (bl?.movieSlugs?.includes(slug)) {
-                navigate('/404', { replace: true });
-                return;
-              }
-            }
-          } catch {}
+        // Kiểm tra blacklist qua cache 5 phút theo userId (REQ-OPT-007)
+        const activeBl = await fetchBlacklistWithCache(user?.id);
+        if (activeBl?.movieSlugs?.includes(slug)) {
+          navigate('/404', { replace: true });
+          return;
         }
 
         const res = await axios.get(`https://phimapi.com/v1/api/phim/${slug}`);
         const item = res.data.data.item;
-
-        // Cần lấy blacklist hiện tại từ biến bl hoặc cache
-        let activeBl = bl;
-        if (!activeBl) {
-          try {
-            const blRaw = localStorage.getItem('sook_blacklist_cache');
-            if (blRaw) activeBl = JSON.parse(blRaw).data;
-          } catch {}
-        }
 
         // Kiểm tra chặn Thể loại / Quốc gia sau khi có thông tin phim
         if (activeBl) {
@@ -242,57 +216,127 @@ const Watch = () => {
 
   // Lưu lịch sử xem phim
   useEffect(() => {
-    if (!movie) return;
+    if (!videoRef.current || !movie) return;
 
-    const saveHistory = () => {
-      if (!videoRef.current) return;
-      const time = videoRef.current.currentTime;
-      if (time < 10) return; // Không lưu nếu xem dưới 10s
+    const saveLocalHistory = () => {
+        if (!user || !videoRef.current) return;
+        const time = videoRef.current.currentTime;
+        if (time < 10) return;
 
-      const historyItem = {
-        slug: movie.slug,
-        name: movie.name,
-        thumb_url: movie.thumb_url,
-        episodeIndex: currentEpIndex,
-        episodeName: episodes[currentEpIndex]?.name || '',
-        currentTime: time,
-        duration: videoRef.current.duration || 0,
-        updatedAt: Date.now()
+        const historyItem = {
+          slug: movie.slug,
+          name: movie.name,
+          thumb_url: movie.thumb_url,
+          episodeIndex: currentEpIndex,
+          episodeName: episodes[currentEpIndex]?.name || '',
+          currentTime: time,
+          duration: videoRef.current.duration || 0,
+          updatedAt: Date.now()
+        };
+
+        try {
+          const historyKey = `watchHistory_${user.username}`;
+          const historyStr = localStorage.getItem(historyKey);
+          let history = historyStr ? JSON.parse(historyStr) : [];
+          history = history.filter(h => h.slug !== movie.slug);
+          history.unshift(historyItem);
+          history = history.slice(0, 20); // Lưu tối đa 20 phim gần nhất
+          localStorage.setItem(historyKey, JSON.stringify(history));
+        } catch (e) {
+          console.error('Failed to save local history', e);
+        }
       };
 
-      try {
-        if (!user) return;
-        
-        // Save to local storage for quick access/offline
-        const historyKey = `watchHistory_${user.username}`;
-        const historyStr = localStorage.getItem(historyKey);
-        let history = historyStr ? JSON.parse(historyStr) : [];
-        history = history.filter(h => h.slug !== movie.slug);
-        history.unshift(historyItem);
-        history = history.slice(0, 20); // Lưu tối đa 20 phim gần nhất
-        localStorage.setItem(historyKey, JSON.stringify(history));
+      const syncRemoteHistory = (force = false, useKeepAlive = false) => {
+        if (!user || !videoRef.current) return;
+        const rawTime = videoRef.current.currentTime;
+        if (!Number.isFinite(rawTime) || rawTime < 10) return;
 
-        // Sync to backend (debounced by interval)
-        if (syncWatchHistory) {
-          syncWatchHistory({
-            slug: movie.slug,
-            name: movie.name,
-            thumb_url: movie.thumb_url,
-            episodeIndex: currentEpIndex,
-            time: Math.floor(time)
-          }).catch(() => {});
+        const roundedTime = Math.floor(rawTime);
+        const minDelta = force ? 5 : 15;
+
+        if (!force && videoRef.current.paused) return;
+        if (
+          lastSyncedEpRef.current === currentEpIndex &&
+          Math.abs(roundedTime - lastSyncedTimeRef.current) < minDelta
+        ) {
+          return;
         }
-      } catch (e) {
-        console.error('Failed to save history', e);
-      }
-    };
 
-    const interval = setInterval(saveHistory, 10000); // Save mỗi 10s
-    return () => {
-      clearInterval(interval);
-      saveHistory(); // Lần cuối trước khi thoát
-    };
-  }, [movie, currentEpIndex, episodes]);
+        lastSyncedEpRef.current = currentEpIndex;
+        lastSyncedTimeRef.current = roundedTime;
+
+        const payload = {
+          slug: movie.slug,
+          name: movie.name,
+          thumb_url: movie.thumb_url,
+          episodeIndex: currentEpIndex,
+          time: roundedTime
+        };
+
+        if (useKeepAlive && typeof fetch === 'function') {
+          const baseUrl = import.meta.env.VITE_API_URL || '';
+          const token = localStorage.getItem('token');
+          const headers = { 'Content-Type': 'application/json' };
+          if (token) headers.Authorization = `Bearer ${token}`;
+
+          fetch(`${baseUrl}/api/auth/history`, {
+            method: 'POST',
+            credentials: 'include',
+            keepalive: true,
+            headers,
+            body: JSON.stringify(payload)
+          }).catch(() => {});
+          return;
+        }
+
+        if (syncWatchHistory) {
+          syncWatchHistory(payload, { silent: true }).catch(() => {});
+        }
+      };
+
+      // Local-first mỗi 10s (0 tải server), đồng bộ API mỗi 60s khi video đang tiến triển — REQ-OPT-005
+      const localInterval = setInterval(() => {
+        if (videoRef.current && !videoRef.current.paused) {
+          saveLocalHistory();
+        }
+      }, 10000);
+
+      const remoteInterval = setInterval(() => {
+        saveLocalHistory();
+        syncRemoteHistory(false, false);
+      }, 60000);
+
+      const videoEl = videoRef.current;
+      const handlePause = () => {
+        saveLocalHistory();
+        syncRemoteHistory(true, false);
+      };
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'hidden') {
+          saveLocalHistory();
+          syncRemoteHistory(true, true);
+        }
+      };
+      const handlePageHide = () => {
+        saveLocalHistory();
+        syncRemoteHistory(true, true);
+      };
+
+      videoEl.addEventListener('pause', handlePause);
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      window.addEventListener('pagehide', handlePageHide);
+
+      return () => {
+        clearInterval(localInterval);
+        clearInterval(remoteInterval);
+        videoEl.removeEventListener('pause', handlePause);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+        window.removeEventListener('pagehide', handlePageHide);
+        saveLocalHistory();
+        syncRemoteHistory(true, false);
+      };
+    }, [movie, currentEpIndex, episodes, user, syncWatchHistory]);
 
   // Update episodes when server changes
   useEffect(() => {

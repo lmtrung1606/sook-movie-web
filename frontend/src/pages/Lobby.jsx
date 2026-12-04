@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import apiClient from '../utils/apiClient';
+import socket from '../services/socket';
 import { AuthContext } from '../context/AuthContext';
 import { getMovieImageUrl } from '../utils/imageHelper';
 
@@ -9,13 +10,15 @@ const Lobby = () => {
   const { user } = useContext(AuthContext);
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
 
-  const fetchRooms = async (query = searchQuery) => {
+  const fetchRooms = useCallback(async (query = searchQueryRef.current, isManualRefresh = false) => {
+    if (isManualRefresh) setRefreshing(true);
     try {
-      const headers = user?.id ? { 'x-user-id': user.id } : {};
       const res = await apiClient.get('/api/rooms', {
-        headers,
         params: query ? { search: query } : {}
       });
       setRooms(res.data);
@@ -23,18 +26,55 @@ const Lobby = () => {
       console.error('Lỗi lấy danh sách phòng:', err);
     } finally {
       setLoading(false);
+      if (isManualRefresh) setRefreshing(false);
     }
-  };
+  }, [user?.id]);
 
+  // Fetch lần đầu khi vào Sảnh chờ (hoặc khi đổi trạng thái đăng nhập) — REQ-OPT-003
   useEffect(() => {
-    fetchRooms();
-    const interval = setInterval(() => fetchRooms(), 5000);
-    return () => clearInterval(interval);
-  }, []);
+    fetchRooms(searchQueryRef.current);
+  }, [fetchRooms]);
+
+  // Đăng ký kênh Socket 'lobby' để nhận cập nhật tức thì mà tốn 0 request khi không có thay đổi — REQ-OPT-004
+  useEffect(() => {
+    socket.connect();
+
+    const joinLobby = () => {
+      socket.emit('join-lobby');
+    };
+
+    if (socket.connected) {
+      joinLobby();
+    }
+
+    const handleLobbyUpdated = () => {
+      if (!document.hidden) {
+        fetchRooms(searchQueryRef.current);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchRooms(searchQueryRef.current);
+      }
+    };
+
+    socket.on('connect', joinLobby);
+    socket.on('lobby-updated', handleLobbyUpdated);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      socket.off('connect', joinLobby);
+      socket.off('lobby-updated', handleLobbyUpdated);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      socket.emit('leave-lobby');
+      socket.disconnect();
+    };
+  }, [fetchRooms]);
 
   const handleSearch = (e) => {
     e.preventDefault();
-    fetchRooms(searchQuery);
+    fetchRooms(searchQuery, true);
   };
 
   return (
@@ -85,6 +125,18 @@ const Lobby = () => {
               className="bg-gray-800 hover:bg-gray-700 text-white text-sm px-4 py-2 rounded-full transition font-semibold"
             >
               Tìm
+            </button>
+            <button
+              type="button"
+              onClick={() => fetchRooms(searchQuery, true)}
+              disabled={refreshing}
+              title="Làm mới danh sách phòng"
+              className="bg-[#242424] hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white text-sm px-3.5 py-2 rounded-full transition flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <svg className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span className="hidden md:inline">Làm mới</span>
             </button>
           </form>
         </div>

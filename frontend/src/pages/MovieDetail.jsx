@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useContext } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import apiClient from '../utils/apiClient';
 import { AuthContext } from '../context/AuthContext';
+import { fetchBlacklistWithCache } from '../utils/blacklistHelper';
 import { toast } from 'react-hot-toast';
 import MovieCarousel from '../components/MovieCarousel';
 import SEO from '../components/SEO';
@@ -25,52 +25,17 @@ const MovieDetail = () => {
   useEffect(() => {
     const fetchDetail = async () => {
       try {
-        // Lấy blacklist để check xem phim/thể loại/quốc gia này có bị chặn không
-        let bl = null;
-        const cached = localStorage.getItem('sook_blacklist_cache');
-        if (cached) {
-          try {
-            const parsed = JSON.parse(cached);
-            if (Date.now() < parsed.expiry) bl = parsed.data;
-          } catch {}
-        }
-        if (!bl) {
-          try {
-            const headers = user?.id ? { 'x-user-id': user.id } : {};
-            const blRes = await apiClient.get('/api/admin/blacklist/public', { headers });
-            bl = blRes.data;
-          } catch {}
-        }
+        // Lấy blacklist từ cache 5 phút (đã gộp Global + Personal BL theo userId) — REQ-OPT-007
+        const activeBl = await fetchBlacklistWithCache(user?.id);
 
         // Kiểm tra chặn theo slug phim trước (nhanh nhất)
-        if (bl && bl.movieSlugs?.includes(slug)) {
+        if (activeBl && activeBl.movieSlugs?.includes(slug)) {
           navigate('/404', { replace: true });
           return;
         }
 
-        // Lấy thông tin cá nhân xem có chặn riêng không
-        if (user?.id) {
-          try {
-            const personalBlRes = await apiClient.get('/api/users/profile');
-            const personalBl = personalBlRes.data?.blacklist || [];
-            if (personalBl.some(item => item.slug === slug && item.type === 'movie')) {
-              navigate('/404', { replace: true });
-              return;
-            }
-          } catch {}
-        }
-
         const res = await axios.get(`https://phimapi.com/v1/api/phim/${slug}`);
         const fetchedMovie = res.data.data.item;
-        
-        // Cần lấy blacklist hiện tại từ biến bl hoặc cache
-        let activeBl = bl;
-        if (!activeBl) {
-          try {
-            const blRaw = localStorage.getItem('sook_blacklist_cache');
-            if (blRaw) activeBl = JSON.parse(blRaw).data;
-          } catch {}
-        }
 
         // Kiểm tra chặn Thể loại / Quốc gia sau khi có thông tin phim
         if (activeBl) {

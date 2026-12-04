@@ -1,0 +1,9 @@
+# Danh sách Công việc (Tasks)
+
+*   **TASK-01 (`REQ-OPT-001`, `REQ-OPT-002`, `REQ-OPT-004`):** Cập nhật `backend/server.ts` và `backend/socket/socketHandler.ts` để bọc `try/catch` + validate payload, thêm per-socket throttle, giới hạn `maxHttpBufferSize: 100 KB`, và triển khai kênh `join-lobby` / `leave-lobby` / `lobby-updated` (throttle 500ms).
+*   **TASK-02 (`REQ-OPT-006`, `REQ-OPT-007`, `REQ-OPT-008`):** Hợp nhất cache Blacklist tại `backend/services/blacklistService.ts` & `backend/controllers/adminController.ts`, tối ưu projection `select('watchHistory')` tại `backend/controllers/authController.ts`, và nâng `apiLimiter` lên `300` tại `backend/middleware/rateLimiter.ts`.
+*   **TASK-03 (`REQ-OPT-003`, `REQ-OPT-004`):** Chuyển `frontend/src/pages/Lobby.jsx` từ HTTP Polling 5s sang Socket Push (`join-lobby` / `lobby-updated`) kèm nút Làm mới thủ công.
+*   **TASK-04 (`REQ-OPT-005`, `REQ-OPT-002`):** Tối ưu lưu lịch sử xem tại `frontend/src/pages/Watch.jsx` & `frontend/src/context/AuthContext.jsx` (localStorage 10s, API 60s + Pause + `keepalive` khi ẩn/đóng tab, chế độ `silent`), và debounce phím tua ở `frontend/src/components/VideoPlayer.jsx`.
+*   **TASK-05 (`REQ-OPT-007`, `REQ-OPT-008`, `REQ-OPT-009`):** Tạo `frontend/src/utils/blacklistHelper.js`, xóa API 404 ở `MovieDetail.jsx`, áp dụng cache cho `Home.jsx` / `Filter.jsx` / `Watch.jsx`, truyền dữ liệu `trending` xuống `SidebarLeaderboard.jsx`, và sửa polling ở `App.jsx` & `Admin.jsx`.
+*   **TASK-06 (`REQ-OPT-001` .. `REQ-OPT-010`):** Viết Auto Test tại `backend/tests/stabilityAndOptimization.test.ts` gắn mã `REQ-OPT-*`, chạy toàn bộ test & build Backend/Frontend, cập nhật tài liệu đặc tả và lập báo cáo đối soát `verification.md`.
+*   **TASK-07 (`REQ-OPT-010`):** Chuẩn hóa hệ thống Application Logs một dòng gắn nhãn `[ADMIN]`, `[AUTH]`, `[LOBBY]`, `[SOLO]`, `[ROOM]`, `[SOCKET]` tại `adminController.ts`, `authController.ts`, và `socketHandler.ts`.

@@ -83,8 +83,25 @@ const Admin = () => {
     if (!authVerified) return;
     fetchStats();
     fetchMaintenanceStatus();
-    const interval = setInterval(fetchStats, 15000);
-    return () => clearInterval(interval);
+
+    // Tạm dừng polling khi tab Admin bị ẩn để không chạy query aggregate thừa trên MongoDB (REQ-OPT-008)
+    const interval = setInterval(() => {
+      if (!document.hidden) {
+        fetchStats();
+      }
+    }, 15000);
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchStats();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [authVerified, fetchStats, fetchMaintenanceStatus]);
 
   const toggleMaintenance = async (enable, message = '') => {
