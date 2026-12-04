@@ -1,5 +1,6 @@
 import express from 'express';
 import {
+  getDubbingCapabilities,
   getSubtitles,
   loadSubtitleTrack,
   translateCues,
@@ -11,6 +12,7 @@ const router = express.Router();
 
 // Áp dụng dubbingLimiter chuyên biệt cho luồng đọc thoại thời gian thực
 router.use(dubbingLimiter);
+router.get('/capabilities', getDubbingCapabilities);
 router.get('/subtitles', getSubtitles);
 router.get('/subtitles/load', loadSubtitleTrack);
 router.post('/translate-cues', translateCues);

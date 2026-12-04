@@ -1,23 +1,30 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import apiClient from '../utils/apiClient';
 import { parseSubtitleText } from '../utils/srtParser';
+import {
+  applyVoiceProfileToAudio,
+  findBestNativeViVoice,
+} from '../utils/voiceAudioProcessor';
 
 /**
- * Custom Hook điều phối "AI Thuyết Minh Tự Động (Beta)" (Tối ưu độ trễ thấp & chống rớt câu)
- * - Tự động tải phụ đề theo IMDb ID (OpenSubtitles v3 qua Backend)
- * - Dịch cuốn chiếu cụm lớn (65 câu/lượt) qua POST + ưu tiên tức thì khi Tua (seeked) + cooldown chống 429
- * - Chia sẻ chung Promise đang tải (In-flight Dedup Map) chống mất tiếng do race condition
- * - Bộ đếm nhịp 80ms + bù trễ đầu file MP3 (LEAD_TIME = 0.25s) + preload 6 câu trong 20s tới
- * - Audio Ducking tự động hạ âm lượng phim gốc khi có thoại & khôi phục mượt mà
- * Refs: REQ-DUB-007, REQ-DUB-008, REQ-DUB-009, REQ-DUB-010
+ * Custom Hook điều phối "AI Thuyết Minh Tự Động V2 — Đa Giọng Đọc & Ngữ Cảnh Điện Ảnh"
+ * - Tự động tải phụ đề theo IMDb ID (ưu tiên WEB-DL chuẩn HD)
+ * - Dịch ngữ cảnh điện ảnh + phân vai Nam/Nữ ('M'/'F') qua Gemini Flash (tự động fallback Google GTX + Heuristic)
+ * - Hỗ trợ 3 chế độ giọng đọc: 🎭 Đối đáp Nam-Nữ ('auto-duet'), 👩 Giọng Nữ ('female'), 👨 Giọng Nam ('male')
+ * - Kết hợp 3 tầng âm thanh: Google Cloud WaveNet -> Web Audio DSP Voice Shaper -> Browser Native Neural Voices
+ * - Đồng bộ trạng thái bật/tắt, độ lệch nhịp và chế độ giọng đọc trong Phòng Xem Chung
+ * Refs: REQ-DUB-007..010, REQ-MVD-001..005
  */
 
 const VI_DIACRITIC_REGEX =
   /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 
+const VALID_VOICE_MODES = ['auto-duet', 'female', 'male'];
+const VOICE_MODE_STORAGE_KEY = 'sook_ai_voice_mode';
+
 // Bù khoảng lặng ~180ms đầu file MP3 TTS + ~50ms giải mã âm thanh để tiếng khớp ngay lúc mở miệng
 const LEAD_TIME_SEC = 0.25;
-const MAX_BLOB_CACHE = 90;
+const MAX_BLOB_CACHE = 110;
 const MAX_CONCURRENT_PRELOADS = 3;
 
 const detectNeedsTranslation = (cues = []) => {
@@ -35,10 +42,54 @@ const truncateForTTS = (text = '', maxLen = 250) => {
   return (lastSpace > 150 ? sliced.slice(0, lastSpace) : sliced).trim();
 };
 
+/**
+ * Suy luận tức thì vai nói ('M' Nam / 'F' Nữ) phía Client cho phụ đề Tiếng Việt có sẵn (0ms delay)
+ */
+const inferClientViRole = (viText = '', fallbackRole = 'F') => {
+  const norm = String(viText || '').trim().toLowerCase();
+  if (!norm) return fallbackRole;
+
+  const strongFemale =
+    /^(em|thiếp|thần thiếp|nô tỳ|bổn cung|mẹ|má|chị)\b|\b(em sẽ|em không|em biết|em muốn|em yêu|em sợ|em xin|thần thiếp|thiếp không|thiếp sẽ|bổn cung|nô tỳ|chồng ơi|chàng ơi)\b/i;
+  const strongMale =
+    /^(anh|trẫm|bổn vương|lão phu|tại hạ|bố|ba|cha|đại ca)\b|\b(anh sẽ|anh không|anh biết|anh muốn|anh yêu|anh xin|trẫm sẽ|trẫm đã|trẫm không|bổn vương|tại hạ|vợ ơi|nàng ơi|ái khanh|ái phi)\b/i;
+
+  const isF = strongFemale.test(norm);
+  const isM = strongMale.test(norm);
+  if (isF && !isM) return 'F';
+  if (isM && !isF) return 'M';
+
+  if (/^(bệ hạ|điện hạ|công tử|thiếu gia|tướng quân|anh ơi)\b/i.test(norm)) return 'F';
+  if (/^(hoàng hậu|công chúa|tiểu thư|nàng|em ơi)\b/i.test(norm)) return 'M';
+
+  return fallbackRole;
+};
+
+const assignInitialViRoles = (cues = []) => {
+  let prevRole = 'F';
+  return cues.map((c) => {
+    const nextFallback = prevRole === 'F' ? 'M' : 'F';
+    const role = inferClientViRole(c.viText || c.text, nextFallback);
+    prevRole = role;
+    return { ...c, role };
+  });
+};
+
+const readInitialVoiceMode = () => {
+  if (typeof window === 'undefined') return 'auto-duet';
+  try {
+    const saved = localStorage.getItem(VOICE_MODE_STORAGE_KEY);
+    return VALID_VOICE_MODES.includes(saved) ? saved : 'auto-duet';
+  } catch {
+    return 'auto-duet';
+  }
+};
+
 export const useAIVoiceover = ({
   videoRef,
   imdbId,
   movieQuality = 'FHD',
+  movieContext = null,
   isSeries = false,
   seasonNumber = 1,
   episodeNumber = 1,
@@ -51,20 +102,34 @@ export const useAIVoiceover = ({
   const [selectedTrackId, setSelectedTrackId] = useState('');
   const [cuesCount, setCuesCount] = useState(0);
   const [activeText, setActiveText] = useState('');
+  const [activeRole, setActiveRole] = useState('F'); // 'M' | 'F'
+  const [voiceMode, setVoiceModeState] = useState(readInitialVoiceMode); // 'auto-duet' | 'female' | 'male'
+  const [preferNativeNeural, setPreferNativeNeural] = useState(false);
+  const [hasNativeNeuralVoices, setHasNativeNeuralVoices] = useState(false);
+  const [capabilities, setCapabilities] = useState({
+    contextAI: false,
+    studioMultiVoice: false,
+  });
   const [duckRatio, setDuckRatio] = useState(0.25);
   const [syncOffset, setSyncOffset] = useState(0);
 
   const cuesRef = useRef([]);
   const needsTranslationRef = useRef(false);
   const translatingBatchRef = useRef(false);
+  const analyzingRolesBatchRef = useRef(false);
   const translateCooldownUntilRef = useRef(0);
   const enabledRef = useRef(false);
+  const voiceModeRef = useRef(voiceMode);
+  const preferNativeNeuralRef = useRef(preferNativeNeural);
+  const capabilitiesRef = useRef(capabilities);
+  const movieContextRef = useRef(movieContext);
   const duckRatioRef = useRef(0.25);
   const syncOffsetRef = useRef(0);
 
   const ttsAudioRef = useRef(null);
+  // Map<`${voice}:${text}`, { blobUrl: string, engine: string }>
   const ttsBlobCacheRef = useRef(new Map());
-  // Map<text, Promise<string | null>> dùng chung Promise cho cả Preload lẫn Speak thật (không bao giờ rớt câu)
+  // Map<`${voice}:${text}`, Promise<{ blobUrl: string, engine: string } | null>>
   const ttsInFlightMapRef = useRef(new Map());
   const speakGenIdRef = useRef(0);
   const lastSpokenCueIndexRef = useRef(-1);
@@ -78,6 +143,55 @@ export const useAIVoiceover = ({
   }, [enabled]);
 
   useEffect(() => {
+    voiceModeRef.current = voiceMode;
+  }, [voiceMode]);
+
+  useEffect(() => {
+    preferNativeNeuralRef.current = preferNativeNeural;
+  }, [preferNativeNeural]);
+
+  useEffect(() => {
+    movieContextRef.current = movieContext;
+  }, [movieContext]);
+
+  // Kiểm tra năng lực AI trên Backend & giọng Neural có sẵn trên trình duyệt (Edge NamMinh / HoaiMy)
+  useEffect(() => {
+    let mounted = true;
+    apiClient
+      .get('/api/dubbing/capabilities')
+      .then((res) => {
+        if (!mounted || !res?.data) return;
+        const nextCaps = {
+          contextAI: Boolean(res.data.contextAI),
+          studioMultiVoice: Boolean(res.data.studioMultiVoice),
+        };
+        capabilitiesRef.current = nextCaps;
+        setCapabilities(nextCaps);
+      })
+      .catch(() => {});
+
+    const detectBrowserVoices = () => {
+      const maleCheck = findBestNativeViVoice('male');
+      const femaleCheck = findBestNativeViVoice('female');
+      if (mounted) {
+        setHasNativeNeuralVoices(Boolean(maleCheck.isNeural && femaleCheck.isNeural));
+      }
+    };
+
+    detectBrowserVoices();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.addEventListener?.('voiceschanged', detectBrowserVoices);
+      return () => {
+        mounted = false;
+        window.speechSynthesis.removeEventListener?.('voiceschanged', detectBrowserVoices);
+      };
+    }
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
     duckRatioRef.current = duckRatio;
     const video = videoRef?.current;
     if (video && isDuckedRef.current) {
@@ -88,6 +202,13 @@ export const useAIVoiceover = ({
   useEffect(() => {
     syncOffsetRef.current = syncOffset;
   }, [syncOffset]);
+
+  const resolveCueTargetGender = useCallback((cue) => {
+    const mode = voiceModeRef.current;
+    if (mode === 'male') return 'male';
+    if (mode === 'female') return 'female';
+    return cue?.role === 'M' ? 'male' : 'female';
+  }, []);
 
   const restoreVideoVolume = useCallback(() => {
     const video = videoRef?.current;
@@ -136,9 +257,9 @@ export const useAIVoiceover = ({
   );
 
   const clearBlobCache = useCallback(() => {
-    for (const url of ttsBlobCacheRef.current.values()) {
+    for (const entry of ttsBlobCacheRef.current.values()) {
       try {
-        URL.revokeObjectURL(url);
+        if (entry?.blobUrl) URL.revokeObjectURL(entry.blobUrl);
       } catch {}
     }
     ttsBlobCacheRef.current.clear();
@@ -146,58 +267,67 @@ export const useAIVoiceover = ({
   }, []);
 
   /**
-   * Tải âm thanh TTS có chia sẻ chung Promise đang bay (deduplicated in-flight promise)
+   * Tải âm thanh TTS theo giọng ('female' | 'male') có chia sẻ chung Promise đang bay
    */
-  const fetchTtsBlobUrl = useCallback(async (rawText, { urgent = false } = {}) => {
-    const text = truncateForTTS(rawText);
-    if (!text) return null;
+  const fetchTtsAudioEntry = useCallback(
+    async (rawText, { urgent = false, voice = 'female' } = {}) => {
+      const text = truncateForTTS(rawText);
+      if (!text) return null;
 
-    if (ttsBlobCacheRef.current.has(text)) {
-      return ttsBlobCacheRef.current.get(text);
-    }
+      const normalizedVoice = voice === 'male' ? 'male' : 'female';
+      const cacheKey = `${normalizedVoice}:${text}`;
 
-    if (ttsInFlightMapRef.current.has(text)) {
-      return ttsInFlightMapRef.current.get(text);
-    }
+      if (ttsBlobCacheRef.current.has(cacheKey)) {
+        return ttsBlobCacheRef.current.get(cacheKey);
+      }
 
-    // Nếu là tải trước nền (không khẩn cấp) thì giới hạn số luồng song song để nhường băng thông cho câu hiện tại
-    if (!urgent && ttsInFlightMapRef.current.size >= MAX_CONCURRENT_PRELOADS) {
-      return null;
-    }
+      if (ttsInFlightMapRef.current.has(cacheKey)) {
+        return ttsInFlightMapRef.current.get(cacheKey);
+      }
 
-    const reqPromise = apiClient
-      .get('/api/dubbing/tts', {
-        params: { text },
-        responseType: 'blob',
-        timeout: 7500,
-      })
-      .then((res) => {
-        const blobUrl = URL.createObjectURL(res.data);
-        if (ttsBlobCacheRef.current.size >= MAX_BLOB_CACHE) {
-          const oldestKey = ttsBlobCacheRef.current.keys().next().value;
-          if (oldestKey) {
-            const oldUrl = ttsBlobCacheRef.current.get(oldestKey);
-            if (oldUrl) URL.revokeObjectURL(oldUrl);
-            ttsBlobCacheRef.current.delete(oldestKey);
+      if (!urgent && ttsInFlightMapRef.current.size >= MAX_CONCURRENT_PRELOADS) {
+        return null;
+      }
+
+      const reqPromise = apiClient
+        .get('/api/dubbing/tts', {
+          params: { text, voice: normalizedVoice },
+          responseType: 'blob',
+          timeout: 7500,
+        })
+        .then((res) => {
+          const blobUrl = URL.createObjectURL(res.data);
+          const engine = res.headers?.['x-voice-engine'] || 'standard-dsp';
+          const entry = { blobUrl, engine };
+
+          if (ttsBlobCacheRef.current.size >= MAX_BLOB_CACHE) {
+            const oldestKey = ttsBlobCacheRef.current.keys().next().value;
+            if (oldestKey) {
+              const oldEntry = ttsBlobCacheRef.current.get(oldestKey);
+              if (oldEntry?.blobUrl) URL.revokeObjectURL(oldEntry.blobUrl);
+              ttsBlobCacheRef.current.delete(oldestKey);
+            }
           }
-        }
-        ttsBlobCacheRef.current.set(text, blobUrl);
-        return blobUrl;
-      })
-      .catch(() => null)
-      .finally(() => {
-        ttsInFlightMapRef.current.delete(text);
-      });
+          ttsBlobCacheRef.current.set(cacheKey, entry);
+          return entry;
+        })
+        .catch(() => null)
+        .finally(() => {
+          ttsInFlightMapRef.current.delete(cacheKey);
+        });
 
-    ttsInFlightMapRef.current.set(text, reqPromise);
-    return reqPromise;
-  }, []);
+      ttsInFlightMapRef.current.set(cacheKey, reqPromise);
+      return reqPromise;
+    },
+    []
+  );
 
   /**
-   * Preload trước tối đa 6 câu thoại sắp tới trong 20 giây tiếp theo
+   * Preload trước tối đa 6 câu thoại sắp tới trong 20 giây tiếp theo theo đúng vai Nam/Nữ
    */
   const preloadUpcomingAround = useCallback(
     (currentVideoTime = 0) => {
+      if (preferNativeNeuralRef.current) return;
       const cues = cuesRef.current;
       if (!cues.length || !enabledRef.current) return;
       const offset = syncOffsetRef.current;
@@ -213,17 +343,65 @@ export const useAIVoiceover = ({
       upcoming.forEach((u, idx) => {
         const txt = needsTranslationRef.current ? u.viText : u.text;
         if (txt) {
-          // Câu đầu tiên ngay sát mốc hiện tại được đánh dấu urgent để nạp lập tức
-          fetchTtsBlobUrl(txt, { urgent: idx === 0 });
+          const voice = resolveCueTargetGender(u);
+          fetchTtsAudioEntry(txt, { urgent: idx === 0, voice });
         }
       });
     },
-    [fetchTtsBlobUrl]
+    [fetchTtsAudioEntry, resolveCueTargetGender]
   );
 
   /**
-   * Dịch cuốn chiếu sang Tiếng Việt.
-   * Khi priority = true (vừa bật AI hoặc vừa Tua phim), cho phép chạy song song ngay tại mốc mới mà không bị khóa bởi đoạn cũ!
+   * Phân vai tinh chỉnh bằng Gemini (nếu bật contextAI) cho phụ đề Tiếng Việt có sẵn ở chế độ Đối đáp Nam-Nữ
+   */
+  const ensureRolesAnalyzedAround = useCallback(async (currentVideoTime = 0) => {
+    if (needsTranslationRef.current) return;
+    if (!capabilitiesRef.current.contextAI) return;
+    if (voiceModeRef.current !== 'auto-duet') return;
+    if (analyzingRolesBatchRef.current) return;
+
+    const cues = cuesRef.current;
+    if (!cues.length) return;
+
+    const effectiveNow = currentVideoTime - syncOffsetRef.current;
+    const candidates = cues
+      .filter(
+        (c) =>
+          c.end >= effectiveNow - 1 &&
+          c.start <= effectiveNow + 240 &&
+          !c._aiRoleChecked
+      )
+      .slice(0, 65);
+
+    if (candidates.length === 0) return;
+
+    analyzingRolesBatchRef.current = true;
+    candidates.forEach((c) => {
+      c._aiRoleChecked = true;
+    });
+
+    try {
+      const texts = candidates.map((c) => c.text);
+      const res = await apiClient.post('/api/dubbing/translate-cues', {
+        texts,
+        sourceLang: 'vie',
+        movieContext: movieContextRef.current,
+      });
+      const roles = Array.isArray(res.data?.roles) ? res.data.roles : [];
+      candidates.forEach((cue, idx) => {
+        if (roles[idx] === 'M' || roles[idx] === 'F') {
+          cue.role = roles[idx];
+        }
+      });
+    } catch {
+      // Giữ nguyên role suy luận nhanh phía Client nếu mạng chập chờn
+    } finally {
+      analyzingRolesBatchRef.current = false;
+    }
+  }, []);
+
+  /**
+   * Dịch cuốn chiếu sang Tiếng Việt kèm Ngữ cảnh điện ảnh & Phân vai Nam/Nữ ('M'/'F')
    */
   const ensureTranslatedAround = useCallback(
     async (currentVideoTime = 0, priority = false) => {
@@ -260,23 +438,35 @@ export const useAIVoiceover = ({
 
       try {
         const texts = candidates.map((c) => c.text);
-        const res = await apiClient.post('/api/dubbing/translate-cues', { texts });
+        const res = await apiClient.post('/api/dubbing/translate-cues', {
+          texts,
+          sourceLang: 'eng',
+          movieContext: movieContextRef.current,
+        });
         const translations = Array.isArray(res.data?.translations) ? res.data.translations : [];
+        const roles = Array.isArray(res.data?.roles) ? res.data.roles : [];
+        const engine = res.data?.engine || 'standard-gtx';
+
         candidates.forEach((cue, i) => {
-          cue.viText = translations[i] || cue.text;
+          const viLine = translations[i] || cue.text;
+          cue.viText = viLine;
+          cue.role =
+            roles[i] === 'M' || roles[i] === 'F'
+              ? roles[i]
+              : inferClientViRole(viLine, i % 2 === 0 ? 'F' : 'M');
           cue._translating = false;
         });
 
         translateCooldownUntilRef.current = 0;
         if (enabledRef.current) {
           setStatus('ready');
-          setStatusMessage(`Sẵn sàng (${cuesRef.current.length} câu thoại - Đã dịch tự động VI)`);
-          // Tải trước ngay lập tức các file âm thanh của cụm vừa dịch xong
+          const engineTag =
+            engine === 'gemini-context' ? 'AI Ngữ cảnh Gemini' : 'Đã dịch tự động VI';
+          setStatusMessage(`Sẵn sàng (${cuesRef.current.length} câu thoại - ${engineTag})`);
           const latestTime = videoRef?.current?.currentTime ?? currentVideoTime;
           preloadUpcomingAround(latestTime);
         }
       } catch {
-        // Cooldown 2.5s tránh spam liên hoàn khi mạng chập chờn
         translateCooldownUntilRef.current = Date.now() + 2500;
         candidates.forEach((cue) => {
           cue._translating = false;
@@ -291,32 +481,37 @@ export const useAIVoiceover = ({
   );
 
   const speakWithWebSpeechFallback = useCallback(
-    (text, rate = 1.15, expectedGenId) => {
+    (text, rate = 1.15, targetGender = 'female', expectedGenId) => {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
         if (speakGenIdRef.current === expectedGenId) {
           isSpeakingRef.current = false;
           restoreVideoVolume();
         }
-        return;
+        return false;
       }
 
       try {
-        const voices = window.speechSynthesis.getVoices?.() || [];
-        const viVoice = voices.find((v) => v.lang?.toLowerCase().startsWith('vi'));
-        // Nếu hệ điều hành không có giọng Tiếng Việt offline, không đọc giọng tiếng Anh lơ lớ hay câm lặng giữ ducking
-        if (voices.length > 0 && !viVoice) {
+        const { voice: viVoice, isDistinctGender } = findBestNativeViVoice(targetGender);
+        const allVoices = window.speechSynthesis.getVoices?.() || [];
+        if (allVoices.length > 0 && !viVoice) {
           if (speakGenIdRef.current === expectedGenId) {
             isSpeakingRef.current = false;
             restoreVideoVolume();
           }
-          return;
+          return false;
         }
 
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(truncateForTTS(text));
         utter.lang = 'vi-VN';
         utter.rate = rate;
-        if (viVoice) utter.voice = viVoice;
+        if (viVoice) {
+          utter.voice = viVoice;
+        }
+        // Nếu trình duyệt chỉ có 1 giọng Tiếng Việt duy nhất, chỉnh nhẹ pitch để phân biệt Nam trầm / Nữ thanh
+        if (!isDistinctGender) {
+          utter.pitch = targetGender === 'male' ? 0.78 : 1.06;
+        }
 
         isSpeakingRef.current = true;
         applyAudioDucking();
@@ -336,11 +531,13 @@ export const useAIVoiceover = ({
           }
         };
         window.speechSynthesis.speak(utter);
+        return true;
       } catch {
         if (speakGenIdRef.current === expectedGenId) {
           isSpeakingRef.current = false;
           restoreVideoVolume();
         }
+        return false;
       }
     },
     [applyAudioDucking, restoreVideoVolume]
@@ -352,22 +549,33 @@ export const useAIVoiceover = ({
       if (!clean || !enabledRef.current) return;
 
       const myGenId = ++speakGenIdRef.current;
+      const targetGender = resolveCueTargetGender(cue);
+      const displayRole = targetGender === 'male' ? 'M' : 'F';
 
-      // Tính toán khung thời gian khả dụng để câu trước đọc gọn gàng không lấn sang câu kế tiếp
       const rawDuration = Math.max(1.1, cue.end - cue.start);
       const gapToNext = nextCue ? Math.max(1.0, nextCue.start - cue.start - 0.08) : rawDuration + 0.5;
       const availableSec = Math.min(rawDuration + 0.45, gapToNext);
       const estimatedReadSec = clean.length / 13.5;
       const playbackRate = Math.min(1.45, Math.max(1.12, estimatedReadSec / availableSec));
 
+      setActiveRole(displayRole);
       setActiveText(clean);
 
-      let blobUrl = ttsBlobCacheRef.current.get(clean) || null;
-      if (!blobUrl) {
-        blobUrl = await fetchTtsBlobUrl(clean, { urgent: true });
+      // Tầng ưu tiên tùy chọn: Nếu người dùng bật Giọng Neural Trình Duyệt (NamMinh / HoaiMy trên Edge)
+      if (preferNativeNeuralRef.current) {
+        const ok = speakWithWebSpeechFallback(clean, playbackRate, targetGender, myGenId);
+        if (ok) return;
       }
 
-      // Hủy nếu trong lúc chờ tải, người dùng đã tua sang chỗ khác, bấm Pause hoặc câu mới đã chiếm quyền
+      const cacheKey = `${targetGender}:${clean}`;
+      let audioEntry = ttsBlobCacheRef.current.get(cacheKey) || null;
+      if (!audioEntry) {
+        audioEntry = await fetchTtsAudioEntry(clean, {
+          urgent: true,
+          voice: targetGender,
+        });
+      }
+
       const video = videoRef?.current;
       if (
         myGenId !== speakGenIdRef.current ||
@@ -378,7 +586,6 @@ export const useAIVoiceover = ({
         return;
       }
 
-      // Nếu mạng quá chậm khiến video đã trôi qua quá xa mốc kết thúc của câu này (> 1.2s) thì bỏ qua không đọc trễ
       if (video.currentTime > cue.end + syncOffsetRef.current + 1.2) {
         isSpeakingRef.current = false;
         setActiveText('');
@@ -386,7 +593,7 @@ export const useAIVoiceover = ({
         return;
       }
 
-      if (blobUrl) {
+      if (audioEntry?.blobUrl) {
         try {
           if (!ttsAudioRef.current) {
             ttsAudioRef.current = new Audio();
@@ -395,8 +602,15 @@ export const useAIVoiceover = ({
           audio.onended = null;
           audio.onerror = null;
           audio.pause();
-          audio.src = blobUrl;
-          audio.playbackRate = playbackRate;
+          audio.src = audioEntry.blobUrl;
+
+          applyVoiceProfileToAudio(audio, {
+            targetGender,
+            basePlaybackRate: playbackRate,
+            availableSec,
+            estimatedReadSec,
+            engine: audioEntry.engine,
+          });
 
           isSpeakingRef.current = true;
           applyAudioDucking();
@@ -410,22 +624,29 @@ export const useAIVoiceover = ({
           };
           audio.onerror = () => {
             if (myGenId === speakGenIdRef.current) {
-              speakWithWebSpeechFallback(clean, playbackRate, myGenId);
+              speakWithWebSpeechFallback(clean, playbackRate, targetGender, myGenId);
             }
           };
           await audio.play();
           return;
         } catch {
           if (myGenId === speakGenIdRef.current) {
-            speakWithWebSpeechFallback(clean, playbackRate, myGenId);
+            speakWithWebSpeechFallback(clean, playbackRate, targetGender, myGenId);
           }
           return;
         }
       }
 
-      speakWithWebSpeechFallback(clean, playbackRate, myGenId);
+      speakWithWebSpeechFallback(clean, playbackRate, targetGender, myGenId);
     },
-    [applyAudioDucking, fetchTtsBlobUrl, restoreVideoVolume, speakWithWebSpeechFallback, videoRef]
+    [
+      applyAudioDucking,
+      fetchTtsAudioEntry,
+      resolveCueTargetGender,
+      restoreVideoVolume,
+      speakWithWebSpeechFallback,
+      videoRef,
+    ]
   );
 
   // Tự động tải phụ đề từ Backend khi bật AI Thuyết Minh
@@ -468,10 +689,14 @@ export const useAIVoiceover = ({
         return;
       }
 
-      const rawCues = res.data.cues.map((c) => ({
+      const mappedCues = res.data.cues.map((c) => ({
         ...c,
         viText: res.data.needsTranslation ? '' : c.text,
       }));
+      const rawCues = res.data.needsTranslation
+        ? mappedCues
+        : assignInitialViRoles(mappedCues);
+
       cuesRef.current = rawCues;
       needsTranslationRef.current = Boolean(res.data.needsTranslation);
       loadedLookupKeyRef.current = lookupKey;
@@ -486,20 +711,31 @@ export const useAIVoiceover = ({
       const trackHint = chosenTrack ? ` - ${chosenTrack.label}` : '';
       if (res.data.needsTranslation) {
         setStatus('translating');
-        setStatusMessage(`Đang dịch tự động phụ đề sang Tiếng Việt${trackHint}...`);
+        setStatusMessage(`Đang dịch ngữ cảnh & phân vai phụ đề Tiếng Việt${trackHint}...`);
         await ensureTranslatedAround(nowTime, true);
       } else {
         setStatus('ready');
         setStatusMessage(`Sẵn sàng (${rawCues.length} câu thoại${trackHint})`);
+        ensureRolesAnalyzedAround(nowTime);
         preloadUpcomingAround(nowTime);
       }
     } catch {
       setStatus('error');
       setStatusMessage('Không thể tải phụ đề tự động lúc này. Hãy thử tải lên file .srt/.vtt từ máy.');
     }
-  }, [ensureTranslatedAround, episodeNumber, imdbId, isSeries, movieQuality, preloadUpcomingAround, seasonNumber, stopSpeaking, videoRef]);
+  }, [
+    ensureRolesAnalyzedAround,
+    ensureTranslatedAround,
+    episodeNumber,
+    imdbId,
+    isSeries,
+    movieQuality,
+    preloadUpcomingAround,
+    seasonNumber,
+    stopSpeaking,
+    videoRef,
+  ]);
 
-  // Tự động nạp lại phụ đề khi người dùng chuyển tập phim lúc AI Thuyết Minh đang bật
   useEffect(() => {
     if (!enabled) return;
     if (selectedTrackId === 'manual') return;
@@ -524,15 +760,14 @@ export const useAIVoiceover = ({
       const currentTime = video.currentTime;
       const offset = syncOffsetRef.current;
 
-      // Dịch cuốn chiếu giữ khoảng đệm trước mặt ~3-4 phút
       if (needsTranslationRef.current) {
         ensureTranslatedAround(currentTime, false);
+      } else {
+        ensureRolesAnalyzedAround(currentTime);
       }
 
-      // Preload trước 6 câu thoại kế tiếp trong 20 giây
       preloadUpcomingAround(currentTime);
 
-      // Tìm câu thoại khớp thời điểm hiện tại (bù sớm LEAD_TIME_SEC để triệt tiêu khoảng lặng đầu MP3)
       const activeIdx = cues.findIndex((c) => {
         const triggerStart = c.start + offset - LEAD_TIME_SEC;
         const triggerEnd = Math.max(c.end + offset, c.start + offset + 0.65);
@@ -542,7 +777,6 @@ export const useAIVoiceover = ({
       if (activeIdx !== -1) {
         const activeCue = cues[activeIdx];
         if (lastSpokenCueIndexRef.current !== activeCue.index) {
-          // Nếu câu ngay trước đó còn dưới 0.3s cuối cùng đang đọc nốt thì nhường đọc trọn chữ rồi mới chuyển câu
           const currentAudio = ttsAudioRef.current;
           if (
             isSpeakingRef.current &&
@@ -578,6 +812,8 @@ export const useAIVoiceover = ({
       const targetTime = video.currentTime;
       if (needsTranslationRef.current) {
         await ensureTranslatedAround(targetTime, true);
+      } else {
+        ensureRolesAnalyzedAround(targetTime);
       }
       preloadUpcomingAround(targetTime);
       evaluatePlaybackTick();
@@ -607,15 +843,35 @@ export const useAIVoiceover = ({
       video.removeEventListener('volumechange', handleVolumeChange);
       stopSpeaking(false);
     };
-  }, [enabled, videoRef, ensureTranslatedAround, preloadUpcomingAround, speakCue, stopSpeaking]);
+  }, [
+    enabled,
+    videoRef,
+    ensureRolesAnalyzedAround,
+    ensureTranslatedAround,
+    preloadUpcomingAround,
+    speakCue,
+    stopSpeaking,
+  ]);
 
-  // Cleanup toàn bộ tài nguyên khi rời trang
   useEffect(() => {
     return () => {
       stopSpeaking(true);
       clearBlobCache();
     };
   }, [stopSpeaking, clearBlobCache]);
+
+  const broadcastSync = useCallback(
+    (overrides = {}) => {
+      if (!onSyncBroadcast) return;
+      onSyncBroadcast({
+        enabled: enabledRef.current,
+        offset: syncOffsetRef.current,
+        voiceMode: voiceModeRef.current,
+        ...overrides,
+      });
+    },
+    [onSyncBroadcast]
+  );
 
   const toggleEnabled = useCallback(
     (forceValue) => {
@@ -626,11 +882,28 @@ export const useAIVoiceover = ({
         setStatus('idle');
         setStatusMessage('Đã tắt AI Thuyết Minh');
       }
-      if (onSyncBroadcast) {
-        onSyncBroadcast({ enabled: next, offset: syncOffsetRef.current });
-      }
+      broadcastSync({ enabled: next });
     },
-    [onSyncBroadcast, stopSpeaking]
+    [broadcastSync, stopSpeaking]
+  );
+
+  const setVoiceMode = useCallback(
+    (nextMode) => {
+      if (!VALID_VOICE_MODES.includes(nextMode)) return;
+      setVoiceModeState(nextMode);
+      voiceModeRef.current = nextMode;
+      try {
+        localStorage.setItem(VOICE_MODE_STORAGE_KEY, nextMode);
+      } catch {}
+      lastSpokenCueIndexRef.current = -1;
+      const nowTime = videoRef?.current?.currentTime || 0;
+      if (nextMode === 'auto-duet') {
+        ensureRolesAnalyzedAround(nowTime);
+      }
+      preloadUpcomingAround(nowTime);
+      broadcastSync({ voiceMode: nextMode });
+    },
+    [broadcastSync, ensureRolesAnalyzedAround, preloadUpcomingAround, videoRef]
   );
 
   const selectTrack = useCallback(
@@ -654,10 +927,12 @@ export const useAIVoiceover = ({
           setStatusMessage('Bản phụ đề này trống hoặc lỗi định dạng.');
           return;
         }
-        const rawCues = res.data.cues.map((c) => ({
+        const mapped = res.data.cues.map((c) => ({
           ...c,
           viText: res.data.needsTranslation ? '' : c.text,
         }));
+        const rawCues = res.data.needsTranslation ? mapped : assignInitialViRoles(mapped);
+
         cuesRef.current = rawCues;
         needsTranslationRef.current = Boolean(res.data.needsTranslation);
         setCuesCount(rawCues.length);
@@ -665,11 +940,12 @@ export const useAIVoiceover = ({
         const nowTime = videoRef?.current?.currentTime || 0;
         if (res.data.needsTranslation) {
           setStatus('translating');
-          setStatusMessage('Đang dịch tự động phụ đề sang Tiếng Việt...');
+          setStatusMessage('Đang dịch ngữ cảnh & phân vai phụ đề Tiếng Việt...');
           await ensureTranslatedAround(nowTime, true);
         } else {
           setStatus('ready');
           setStatusMessage(`Sẵn sàng (${rawCues.length} câu thoại - ${target.label})`);
+          ensureRolesAnalyzedAround(nowTime);
           preloadUpcomingAround(nowTime);
         }
       } catch {
@@ -677,7 +953,15 @@ export const useAIVoiceover = ({
         setStatusMessage('Không thể tải bản phụ đề đã chọn.');
       }
     },
-    [clearBlobCache, ensureTranslatedAround, preloadUpcomingAround, stopSpeaking, tracks, videoRef]
+    [
+      clearBlobCache,
+      ensureRolesAnalyzedAround,
+      ensureTranslatedAround,
+      preloadUpcomingAround,
+      stopSpeaking,
+      tracks,
+      videoRef,
+    ]
   );
 
   const uploadSubtitleFile = useCallback(
@@ -702,11 +986,12 @@ export const useAIVoiceover = ({
           ...c,
           viText: shouldTranslate ? '' : c.text,
         }));
+        const preparedCues = shouldTranslate ? mapped : assignInitialViRoles(mapped);
 
-        cuesRef.current = mapped;
+        cuesRef.current = preparedCues;
         needsTranslationRef.current = shouldTranslate;
         setSelectedTrackId('manual');
-        setCuesCount(mapped.length);
+        setCuesCount(preparedCues.length);
         if (!enabledRef.current) {
           setEnabled(true);
         }
@@ -714,11 +999,14 @@ export const useAIVoiceover = ({
         const nowTime = videoRef?.current?.currentTime || 0;
         if (shouldTranslate) {
           setStatus('translating');
-          setStatusMessage(`Đã nạp ${file.name} (${mapped.length} câu) — Đang dịch tự động sang Tiếng Việt...`);
+          setStatusMessage(
+            `Đã nạp ${file.name} (${preparedCues.length} câu) — Đang dịch ngữ cảnh sang Tiếng Việt...`
+          );
           await ensureTranslatedAround(nowTime, true);
         } else {
           setStatus('ready');
-          setStatusMessage(`Đang dùng file: ${file.name} (${mapped.length} câu thoại)`);
+          setStatusMessage(`Đang dùng file: ${file.name} (${preparedCues.length} câu thoại)`);
+          ensureRolesAnalyzedAround(nowTime);
           preloadUpcomingAround(nowTime);
         }
       } catch {
@@ -726,7 +1014,14 @@ export const useAIVoiceover = ({
         setStatusMessage('Không thể đọc file phụ đề từ thiết bị.');
       }
     },
-    [clearBlobCache, ensureTranslatedAround, preloadUpcomingAround, stopSpeaking, videoRef]
+    [
+      clearBlobCache,
+      ensureRolesAnalyzedAround,
+      ensureTranslatedAround,
+      preloadUpcomingAround,
+      stopSpeaking,
+      videoRef,
+    ]
   );
 
   const adjustSyncOffset = useCallback(
@@ -735,27 +1030,20 @@ export const useAIVoiceover = ({
         const next = Math.round((prev + delta) * 10) / 10;
         syncOffsetRef.current = next;
         lastSpokenCueIndexRef.current = -1;
-        if (onSyncBroadcast) {
-          onSyncBroadcast({ enabled: enabledRef.current, offset: next });
-        }
+        broadcastSync({ offset: next });
         return next;
       });
     },
-    [onSyncBroadcast]
+    [broadcastSync]
   );
 
   const resetSyncOffset = useCallback(() => {
     setSyncOffset(0);
     syncOffsetRef.current = 0;
     lastSpokenCueIndexRef.current = -1;
-    if (onSyncBroadcast) {
-      onSyncBroadcast({ enabled: enabledRef.current, offset: 0 });
-    }
-  }, [onSyncBroadcast]);
+    broadcastSync({ offset: 0 });
+  }, [broadcastSync]);
 
-  /**
-   * Lấy danh sách ~14 câu thoại quanh thời điểm hiện tại (±60s) để người dùng bấm 1 chạm khớp ngay câu đang hiện trên hình
-   */
   const getNearbyCuesForSync = useCallback(() => {
     const cues = cuesRef.current;
     if (!cues.length) return [];
@@ -771,13 +1059,11 @@ export const useAIVoiceover = ({
       index: c.index,
       start: c.start,
       end: c.end,
+      role: c.role || 'F',
       displayText: needsTranslationRef.current ? c.viText || c.text : c.text,
     }));
   }, [videoRef]);
 
-  /**
-   * Đồng bộ tức thì độ lệch Sync Offset sao cho câu được chọn khớp đúng giây video hiện tại
-   */
   const syncToCueAtCurrentTime = useCallback(
     (cue) => {
       if (!cue || typeof cue.start !== 'number') return;
@@ -787,11 +1073,9 @@ export const useAIVoiceover = ({
       setSyncOffset(computedOffset);
       syncOffsetRef.current = computedOffset;
       preloadUpcomingAround(currentVideoTime);
-      if (onSyncBroadcast) {
-        onSyncBroadcast({ enabled: enabledRef.current, offset: computedOffset });
-      }
+      broadcastSync({ offset: computedOffset });
     },
-    [onSyncBroadcast, preloadUpcomingAround, stopSpeaking, videoRef]
+    [broadcastSync, preloadUpcomingAround, stopSpeaking, videoRef]
   );
 
   // Đồng bộ trạng thái từ thành viên khác trong Phòng Xem Chung (không phát ngược lại tránh vòng lặp)
@@ -801,6 +1085,11 @@ export const useAIVoiceover = ({
       if (typeof remoteState.offset === 'number') {
         setSyncOffset(remoteState.offset);
         syncOffsetRef.current = remoteState.offset;
+        lastSpokenCueIndexRef.current = -1;
+      }
+      if (VALID_VOICE_MODES.includes(remoteState.voiceMode)) {
+        setVoiceModeState(remoteState.voiceMode);
+        voiceModeRef.current = remoteState.voiceMode;
         lastSpokenCueIndexRef.current = -1;
       }
       if (typeof remoteState.enabled === 'boolean') {
@@ -823,9 +1112,16 @@ export const useAIVoiceover = ({
     selectedTrackId,
     cuesCount,
     activeText,
+    activeRole,
+    voiceMode,
+    preferNativeNeural,
+    hasNativeNeuralVoices,
+    capabilities,
     duckRatio,
     syncOffset,
     toggleEnabled,
+    setVoiceMode,
+    setPreferNativeNeural,
     selectTrack,
     uploadSubtitleFile,
     setDuckRatio,

@@ -539,11 +539,19 @@ const Watch = () => {
           </div>
         )}
 
-        {/* AI Thuyết Minh Tự Động (Beta) (REQ-DUB-007..010) */}
+        {/* AI Thuyết Minh Tự Động V2 (REQ-DUB-007..010, REQ-MVD-001..005) */}
         <AIVoiceoverPanel
           videoRef={videoRef}
           imdbId={resolvedImdbId}
           movieQuality={movie?.quality || 'FHD'}
+          movieContext={{
+            title: movie?.name || '',
+            genre:
+              omdbData?.Genre && omdbData.Genre !== 'N/A'
+                ? omdbData.Genre
+                : (movie?.category || []).map((c) => c.name).join(', '),
+            plot: movie?.content || omdbData?.Plot || '',
+          }}
           isSeries={isSeriesMovie}
           seasonNumber={resolvedSeason}
           episodeNumber={resolvedEpisodeNum}
