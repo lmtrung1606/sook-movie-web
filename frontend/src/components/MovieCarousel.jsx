@@ -91,8 +91,8 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUpOrLeave}
           onMouseLeave={handleMouseUpOrLeave}
-          className={`flex gap-3 md:gap-4 overflow-x-auto px-4 md:px-6 pt-1 pb-4 scrollbar-hide snap-x select-none ${isMouseDown ? 'cursor-grabbing' : 'cursor-grab'}`}
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', touchAction: 'pan-y' }}
+          className={`flex gap-3 md:gap-4 overflow-x-auto px-4 md:px-6 pt-1 pb-4 scrollbar-hide ${isDragging ? '' : 'snap-x'} select-none ${isMouseDown ? 'cursor-grabbing' : 'cursor-grab'}`}
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', touchAction: 'pan-x pan-y', WebkitOverflowScrolling: 'touch' }}
         >
           {movies.map((movie) => {
             return (

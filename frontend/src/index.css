@@ -46,6 +46,15 @@ body {
   background-color: #666;
 }
 
+/* Hide native scrollbar cleanly across WebKit, Firefox, and Edge (REQ-SCROLL-002) */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
 /* Specific thin scrollbar */
 .scrollbar-thin::-webkit-scrollbar {
   width: 6px;
