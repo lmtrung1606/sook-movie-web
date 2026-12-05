@@ -274,16 +274,11 @@ const Watch = () => {
         };
 
         if (useKeepAlive && typeof fetch === 'function') {
-          const baseUrl = import.meta.env.VITE_API_URL || '';
-          const token = localStorage.getItem('token');
-          const headers = { 'Content-Type': 'application/json' };
-          if (token) headers.Authorization = `Bearer ${token}`;
-
-          fetch(`${baseUrl}/api/auth/history`, {
+          fetch('/api/auth/history', {
             method: 'POST',
             credentials: 'include',
             keepalive: true,
-            headers,
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           }).catch(() => {});
           return;

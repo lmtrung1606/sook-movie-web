@@ -1,6 +1,6 @@
 import { isEnabled, getState } from '../middleware/maintenanceState';
 import { isBlacklistedGlobally, isBlacklistedPersonally } from '../services/blacklistService';
-import { verifySocketJwtCookie } from '../utils/securityHelpers';
+import { verifySocketJwtCookie, verifySocketAuthTicket } from '../utils/securityHelpers';
 
 const GIPHY_URL_REGEX = /^https:\/\/(?:[a-z0-9-]+\.)?giphy\.com\//i;
 const SAFE_HTTPS_URL_REGEX = /^https:\/\/[^\s"'<>]+$/i;
@@ -177,8 +177,10 @@ export default (io) => {
   };
 
   io.on('connection', (socket) => {
-    // Giải mã danh tính chính chủ từ JWT HttpOnly Cookie trong handshake (REQ-SEC-002 & REQ-OPT-010)
-    socket.authUser = verifySocketJwtCookie(socket.handshake?.headers?.cookie);
+    // Giải mã danh tính chính chủ từ JWT Cookie HOẶC Vé ngắn hạn 60s trong handshake.auth (REQ-SEC-002 & REQ-AUTH-012)
+    socket.authUser =
+      verifySocketJwtCookie(socket.handshake?.headers?.cookie) ||
+      verifySocketAuthTicket(socket.handshake?.auth?.ticket);
     if (socket.authUser?.username) {
       socket.username = socket.authUser.username;
       socket.displayName = socket.authUser.displayName || socket.authUser.username;

@@ -35,7 +35,7 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
 
 *   **`join-lobby`**: Đăng ký nhận thông báo cập nhật danh sách phòng công khai tại Sảnh chờ.
 *   **`leave-lobby`**: Hủy đăng ký nhận thông báo Sảnh chờ khi rời trang `/lobby`.
-*   **`join-room`** (Payload, Callback): Request tạo hoặc tham gia phòng *(Bắt buộc handshake có cookie `token` JWT hợp lệ; server gắn cứng `username` từ JWT để chống mạo danh)*.
+*   **`join-room`** (Payload, Callback): Request tạo hoặc tham gia phòng *(Bắt buộc handshake có cookie `token` JWT hợp lệ HOẶC vé ngắn hạn `socket.handshake.auth.ticket` từ `GET /api/auth/socket-ticket`; server gắn cứng `username` từ JWT để chống mạo danh)*.
     *   *Payload:* `{ roomId, password, displayName, avatarUrl, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword }`
     *   *Callback:* `{ success: boolean, isHost?: boolean, message: string, currentEpIndex?: number, currentServerIndex?: number, aiDubbing?: { enabled: boolean, offset: number } | null, needPassword?: boolean }`
 *   **`join-solo-watch`** (Payload): Báo cáo đang xem một mình.

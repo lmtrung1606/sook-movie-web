@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useContext, useRef } from 'react';
-import { useParams, useSearchParams, Navigate, useLocation } from 'react-router-dom';
+import { useParams, useSearchParams, Navigate, useLocation, Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import socket from '../services/socket';
 import VideoPlayer from '../components/VideoPlayer';
@@ -11,8 +11,9 @@ import { extractEpisodeNumber } from '../utils/srtParser';
 import AIVoiceoverPanel from '../components/AIVoiceoverPanel';
 
 const Room = () => {
-  const { user } = useContext(AuthContext);
+  const { user, logout } = useContext(AuthContext);
   const location = useLocation();
+  const navigate = useNavigate();
   const { roomId } = useParams();
   const [searchParams] = useSearchParams();
   const slug = searchParams.get('slug');
@@ -420,7 +421,35 @@ const Room = () => {
     );
   }
 
-  if (error) return <div className="text-red-500 font-bold text-center mt-20 text-2xl">{error}</div>;
+  if (error) {
+    const isAuthError = error.includes('Phiên đăng nhập');
+    return (
+      <div className="min-h-screen bg-[#141414] flex items-center justify-center px-4">
+        <div className="bg-[#1a1a1a] border border-gray-800 rounded-xl p-8 max-w-md w-full text-center shadow-2xl">
+          <p className="text-red-500 font-bold text-xl mb-6">{error}</p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            {isAuthError && (
+              <button
+                onClick={() => {
+                  logout();
+                  navigate('/login', { state: { from: location }, replace: true });
+                }}
+                className="w-full sm:w-auto bg-[#E50914] hover:bg-red-700 text-white font-bold px-6 py-2.5 rounded-full transition"
+              >
+                Đăng nhập lại
+              </button>
+            )}
+            <Link
+              to="/"
+              className="w-full sm:w-auto bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold px-6 py-2.5 rounded-full transition"
+            >
+              Về Trang chủ
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (loading) return (
     <div className="min-h-screen bg-[#141414] p-0 md:p-6 flex flex-col xl:flex-row gap-4 md:gap-6">
       <div className="flex-1 flex flex-col gap-4 md:gap-6 p-4 md:p-0">

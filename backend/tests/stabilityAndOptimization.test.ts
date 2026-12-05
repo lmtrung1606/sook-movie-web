@@ -26,7 +26,7 @@ function createMockSocketServer() {
 
   class MockSocket extends EventEmitter {
     id: string;
-    handshake: { headers: Record<string, string> };
+    handshake: { headers: Record<string, string>; auth?: Record<string, any> };
     joinedRooms = new Set<string>();
     received: Array<{ event: string; args: any[] }> = [];
     roomId?: string;
@@ -34,10 +34,13 @@ function createMockSocketServer() {
     displayName?: string;
     avatarUrl?: string;
 
-    constructor(id: string, cookieHeader = '') {
+    constructor(id: string, cookieHeader = '', authPayload: Record<string, any> = {}) {
       super();
       this.id = id;
-      this.handshake = { headers: cookieHeader ? { cookie: cookieHeader } : {} };
+      this.handshake = {
+        headers: cookieHeader ? { cookie: cookieHeader } : {},
+        auth: authPayload,
+      };
     }
 
     join(room: string) {
@@ -98,8 +101,8 @@ function createMockSocketServer() {
 
   setupSocket(io);
 
-  const connectClient = (id: string, cookieHeader = '') => {
-    const sock = new MockSocket(id, cookieHeader);
+  const connectClient = (id: string, cookieHeader = '', authPayload: Record<string, any> = {}) => {
+    const sock = new MockSocket(id, cookieHeader, authPayload);
     socketsMap.set(id, sock);
     if (connectionHandler) connectionHandler(sock);
     return sock;
@@ -111,7 +114,7 @@ function createMockSocketServer() {
 let mongoServer: MongoMemoryServer;
 let app: express.Application;
 let mockIo: any;
-let connectClient: (id: string, cookieHeader?: string) => any;
+let connectClient: (id: string, cookieHeader?: string, authPayload?: Record<string, any>) => any;
 
 const makeUserCookie = (username: string, displayName = username) => {
   const token = jwt.sign(
@@ -497,6 +500,69 @@ describe('REQ-OPT-010: Structured [ADMIN]/[LOBBY]/[SOLO]/[ROOM] logging & zero h
       logSpy.mockRestore();
       warnSpy.mockRestore();
     }
+  });
+});
+
+// ============================================================================
+// SUITE 8: REQ-AUTH-010..012 — Chạy mượt trên Chrome Ẩn danh & Safari ITP (Vé Socket 60s)
+// ============================================================================
+describe('REQ-AUTH-010..012: Short-lived Socket Auth Ticket when Third-Party Cookies are blocked', () => {
+  test('REQ-AUTH-011 & REQ-AUTH-012: issues 60s socket-ticket via First-Party cookie and authenticates join-room/chat WITHOUT any cookie on WebSocket', async () => {
+    // 1. Chưa đăng nhập gọi /api/auth/socket-ticket -> phải bị từ chối 401
+    const unauthTicketRes = await request(app).get('/api/auth/socket-ticket');
+    expect(unauthTicketRes.status).toBe(401);
+
+    // 2. Đăng ký & đăng nhập nhận First-Party cookie
+    await request(app)
+      .post('/api/auth/register')
+      .send({ username: 'incognitouser', password: 'Password123' });
+    const loginRes = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'incognitouser', password: 'Password123' });
+    const cookie = Array.isArray(loginRes.headers['set-cookie'])
+      ? loginRes.headers['set-cookie'][0]
+      : loginRes.headers['set-cookie'];
+
+    // 3. Lấy vé ngắn hạn 60s qua First-Party /api/auth/socket-ticket
+    const ticketRes = await request(app)
+      .get('/api/auth/socket-ticket')
+      .set('Cookie', [cookie]);
+    expect(ticketRes.status).toBe(200);
+    expect(typeof ticketRes.body.ticket).toBe('string');
+
+    // Kiểm tra payload vé có purpose='socket-ticket' và thời hạn đúng 60s
+    const decodedTicket: any = jwt.verify(ticketRes.body.ticket, process.env.JWT_SECRET!);
+    expect(decodedTicket.purpose).toBe('socket-ticket');
+    expect(decodedTicket.exp - decodedTicket.iat).toBe(60);
+
+    // 4. Giả lập Chrome Ẩn danh / Safari iOS: cookieHeader RỖNG '', chỉ gửi handshake.auth.ticket
+    const incognitoHost = connectClient('incog-1', '', { ticket: ticketRes.body.ticket });
+    const joinRes: any = await new Promise((r) =>
+      incognitoHost.emit(
+        'join-room',
+        { roomId: 'incog-room-1', movieSlug: 'hiep-si-mat-na', username: 'spoofed_other' },
+        r
+      )
+    );
+    expect(joinRes.success).toBe(true);
+    expect(joinRes.isHost).toBe(true);
+    // Đảm bảo danh tính gắn cứng theo ticket ('incognitouser'), không bị mạo danh
+    expect(incognitoHost.username).toBe('incognitouser');
+
+    // 5. Kiểm tra bảo mật: Không chấp nhận token thường (thiếu purpose='socket-ticket') nhét vào auth.ticket
+    const normalToken = jwt.sign(
+      { user: { id: 'u99', username: 'wrongpurpose' } },
+      process.env.JWT_SECRET!,
+      { expiresIn: '1d' }
+    );
+    const badTicketSock = connectClient('bad-ticket-1', '', { ticket: normalToken });
+    const badJoinRes: any = await new Promise((r) =>
+      badTicketSock.emit('join-room', { roomId: 'incog-room-2' }, r)
+    );
+    expect(badJoinRes.success).toBe(false);
+
+    incognitoHost.disconnect();
+    badTicketSock.disconnect();
   });
 });
 

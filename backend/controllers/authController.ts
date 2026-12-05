@@ -1,7 +1,7 @@
 import User from '../models/User';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { getSessionCookieOptions } from '../utils/securityHelpers';
+import { getSessionCookieOptions, issueSocketAuthTicket } from '../utils/securityHelpers';
 
 // Register
 export const register = async (req, res) => {
@@ -120,6 +120,26 @@ export const me = async (req, res) => {
     });
   } catch (error) {
     console.error("Lỗi lấy thông tin user:", error);
+    res.status(500).json({ message: 'Lỗi server' });
+  }
+};
+
+// Cấp vé xác thực ngắn hạn 60s cho kết nối WebSocket trực tiếp (REQ-AUTH-011)
+export const getSocketTicket = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select('username displayName avatarUrl').lean();
+    if (!user) {
+      return res.status(404).json({ message: 'Tài khoản không tồn tại' });
+    }
+    const ticket = issueSocketAuthTicket({
+      id: String(user._id),
+      username: user.username,
+      displayName: user.displayName,
+      avatarUrl: user.avatarUrl,
+    });
+    res.json({ ticket });
+  } catch (error) {
+    console.error('Lỗi cấp vé socket:', error);
     res.status(500).json({ message: 'Lỗi server' });
   }
 };

@@ -20,6 +20,11 @@ router.post('/login', loginLimiter, loginValidation, authController.login);
 // @access  Private
 router.get('/me', auth, authController.me);
 
+// @route   GET api/auth/socket-ticket
+// @desc    Issue 60s short-lived JWT ticket for WebSocket handshake (Incognito / Safari ITP safe)
+// @access  Private
+router.get('/socket-ticket', auth, authController.getSocketTicket);
+
 // @route   POST api/auth/logout
 // @desc    Logout user
 // @access  Public

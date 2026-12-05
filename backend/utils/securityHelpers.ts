@@ -113,6 +113,54 @@ export const verifySocketJwtCookie = (
 };
 
 /**
+ * Cấp vé xác thực Socket ngắn hạn 60s cho trình duyệt chặn Third-Party Cookies (REQ-AUTH-011)
+ */
+export const issueSocketAuthTicket = (user: {
+  id: string;
+  username: string;
+  displayName?: string;
+  avatarUrl?: string;
+}): string => {
+  return jwt.sign(
+    {
+      purpose: 'socket-ticket',
+      user: {
+        id: String(user.id),
+        username: user.username,
+        displayName: user.displayName || user.username,
+        avatarUrl: user.avatarUrl || '',
+      },
+    },
+    process.env.JWT_SECRET as string,
+    { expiresIn: '60s' }
+  );
+};
+
+/**
+ * Xác minh vé xác thực Socket ngắn hạn từ socket.handshake.auth.ticket (REQ-AUTH-012)
+ */
+export const verifySocketAuthTicket = (
+  ticket: unknown
+): { id: string; username: string; displayName?: string; avatarUrl?: string } | null => {
+  if (typeof ticket !== 'string' || !ticket.trim() || !process.env.JWT_SECRET) {
+    return null;
+  }
+  try {
+    const decoded = jwt.verify(ticket.trim(), process.env.JWT_SECRET) as any;
+    if (
+      decoded?.purpose === 'socket-ticket' &&
+      decoded?.user?.id &&
+      decoded?.user?.username
+    ) {
+      return decoded.user;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+/**
  * Trích xuất userId đã xác thực từ JWT Cookie cho các API công khai cần trộn Personal Blacklist (REQ-SEC-005)
  */
 export const extractOptionalUserId = (req: Request): string | null => {

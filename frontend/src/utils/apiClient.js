@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const baseURL = import.meta.env.VITE_API_URL || '';
+// Luôn sử dụng đường dẫn tương đối '' để mọi request /api/* đi qua cùng miền gốc (First-Party Cookie qua Vite Proxy / Vercel Rewrite — REQ-AUTH-010)
+const baseURL = '';
 
 const apiClient = axios.create({
   baseURL,

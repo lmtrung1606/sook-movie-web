@@ -21,10 +21,13 @@ export const AuthProvider = ({ children }) => {
           setUser(res.data);
           localStorage.setItem('user', JSON.stringify(res.data));
         }).catch(err => {
-          console.error('Invalid token or user deleted', err);
-          localStorage.removeItem('user');
-          localStorage.removeItem('token');
-          setUser(null);
+          const status = err.response?.status;
+          if (status === 401 || status === 404) {
+            console.error('Invalid token or user deleted', err);
+            localStorage.removeItem('user');
+            localStorage.removeItem('token');
+            setUser(null);
+          }
         });
     }
   }, []);

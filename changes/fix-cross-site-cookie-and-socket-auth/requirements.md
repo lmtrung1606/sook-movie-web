@@ -1,0 +1,5 @@
+# Yêu cầu Hệ thống & Bảo mật (Requirements)
+
+*   **REQ-AUTH-010 (First-Party API Rewrite):** GIVEN người dùng truy cập ứng dụng trên trình duyệt chặn Third-Party Cookies (Chrome Incognito, Safari ITP, Brave) WHEN thực hiện các gọi REST API `/api/*` THEN các request SHALL đi qua cùng miền gốc (`/api/:path*`) để cookie `HttpOnly` được trình duyệt lưu và gửi dưới dạng First-Party Cookie.
+*   **REQ-AUTH-011 (Cấp Vé Socket Ngắn hạn 60s):** GIVEN người dùng đã có phiên đăng nhập hợp lệ (`authMiddleware`) WHEN gọi `GET /api/auth/socket-ticket` THEN Backend SHALL trả về một chuỗi JWT ngắn hạn (`expiresIn: '60s'`) mang cờ `purpose: 'socket-ticket'` chứa định danh người dùng, VÀ SHALL từ chối (`401`) nếu chưa đăng nhập.
+*   **REQ-AUTH-012 (Xác thực Kép trên Socket Handshake):** GIVEN kết nối Socket.IO tới Backend WHEN xử lý handshake và sự kiện `join-room` / `chat-message` THEN hệ thống SHALL xác thực danh tính người dùng từ cookie `token` HOẶC từ vé hợp lệ `socket.handshake.auth.ticket` (`purpose: 'socket-ticket'`), đồng thời TỪ CHỐI nếu dùng sai loại token hoặc vé đã hết hạn.

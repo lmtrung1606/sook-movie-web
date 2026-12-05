@@ -35,6 +35,10 @@
     }
     ```
 
+### `GET /api/auth/socket-ticket`
+Cấp vé JWT ngắn hạn (`60 giây`, `purpose: 'socket-ticket'`) để xác thực kết nối WebSocket trực tiếp khi trình duyệt chặn Third-Party Cookies (Chrome Incognito, Safari ITP, Brave).
+*   **Response (200):** `{ "ticket": "jwt_short_lived_60s" }`
+
 ### `POST /api/auth/history`
 Đồng bộ lịch sử xem phim của người dùng (giới hạn tối đa 50 mục).
 *   **Request:**
