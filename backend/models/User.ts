@@ -35,7 +35,15 @@ const userSchema = new mongoose.Schema({
     name: String,
     thumb_url: String,
     episodeIndex: Number,
+    episodeName: {
+      type: String,
+      default: ''
+    },
     time: Number,
+    duration: {
+      type: Number,
+      default: 0
+    },
     updatedAt: {
       type: Date,
       default: Date.now

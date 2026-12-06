@@ -19,6 +19,7 @@ import AIVoiceoverPanel from '../components/AIVoiceoverPanel';
 import { fetchBlacklistWithCache } from '../utils/blacklistHelper';
 
 window.Hls = Hls;
+const SOLO_IDLE_RELEASE_MS = 15 * 60 * 1000; // 15 phút tab ẩn + tạm dừng sẽ nhả Solo Watch (REQ-SOLO-001)
 
 const Watch = () => {
   const { slug } = useParams();
@@ -37,6 +38,8 @@ const Watch = () => {
   const resumePlayingRef = React.useRef(false);
   const lastSyncedTimeRef = React.useRef(-1);
   const lastSyncedEpRef = React.useRef(-1);
+  const soloActiveRef = React.useRef(true);
+  const soloIdleTimerRef = React.useRef(null);
   const { user, syncWatchHistory } = React.useContext(AuthContext);
   const [omdbData, setOmdbData] = useState(null);
   const [preferredAudio, setPreferredAudio] = useState(() => {
@@ -134,16 +137,34 @@ const Watch = () => {
     };
     fetchMovie();
 
-    // Kết nối socket để báo cho admin biết có người đang xem solo và check blacklist
-    socket.connect();
-    socket.emit('join-solo-watch', slug, (res) => {
-      if (!res?.success) {
-        alert(res?.message || 'Phim này đã bị cấm.');
-        navigate('/');
-      }
-    });
+    // Kết nối socket để báo cho admin biết có người đang xem solo, tự đăng ký lại khi reconnect (REQ-SOLO-001)
+    soloActiveRef.current = true;
+    const emitJoinSolo = () => {
+      if (!soloActiveRef.current) return;
+      socket.emit('join-solo-watch', slug, (res) => {
+        if (res && res.success === false) {
+          alert(res.message || 'Phim này đã bị cấm.');
+          navigate('/');
+        }
+      });
+    };
+
+    socket.on('connect', emitJoinSolo);
+    if (socket.connected) {
+      emitJoinSolo();
+    } else {
+      socket.connect();
+    }
+
     return () => {
-      // Disconnect socket khi rời khỏi trang Watch
+      if (soloIdleTimerRef.current) {
+        clearTimeout(soloIdleTimerRef.current);
+        soloIdleTimerRef.current = null;
+      }
+      if (socket.connected) {
+        socket.emit('leave-solo-watch');
+      }
+      socket.off('connect', emitJoinSolo);
       socket.disconnect();
     };
   }, [slug]);
@@ -265,12 +286,17 @@ const Watch = () => {
         lastSyncedEpRef.current = currentEpIndex;
         lastSyncedTimeRef.current = roundedTime;
 
+        const rawDuration = videoRef.current.duration;
+        const safeDuration = Number.isFinite(rawDuration) && rawDuration > 0 ? Math.floor(rawDuration) : 0;
+
         const payload = {
           slug: movie.slug,
           name: movie.name,
           thumb_url: movie.thumb_url,
           episodeIndex: currentEpIndex,
-          time: roundedTime
+          episodeName: episodes[currentEpIndex]?.name || '',
+          time: roundedTime,
+          duration: safeDuration
         };
 
         if (useKeepAlive && typeof fetch === 'function') {
@@ -339,24 +365,75 @@ const Watch = () => {
     }
   }, [servers, currentServerIndex]);
 
-  // Handle auto-play next episode
+  // Tự nhả Solo Watch khi hết phim cuối hoặc treo tab ẩn + tạm dừng quá 15 phút, tự nối lại khi phát tiếp (REQ-SOLO-001)
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || !slug) return;
+
+    const releaseSoloWatch = () => {
+      if (!soloActiveRef.current) return;
+      soloActiveRef.current = false;
+      if (socket.connected) {
+        socket.emit('leave-solo-watch');
+      }
+    };
+
+    const resumeSoloWatchIfNeeded = () => {
+      if (soloIdleTimerRef.current) {
+        clearTimeout(soloIdleTimerRef.current);
+        soloIdleTimerRef.current = null;
+      }
+      if (!soloActiveRef.current) {
+        soloActiveRef.current = true;
+        if (socket.connected) {
+          socket.emit('join-solo-watch', slug);
+        } else {
+          socket.connect();
+        }
+      }
+    };
+
+    const evaluateIdleSoloState = () => {
+      if (soloIdleTimerRef.current) {
+        clearTimeout(soloIdleTimerRef.current);
+        soloIdleTimerRef.current = null;
+      }
+      if (document.hidden && video.paused && soloActiveRef.current) {
+        soloIdleTimerRef.current = setTimeout(() => {
+          if (document.hidden && video.paused) {
+            releaseSoloWatch();
+          }
+        }, SOLO_IDLE_RELEASE_MS);
+      } else if (!document.hidden && !video.paused) {
+        resumeSoloWatchIfNeeded();
+      }
+    };
 
     const handleEnded = () => {
-      // Chỉ tự động chuyển tập nếu còn tập tiếp theo
       if (currentEpIndex < episodes.length - 1) {
         setShowNextEpPrompt(true);
         setCountdown(5);
+      } else {
+        releaseSoloWatch();
       }
     };
 
     video.addEventListener('ended', handleEnded);
+    video.addEventListener('play', resumeSoloWatchIfNeeded);
+    video.addEventListener('pause', evaluateIdleSoloState);
+    document.addEventListener('visibilitychange', evaluateIdleSoloState);
+
     return () => {
+      if (soloIdleTimerRef.current) {
+        clearTimeout(soloIdleTimerRef.current);
+        soloIdleTimerRef.current = null;
+      }
       video.removeEventListener('ended', handleEnded);
+      video.removeEventListener('play', resumeSoloWatchIfNeeded);
+      video.removeEventListener('pause', evaluateIdleSoloState);
+      document.removeEventListener('visibilitychange', evaluateIdleSoloState);
     };
-  }, [currentEpIndex, episodes]);
+  }, [currentEpIndex, episodes, slug]);
 
   // Countdown logic for auto-play
   useEffect(() => {

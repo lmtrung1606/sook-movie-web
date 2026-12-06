@@ -10,6 +10,7 @@ import { getMovieRating } from '../utils/ratingHelper';
 import { getMovieImageUrl } from '../utils/imageHelper';
 import { getAudioBadgeInfo } from '../utils/audioHelper';
 import { loadBlacklistCache, fetchBlacklistWithCache } from '../utils/blacklistHelper';
+import { mergeWatchHistory, removeLocalWatchHistoryItem } from '../utils/watchHistoryHelper';
 // import AIChatWidget from '../components/AIChatWidget'; // Tạm ẩn chờ nạp tiền API
 
 const HOME_SESSION_CACHE_KEY = 'sook_home_data_cache';
@@ -36,7 +37,7 @@ const saveSessionCache = (key, data) => {
 };
 
 const Home = () => {
-  const { user, logout, removeFavorite, toggleFavorite } = useContext(AuthContext);
+  const { user, logout, removeFavorite, toggleFavorite, removeWatchHistoryItem } = useContext(AuthContext);
 
   const handleToggleFavorite = async (e, movie) => {
     e.stopPropagation();
@@ -122,42 +123,22 @@ const Home = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Fetch watch history
+  // Fetch & normalize watch history giữa MongoDB và localStorage (REQ-AUTH-013)
   useEffect(() => {
     try {
       if (!user) {
         setWatchHistory([]);
         return;
       }
-      
+
       let localHistory = [];
       const historyStr = localStorage.getItem(`watchHistory_${user.username}`);
       if (historyStr) {
         localHistory = JSON.parse(historyStr);
       }
-      
-      if (user.watchHistory && user.watchHistory.length > 0) {
-        // Merge db and local, preferring newer timestamps
-        const dbHistory = user.watchHistory;
-        const merged = [...dbHistory];
-        
-        localHistory.forEach(localItem => {
-          const dbItemIndex = merged.findIndex(h => h.slug === localItem.slug);
-          if (dbItemIndex !== -1) {
-             const dbItem = merged[dbItemIndex];
-             if (localItem.updatedAt > new Date(dbItem.updatedAt).getTime()) {
-               merged[dbItemIndex] = localItem;
-             }
-          } else {
-             merged.push(localItem);
-          }
-        });
-        
-        merged.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-        setWatchHistory(merged.slice(0, 20));
-      } else {
-        setWatchHistory(localHistory);
-      }
+
+      const merged = mergeWatchHistory(user.watchHistory || [], localHistory, 20);
+      setWatchHistory(merged);
     } catch (e) {
       console.error('Error loading history', e);
     }
@@ -166,19 +147,13 @@ const Home = () => {
   const handleRemoveHistory = async (slug) => {
     if (!user) return;
     try {
-      // 1. Cập nhật state UI ngay lập tức
       setWatchHistory(prev => prev.filter(movie => movie.slug !== slug));
-
-      // 2. Xoá ở localStorage
-      const historyStr = localStorage.getItem(`watchHistory_${user.username}`);
-      if (historyStr) {
-        let history = JSON.parse(historyStr);
-        history = history.filter(movie => movie.slug !== slug);
-        localStorage.setItem(`watchHistory_${user.username}`, JSON.stringify(history));
+      if (removeWatchHistoryItem) {
+        await removeWatchHistoryItem(slug);
+      } else {
+        removeLocalWatchHistoryItem(user.username, slug);
+        await apiClient.delete(`/api/auth/history/${slug}`);
       }
-
-      // 3. Xoá ở Backend
-      await apiClient.delete(`/api/auth/history/${slug}`);
     } catch (e) {
       console.error('Error removing history', e);
     }

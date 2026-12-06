@@ -1,5 +1,7 @@
 import { createContext, useState, useEffect } from 'react';
 import apiClient from '../utils/apiClient';
+import socket from '../services/socket';
+import { removeLocalWatchHistoryItem } from '../utils/watchHistoryHelper';
 
 export const AuthContext = createContext();
 
@@ -13,23 +15,47 @@ export const AuthProvider = ({ children }) => {
     }
   });
 
+  // Đồng bộ 100% phiên thực tế với HttpOnly Cookie ngay khi tải trang (kể cả khi localStorage trống — REQ-AUTH-016)
   useEffect(() => {
-    if (user) {
-      // Verify user existence with backend (cookie will be sent automatically)
-      apiClient.get('/api/auth/me')
-        .then(res => {
+    apiClient
+      .get('/api/auth/me')
+      .then((res) => {
+        if (res.data && res.data.username) {
           setUser(res.data);
           localStorage.setItem('user', JSON.stringify(res.data));
-        }).catch(err => {
-          const status = err.response?.status;
-          if (status === 401 || status === 404) {
-            console.error('Invalid token or user deleted', err);
-            localStorage.removeItem('user');
-            localStorage.removeItem('token');
-            setUser(null);
-          }
-        });
-    }
+        }
+      })
+      .catch((err) => {
+        const status = err.response?.status;
+        if (status === 401 || status === 404) {
+          localStorage.removeItem('user');
+          localStorage.removeItem('token');
+          setUser(null);
+        }
+      });
+  }, []);
+
+  // Đồng bộ trạng thái Đăng nhập / Đổi hồ sơ / Đăng xuất tức thì giữa nhiều tab (REQ-AUTH-016)
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e.key !== 'user') return;
+      if (!e.newValue) {
+        setUser(null);
+        if (socket.connected) {
+          socket.disconnect();
+        }
+        return;
+      }
+      try {
+        const parsed = JSON.parse(e.newValue);
+        setUser(parsed || null);
+      } catch {
+        setUser(null);
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
   const login = (userData, token) => {
@@ -88,6 +114,9 @@ export const AuthProvider = ({ children }) => {
       localStorage.removeItem('user');
       localStorage.removeItem('token');
       setUser(null);
+      if (socket.connected) {
+        socket.disconnect();
+      }
     });
   };
 
@@ -108,13 +137,48 @@ export const AuthProvider = ({ children }) => {
       return res.data;
     } catch (err) {
       console.error('Error syncing watch history', err);
-      // Optional: fallback to local state if backend fails, but let Watch.jsx handle it
+      throw err;
+    }
+  };
+
+  // Xóa triệt để lịch sử xem đồng bộ cả Context, localStorage và Backend (REQ-AUTH-014)
+  const removeWatchHistoryItem = async (slug) => {
+    if (!slug) return null;
+    try {
+      const storedRaw = localStorage.getItem('user');
+      const baseUser = storedRaw ? JSON.parse(storedRaw) : user;
+      const targetUsername = baseUser?.username || user?.username;
+      if (targetUsername) {
+        removeLocalWatchHistoryItem(targetUsername, slug);
+      }
+      if (baseUser) {
+        const optimisticHistory = Array.isArray(baseUser.watchHistory)
+          ? baseUser.watchHistory.filter((h) => h && h.slug !== slug)
+          : [];
+        const optimisticUser = { ...baseUser, watchHistory: optimisticHistory };
+        localStorage.setItem('user', JSON.stringify(optimisticUser));
+        setUser(optimisticUser);
+      }
+
+      const res = await apiClient.delete(`/api/auth/history/${encodeURIComponent(slug)}`);
+      if (res.data?.watchHistory) {
+        const latestRaw = localStorage.getItem('user');
+        const latestBase = latestRaw ? JSON.parse(latestRaw) : user;
+        if (latestBase) {
+          const syncedUser = { ...latestBase, watchHistory: res.data.watchHistory };
+          localStorage.setItem('user', JSON.stringify(syncedUser));
+          setUser(syncedUser);
+        }
+      }
+      return res.data;
+    } catch (err) {
+      console.error('Error removing watch history item', err);
       throw err;
     }
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, updateProfile, toggleFavorite, addFavorite, removeFavorite, syncWatchHistory }}>
+    <AuthContext.Provider value={{ user, login, logout, updateProfile, toggleFavorite, addFavorite, removeFavorite, syncWatchHistory, removeWatchHistoryItem }}>
       {children}
     </AuthContext.Provider>
   );

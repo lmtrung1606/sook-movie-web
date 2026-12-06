@@ -28,8 +28,12 @@ Module Auth quản lý danh tính người dùng, xác thực phiên làm việc
 
 ### Đồng bộ Lịch sử (History Sync)
 *   **REQ-AUTH-006:** GIVEN một user đã xác thực WHEN họ đồng bộ lịch sử cho một bộ phim chưa từng xem THEN hệ thống SHALL thêm mới nó vào mảng `watchHistory`.
-*   **REQ-AUTH-007:** GIVEN một user đã xác thực WHEN họ đồng bộ lịch sử cho một bộ phim đã từng xem THEN hệ thống SHALL cập nhật `episodeIndex`, `time`, và `updatedAt` cho bản ghi cũ đó.
+*   **REQ-AUTH-007:** GIVEN một user đã xác thực WHEN họ đồng bộ lịch sử cho một bộ phim đã từng xem THEN hệ thống SHALL cập nhật `episodeIndex`, `episodeName`, `time`, `duration` (nếu có), và `updatedAt` cho bản ghi cũ đó.
 *   **REQ-AUTH-008:** GIVEN một user đã xác thực WHEN mảng `watchHistory` của họ vượt quá 50 phần tử THEN hệ thống SHALL loại bỏ các phần tử cũ nhất để duy trì độ dài tối đa là 50.
+*   **REQ-AUTH-013 (Đầy đủ Thanh Tiến Độ Đa Thiết Bị):** `POST /api/auth/history` SHALL lưu tùy chọn `duration` và `episodeName` (mặc định `0` và `''` để tương thích ngược) giúp mục *Tiếp Tục Xem* hiển thị thanh tiến độ đỏ trên mọi thiết bị.
+*   **REQ-AUTH-015 (Lưu Lịch sử từ Phòng Chiếu Chung):** Khi người dùng đã đăng nhập xem phim trong `/room/:roomId` từ 10 giây trở lên, hệ thống SHALL đồng bộ tiến độ vào lịch sử xem cá nhân.
 
-### Xoá Lịch sử (History Removal)
+### Xoá Lịch sử & Đồng bộ Đa Tab (History Removal & Session Sync)
 *   **REQ-AUTH-009:** GIVEN một user đã xác thực WHEN họ yêu cầu xoá một phim khỏi lịch sử xem THEN hệ thống SHALL gỡ bỏ bản ghi của phim đó khỏi mảng `watchHistory` trong cơ sở dữ liệu.
+*   **REQ-AUTH-014 (Đồng bộ Xóa Lịch sử trên Client):** Thao tác xóa phim khỏi *Tiếp Tục Xem* SHALL cập nhật đồng thời Backend DB, `localStorage` lịch sử và `AuthContext.user.watchHistory` để không mọc lại khi điều hướng nội bộ.
+*   **REQ-AUTH-016 (Đồng bộ Phiên Cookie & Đa Tab):** `AuthContext` SHALL đối chiếu `GET /api/auth/me` khi khởi động (kể cả khi `localStorage.user` rỗng) và lắng nghe sự kiện `storage` để đồng bộ trạng thái Đăng nhập / Hồ sơ / Đăng xuất giữa nhiều tab.

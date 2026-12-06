@@ -18,6 +18,7 @@ Module User quản lý các tính năng cá nhân hóa, cụ thể là thông ti
 
 ### Quản lý Hồ sơ (Profile Management)
 *   **REQ-USER-001:** GIVEN một user đã xác thực WHEN họ gửi dữ liệu hồ sơ mới lên THEN hệ thống SHALL cập nhật `displayName` và/hoặc `avatarUrl` trong database VÀ trả về thông tin hồ sơ mới.
+*   **REQ-USER-006 (Làm mới Cookie JWT khi Cập nhật Hồ sơ):** GIVEN một user đã xác thực cập nhật hồ sơ thành công qua `PUT /api/users/profile` WHEN dữ liệu mới đã được lưu THEN hệ thống SHALL cấp lại cookie `token` JWT chứa `displayName` và `avatarUrl` mới (bảo toàn thời hạn `rememberMe` hiện có) để các phiên Socket tiếp theo nhận diện ngay lập tức.
 
 ### Quản lý Yêu thích (Favorites Management)
 *   **REQ-USER-002:** GIVEN một user đã xác thực WHEN họ thêm phim mới vào mục yêu thích THEN hệ thống SHALL nhét nó vào đuôi mảng `favorites`.

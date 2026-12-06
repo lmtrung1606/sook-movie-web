@@ -150,24 +150,60 @@ export const logout = (req, res) => {
   res.json({ message: 'Đăng xuất thành công' });
 };
 
-// Sync Watch History
+// Sync Watch History (REQ-AUTH-006..008, REQ-AUTH-013)
 export const syncHistory = async (req, res) => {
   try {
-    const { slug, name, thumb_url, episodeIndex, time } = req.body;
+    const { slug, name, thumb_url, episodeIndex, episodeName, time, duration } = req.body;
     
     if (!slug) return res.status(400).json({ message: 'Missing slug' });
+
+    const safeEpIndex =
+      Number.isInteger(Number(episodeIndex)) && Number(episodeIndex) >= 0
+        ? Number(episodeIndex)
+        : 0;
+    const safeTime =
+      Number.isFinite(Number(time)) && Number(time) >= 0 ? Math.floor(Number(time)) : 0;
+    const hasDuration =
+      duration !== undefined &&
+      duration !== null &&
+      Number.isFinite(Number(duration)) &&
+      Number(duration) > 0;
+    const safeDuration = hasDuration ? Math.floor(Number(duration)) : 0;
+    const safeEpName =
+      typeof episodeName === 'string' ? episodeName.trim().slice(0, 120) : '';
 
     const user = await User.findById(req.user.id).select('watchHistory');
     if (!user) return res.status(404).json({ message: 'User not found' });
 
     const historyIndex = user.watchHistory.findIndex(h => h.slug === slug);
     if (historyIndex !== -1) {
-      user.watchHistory[historyIndex].episodeIndex = episodeIndex;
-      user.watchHistory[historyIndex].time = time;
-      user.watchHistory[historyIndex].updatedAt = new Date();
+      const existingItem: any = user.watchHistory[historyIndex];
+      const epChanged = existingItem.episodeIndex !== safeEpIndex;
+      if (typeof name === 'string' && name.trim()) existingItem.name = name.trim();
+      if (typeof thumb_url === 'string' && thumb_url.trim()) existingItem.thumb_url = thumb_url.trim();
+      existingItem.episodeIndex = safeEpIndex;
+      existingItem.time = safeTime;
+      if (safeEpName) {
+        existingItem.episodeName = safeEpName;
+      } else if (epChanged) {
+        existingItem.episodeName = '';
+      }
+      if (hasDuration) {
+        existingItem.duration = safeDuration;
+      } else if (epChanged) {
+        existingItem.duration = 0;
+      }
+      existingItem.updatedAt = new Date();
     } else {
       user.watchHistory.push({
-        slug, name, thumb_url, episodeIndex, time, updatedAt: new Date()
+        slug,
+        name,
+        thumb_url,
+        episodeIndex: safeEpIndex,
+        episodeName: safeEpName,
+        time: safeTime,
+        duration: safeDuration,
+        updatedAt: new Date()
       });
     }
 

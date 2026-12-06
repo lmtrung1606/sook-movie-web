@@ -9,14 +9,15 @@ import { toast } from 'react-hot-toast';
 import { classifyServerAudioType, findMatchingEpisodeIndex } from '../utils/audioHelper';
 import { extractEpisodeNumber } from '../utils/srtParser';
 import AIVoiceoverPanel from '../components/AIVoiceoverPanel';
+import { saveLocalWatchHistoryItem } from '../utils/watchHistoryHelper';
 
 const Room = () => {
-  const { user, logout } = useContext(AuthContext);
+  const { user, logout, syncWatchHistory } = useContext(AuthContext);
   const location = useLocation();
   const navigate = useNavigate();
   const { roomId } = useParams();
   const [searchParams] = useSearchParams();
-  const slug = searchParams.get('slug');
+  const slug = searchParams.get('slug') || '';
   const movieName = searchParams.get('movieName') || '';
   const moviePoster = searchParams.get('moviePoster') || '';
   // Read sensitive data from state instead of URL to prevent leakage
@@ -25,10 +26,13 @@ const Room = () => {
   const movieCategoriesInitial = location.state?.movieCategories || [];
   const movieCountryInitial = location.state?.movieCountry || [];
 
+  const [resolvedSlug, setResolvedSlug] = useState(slug);
   const [videoUrl, setVideoUrl] = useState('');
   const [movieData, setMovieData] = useState(null);
   const [omdbImdbId, setOmdbImdbId] = useState('');
   const [remoteDubSyncEvent, setRemoteDubSyncEvent] = useState(null);
+  const [remotePlaybackSync, setRemotePlaybackSync] = useState(null);
+  const [initialChatMessages, setInitialChatMessages] = useState([]);
   const [servers, setServers] = useState([]);
   const [episodes, setEpisodes] = useState([]);
   const [currentEpIndex, setCurrentEpIndex] = useState(0);
@@ -40,6 +44,21 @@ const Room = () => {
   const roomVideoRef = useRef(null);
   const pendingSeekTimeRef = useRef(0);
   const joinedSyncRef = useRef({ synced: false, epIndex: 0, serverIndex: 0 });
+  const isHostRef = useRef(false);
+  const roomJoinedRef = useRef(false);
+  const movieFetchedRef = useRef(false);
+  const lastSyncedRoomEpRef = useRef(-1);
+  const lastSyncedRoomTimeRef = useRef(-999);
+
+  useEffect(() => {
+    isHostRef.current = isHost;
+  }, [isHost]);
+
+  useEffect(() => {
+    if (slug) {
+      setResolvedSlug(slug);
+    }
+  }, [slug]);
 
   // Password form state
   const [needPassword, setNeedPassword] = useState(false);
@@ -74,8 +93,9 @@ const Room = () => {
         return;
       }
       setIsHost(response.isHost);
+      isHostRef.current = Boolean(response.isHost);
 
-      // Khôi phục lại đúng nguồn phát và tập phim phòng đang chiếu (nếu có)
+      // Khôi phục lại đúng nguồn phát, tập phim, mốc thời gian, phim và lịch sử chat (REQ-ROOM-015..017)
       const syncedEpIdx =
         response.currentEpIndex !== undefined && response.currentEpIndex !== null
           ? response.currentEpIndex
@@ -84,9 +104,24 @@ const Room = () => {
         response.currentServerIndex !== undefined && response.currentServerIndex !== null
           ? response.currentServerIndex
           : 0;
+      const syncedTime = Number(response.currentTime) || 0;
+      const syncedPlaying = Boolean(response.isPlaying);
+
       joinedSyncRef.current = { synced: true, epIndex: syncedEpIdx, serverIndex: syncedSrvIdx };
+      pendingSeekTimeRef.current = syncedTime;
       setCurrentServerIndex(syncedSrvIdx);
       setCurrentEpIndex(syncedEpIdx);
+      setRemotePlaybackSync({
+        currentTime: syncedTime,
+        isPlaying: syncedPlaying,
+        syncedAt: Date.now(),
+        seq: Date.now() + Math.random(),
+      });
+
+      if (Array.isArray(response.chatHistory)) {
+        setInitialChatMessages(response.chatHistory);
+      }
+
       if (response.aiDubbing) {
         setRemoteDubSyncEvent({
           enabled: Boolean(response.aiDubbing.enabled),
@@ -95,8 +130,23 @@ const Room = () => {
         });
       }
 
+      const effectiveSlug = slug || response.movie?.slug || '';
+      if (!effectiveSlug) {
+        setNeedPassword(false);
+        setError('Không tìm thấy thông tin phim của phòng này (phòng có thể đã đóng)!');
+        setLoading(false);
+        return;
+      }
+
+      if (!slug && response.movie?.slug) {
+        setResolvedSlug(response.movie.slug);
+      }
+
       setNeedPassword(false);
-      setLoading(false);
+      roomJoinedRef.current = true;
+      if (movieFetchedRef.current) {
+        setLoading(false);
+      }
     });
   };
 
@@ -149,10 +199,41 @@ const Room = () => {
       boxShadow: '0 10px 25px rgba(0,0,0,0.5)'
     };
 
-    const onUserJoined = () => { };
+    const onUserJoined = (joinedSocketId) => {
+      // Host gửi mốc thời gian & trạng thái phát chính xác từ thẻ <video> cho thành viên mới (REQ-ROOM-015)
+      if (!isHostRef.current || !joinedSocketId || !roomVideoRef.current) return;
+      const currentEl = roomVideoRef.current;
+      const exactTime = Number.isFinite(currentEl.currentTime) ? currentEl.currentTime : 0;
+      socket.emit('sync-playback-state', {
+        targetSocketId: joinedSocketId,
+        currentTime: exactTime,
+        isPlaying: !currentEl.paused,
+      });
+    };
     const onUserLeft = () => { };
 
+    const onSyncPlaybackState = (syncData) => {
+      if (!syncData || typeof syncData !== 'object') return;
+      if (syncData.targetSocketId && syncData.targetSocketId !== socket.id) return;
+      const exactTime = Number(syncData.currentTime) || 0;
+      const exactPlaying = Boolean(syncData.isPlaying);
+      pendingSeekTimeRef.current = exactTime;
+      setRemotePlaybackSync({
+        currentTime: exactTime,
+        isPlaying: exactPlaying,
+        syncedAt: Date.now(),
+        seq: Date.now() + Math.random(),
+      });
+    };
+
     const onChangeEpisode = (epIndex) => {
+      pendingSeekTimeRef.current = 0;
+      setRemotePlaybackSync({
+        currentTime: 0,
+        isPlaying: false,
+        syncedAt: Date.now(),
+        seq: Date.now() + Math.random(),
+      });
       setCurrentEpIndex(epIndex);
     };
 
@@ -188,8 +269,10 @@ const Room = () => {
 
     const onHostChanged = (data) => {
       if (data.newHostId === socket.id) {
+        isHostRef.current = true;
         setIsHost(true);
       } else {
+        isHostRef.current = false;
         setIsHost(false);
       }
     };
@@ -201,6 +284,7 @@ const Room = () => {
     // === Đăng ký listeners (named functions để cleanup chính xác) ===
     socket.on('user-joined', onUserJoined);
     socket.on('user-left', onUserLeft);
+    socket.on('sync-playback-state', onSyncPlaybackState);
     socket.on('change-episode', onChangeEpisode);
     
     const onChangeServer = (payload) => {
@@ -249,49 +333,14 @@ const Room = () => {
     socket.on('host-changed', onHostChanged);
     socket.on('room-users-update', onRoomUsersUpdate);
 
-    // Fetch phim
-    if (slug) {
-      const fetchMovieDetail = async () => {
-        try {
-          const res = await axios.get(`https://phimapi.com/v1/api/phim/${slug}`);
-          const item = res.data.data.item;
-          setMovieData(item);
-          const allServers = item.episodes;
-
-          if (!allServers || allServers.length === 0 || !allServers[0].server_data) {
-            setError('Phim này chưa có bản vietsub hoặc đang cập nhật, vui lòng chọn phim khác!');
-          } else {
-            setServers(allServers);
-            const initSrv =
-              joinedSyncRef.current.synced &&
-              joinedSyncRef.current.serverIndex < allServers.length
-                ? joinedSyncRef.current.serverIndex
-                : 0;
-            const initEps = allServers[initSrv]?.server_data || allServers[0].server_data;
-            const initEp =
-              joinedSyncRef.current.synced &&
-              joinedSyncRef.current.epIndex < initEps.length
-                ? joinedSyncRef.current.epIndex
-                : 0;
-            setEpisodes(initEps);
-            setCurrentServerIndex(initSrv);
-            setCurrentEpIndex(initEp);
-          }
-          setLoading(false);
-        } catch (err) {
-          console.error('Lỗi fetch phim:', err);
-          setError('Không thể tải dữ liệu phim.');
-          setLoading(false);
-        }
-      };
-      fetchMovieDetail();
-    }
-
     // === CLEANUP: Gỡ chính xác từng listener ===
     return () => {
       clearTimeout(connectTimeout);
+      hasJoined.current = false;
+      roomJoinedRef.current = false;
       socket.off('user-joined', onUserJoined);
       socket.off('user-left', onUserLeft);
+      socket.off('sync-playback-state', onSyncPlaybackState);
       socket.off('change-episode', onChangeEpisode);
       socket.off('change-server', onChangeServer);
       socket.off('sync-ai-dubbing', onSyncAiDubbing);
@@ -306,7 +355,60 @@ const Room = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     // Intentional: attemptJoinRoom và passwordInput bị exclude để tránh
     // re-register listeners và re-join phòng mỗi khi user gõ password
-  }, [roomId, slug]);
+  }, [roomId]);
+
+  // Fetch phim độc lập theo resolvedSlug (hỗ trợ cả URL đầy đủ ?slug= lẫn URL rút gọn /room/:roomId — REQ-ROOM-016)
+  useEffect(() => {
+    if (!resolvedSlug) return;
+    let cancelled = false;
+
+    const fetchMovieDetail = async () => {
+      try {
+        const res = await axios.get(`https://phimapi.com/v1/api/phim/${resolvedSlug}`);
+        if (cancelled) return;
+        const item = res.data.data.item;
+        setMovieData(item);
+        const allServers = item.episodes;
+
+        if (!allServers || allServers.length === 0 || !allServers[0].server_data) {
+          setError('Phim này chưa có bản vietsub hoặc đang cập nhật, vui lòng chọn phim khác!');
+        } else {
+          setServers(allServers);
+          const initSrv =
+            joinedSyncRef.current.synced &&
+            joinedSyncRef.current.serverIndex < allServers.length
+              ? joinedSyncRef.current.serverIndex
+              : 0;
+          const initEps = allServers[initSrv]?.server_data || allServers[0].server_data;
+          const initEp =
+            joinedSyncRef.current.synced &&
+            joinedSyncRef.current.epIndex < initEps.length
+              ? joinedSyncRef.current.epIndex
+              : 0;
+          setEpisodes(initEps);
+          setCurrentServerIndex(initSrv);
+          setCurrentEpIndex(initEp);
+          if (initEps[initEp]?.link_m3u8) {
+            setVideoUrl(initEps[initEp].link_m3u8);
+          }
+        }
+        movieFetchedRef.current = true;
+        if (roomJoinedRef.current) {
+          setLoading(false);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        console.error('Lỗi fetch phim:', err);
+        setError('Không thể tải dữ liệu phim.');
+        setLoading(false);
+      }
+    };
+    fetchMovieDetail();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedSlug]);
 
   // Tra cứu IMDb ID dự phòng từ OMDB nếu KKPhim chưa gắn sẵn imdb.id
   useEffect(() => {
@@ -338,7 +440,122 @@ const Room = () => {
     }
   }, [servers, currentServerIndex, currentEpIndex]);
 
+  // Lưu lịch sử xem cá nhân khi xem trong Phòng chiếu chung (REQ-AUTH-015)
+  useEffect(() => {
+    if (loading || !user || !movieData || !roomVideoRef.current) return;
+    const videoEl = roomVideoRef.current;
+
+    const saveLocalRoomHistory = () => {
+      if (!user || !roomVideoRef.current) return;
+      const curTime = roomVideoRef.current.currentTime;
+      if (!Number.isFinite(curTime) || curTime < 10) return;
+      const rawDur = roomVideoRef.current.duration;
+      saveLocalWatchHistoryItem(user.username, {
+        slug: movieData.slug || resolvedSlug,
+        name: movieData.name || movieName,
+        thumb_url: movieData.thumb_url || moviePoster,
+        episodeIndex: currentEpIndex,
+        episodeName: episodes[currentEpIndex]?.name || '',
+        currentTime: curTime,
+        duration: Number.isFinite(rawDur) && rawDur > 0 ? Math.floor(rawDur) : 0,
+        updatedAt: Date.now(),
+      });
+    };
+
+    const syncRemoteRoomHistory = (force = false, useKeepAlive = false) => {
+      if (!user || !roomVideoRef.current) return;
+      const rawTime = roomVideoRef.current.currentTime;
+      if (!Number.isFinite(rawTime) || rawTime < 10) return;
+
+      const roundedTime = Math.floor(rawTime);
+      const minDelta = force ? 5 : 15;
+      if (!force && roomVideoRef.current.paused) return;
+      if (
+        lastSyncedRoomEpRef.current === currentEpIndex &&
+        Math.abs(roundedTime - lastSyncedRoomTimeRef.current) < minDelta
+      ) {
+        return;
+      }
+
+      lastSyncedRoomEpRef.current = currentEpIndex;
+      lastSyncedRoomTimeRef.current = roundedTime;
+
+      const rawDur = roomVideoRef.current.duration;
+      const payload = {
+        slug: movieData.slug || resolvedSlug,
+        name: movieData.name || movieName,
+        thumb_url: movieData.thumb_url || moviePoster,
+        episodeIndex: currentEpIndex,
+        episodeName: episodes[currentEpIndex]?.name || '',
+        time: roundedTime,
+        duration: Number.isFinite(rawDur) && rawDur > 0 ? Math.floor(rawDur) : 0,
+      };
+
+      if (useKeepAlive && typeof fetch === 'function') {
+        fetch('/api/auth/history', {
+          method: 'POST',
+          credentials: 'include',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }).catch(() => {});
+        return;
+      }
+
+      if (syncWatchHistory) {
+        syncWatchHistory(payload, { silent: true }).catch(() => {});
+      }
+    };
+
+    const localInterval = setInterval(() => {
+      if (roomVideoRef.current && !roomVideoRef.current.paused) {
+        saveLocalRoomHistory();
+      }
+    }, 10000);
+
+    const remoteInterval = setInterval(() => {
+      saveLocalRoomHistory();
+      syncRemoteRoomHistory(false, false);
+    }, 60000);
+
+    const handlePause = () => {
+      saveLocalRoomHistory();
+      syncRemoteRoomHistory(true, false);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        saveLocalRoomHistory();
+        syncRemoteRoomHistory(true, true);
+      }
+    };
+    const handlePageHide = () => {
+      saveLocalRoomHistory();
+      syncRemoteRoomHistory(true, true);
+    };
+
+    videoEl.addEventListener('pause', handlePause);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+
+    return () => {
+      clearInterval(localInterval);
+      clearInterval(remoteInterval);
+      videoEl.removeEventListener('pause', handlePause);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      saveLocalRoomHistory();
+      syncRemoteRoomHistory(true, false);
+    };
+  }, [loading, user, movieData, resolvedSlug, movieName, moviePoster, currentEpIndex, episodes, syncWatchHistory]);
+
   const handleChangeEpisode = (idx) => {
+    pendingSeekTimeRef.current = 0;
+    setRemotePlaybackSync({
+      currentTime: 0,
+      isPlaying: false,
+      syncedAt: Date.now(),
+      seq: Date.now() + Math.random(),
+    });
     setCurrentEpIndex(idx);
     socket.emit('change-episode', idx);
   };
@@ -533,6 +750,7 @@ const Room = () => {
             roomId={roomId}
             pendingSeekTimeRef={pendingSeekTimeRef}
             externalVideoRef={roomVideoRef}
+            remotePlaybackSync={remotePlaybackSync}
           />
         </div>
 
@@ -620,7 +838,7 @@ const Room = () => {
             </span>
           </div>
         </div>
-        <ChatBox roomId={roomId} />
+        <ChatBox roomId={roomId} initialMessages={initialChatMessages} />
       </div>
     </div>
   );

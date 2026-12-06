@@ -40,6 +40,28 @@ const allowSocketAction = (socketId: string, bucket: string, maxCount: number, w
   return true;
 };
 
+const MAX_ROOM_CHAT_HISTORY = 50;
+
+const getEffectivePlaybackState = (room: any) => {
+  const state = room?.playbackState || { currentTime: 0, isPlaying: false, updatedAt: Date.now() };
+  let effectiveTime = Number(state.currentTime) || 0;
+  if (state.isPlaying && state.updatedAt) {
+    effectiveTime += Math.max(0, (Date.now() - state.updatedAt) / 1000);
+  }
+  return {
+    currentTime: Math.max(0, Math.round(effectiveTime * 100) / 100),
+    isPlaying: Boolean(state.isPlaying),
+  };
+};
+
+const getRoomMoviePayload = (room: any) => ({
+  slug: room?.movieSlug || '',
+  name: room?.movieName || '',
+  poster: room?.moviePoster || '',
+  categories: Array.isArray(room?.movieCategories) ? room.movieCategories : [],
+  country: Array.isArray(room?.movieCountry) ? room.movieCountry : [],
+});
+
 export default (io) => {
   const shortId = (id: string) => String(id || '').slice(0, 6);
   const getOnlineSummary = (excludeSocketId?: string) => {
@@ -312,7 +334,13 @@ export default (io) => {
             createdAt: new Date(),
             currentEpIndex: 0,
             currentServerIndex: 0,
-            aiDubbing: null
+            aiDubbing: null,
+            playbackState: {
+              currentTime: 0,
+              isPlaying: false,
+              updatedAt: Date.now(),
+            },
+            chatHistory: [],
           };
 
           socket.join(roomId);
@@ -322,7 +350,20 @@ export default (io) => {
 
           const modeLabel = activeRooms[roomId].isPrivate ? 'PRIVATE' : 'PUBLIC';
           console.log(`👑 [ROOM] Host "${socket.displayName}" (${shortId(socket.id)}) tạo phòng ${modeLabel} #${roomId} — Phim: "${movieSlug || movieName || 'Không rõ'}" (1/5) | ${getOnlineSummary()}`);
-          if (safeCallback) safeCallback({ success: true, isHost: true, message: 'Tạo phòng thành công!', currentEpIndex: 0, currentServerIndex: 0, aiDubbing: null });
+          if (safeCallback) {
+            safeCallback({
+              success: true,
+              isHost: true,
+              message: 'Tạo phòng thành công!',
+              currentEpIndex: 0,
+              currentServerIndex: 0,
+              currentTime: 0,
+              isPlaying: false,
+              aiDubbing: null,
+              movie: getRoomMoviePayload(activeRooms[roomId]),
+              chatHistory: [],
+            });
+          }
           io.to(roomId).emit('room-users-update', { clients: activeRooms[roomId].clients, hostId: activeRooms[roomId].hostId });
           if (!activeRooms[roomId].isPrivate) scheduleLobbyUpdate();
           return;
@@ -364,16 +405,46 @@ export default (io) => {
         socket.displayName = displayName || username || 'Ai đó';
         socket.avatarUrl = avatarUrl || '';
 
+        const effectivePlayback = getEffectivePlaybackState(room);
+        const roomMovie = getRoomMoviePayload(room);
+        const roomChatHistory = Array.isArray(room.chatHistory) ? room.chatHistory : [];
+
         if (wasHost) {
           room.hostId = socket.id; // Cập nhật lại hostId cho đúng socket mới
           console.log(`👑 [ROOM] Host "${socket.displayName}" (${shortId(socket.id)}) kết nối lại phòng #${roomId} (${room.clients.length}/5) | ${getOnlineSummary()}`);
-          if (safeCallback) safeCallback({ success: true, isHost: true, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0, currentServerIndex: room.currentServerIndex || 0, aiDubbing: room.aiDubbing || null });
+          if (safeCallback) {
+            safeCallback({
+              success: true,
+              isHost: true,
+              message: 'Tham gia phòng thành công!',
+              currentEpIndex: room.currentEpIndex || 0,
+              currentServerIndex: room.currentServerIndex || 0,
+              currentTime: effectivePlayback.currentTime,
+              isPlaying: effectivePlayback.isPlaying,
+              aiDubbing: room.aiDubbing || null,
+              movie: roomMovie,
+              chatHistory: roomChatHistory,
+            });
+          }
           io.to(roomId).emit('room-users-update', { clients: room.clients, hostId: room.hostId });
           if (!room.isPrivate) scheduleLobbyUpdate();
           return;
         }
 
-        if (safeCallback) safeCallback({ success: true, isHost: false, message: 'Tham gia phòng thành công!', currentEpIndex: room.currentEpIndex || 0, currentServerIndex: room.currentServerIndex || 0, aiDubbing: room.aiDubbing || null });
+        if (safeCallback) {
+          safeCallback({
+            success: true,
+            isHost: false,
+            message: 'Tham gia phòng thành công!',
+            currentEpIndex: room.currentEpIndex || 0,
+            currentServerIndex: room.currentServerIndex || 0,
+            currentTime: effectivePlayback.currentTime,
+            isPlaying: effectivePlayback.isPlaying,
+            aiDubbing: room.aiDubbing || null,
+            movie: roomMovie,
+            chatHistory: roomChatHistory,
+          });
+        }
 
         // Thông báo cho cả phòng
         io.to(roomId).emit('notification', {
@@ -416,14 +487,28 @@ export default (io) => {
           }
         }
 
+        const normalizedMovieSlug = movieSlug.trim();
+        const wasAlreadyWatchingSame = soloWatchers[socket.id]?.movieSlug === normalizedMovieSlug;
         soloWatchers[socket.id] = {
-          movieSlug: movieSlug
+          movieSlug: normalizedMovieSlug,
+          updatedAt: new Date(),
         };
-        console.log(`👁️ [SOLO] ${socket.username || 'Khách'} (${shortId(socket.id)}) xem phim "${movieSlug}" | ${getOnlineSummary()}`);
+        if (!wasAlreadyWatchingSame) {
+          console.log(`👁️ [SOLO] ${socket.username || 'Khách'} (${shortId(socket.id)}) xem phim "${normalizedMovieSlug}" | ${getOnlineSummary()}`);
+        }
         if (safeCallback) safeCallback({ success: true });
       } catch (error) {
         console.error('Socket join-solo-watch error:', error);
         if (safeCallback) safeCallback({ success: false, message: 'Lỗi kiểm tra trạng thái phim.' });
+      }
+    });
+
+    // === LEAVE SOLO WATCH (REQ-SOLO-001: Giải phóng khi hết phim hoặc treo tab ẩn > 15 phút) ===
+    socket.on('leave-solo-watch', () => {
+      if (soloWatchers[socket.id]) {
+        const endedSlug = soloWatchers[socket.id].movieSlug;
+        delete soloWatchers[socket.id];
+        console.log(`⏸️ [SOLO] ${socket.username || 'Khách'} (${shortId(socket.id)}) tạm nhả Solo "${endedSlug}" | ${getOnlineSummary()}`);
       }
     });
 
@@ -433,13 +518,32 @@ export default (io) => {
       if (!allowSocketAction(socket.id, 'playback', 12, 1000)) return;
       const time = Number(currentTime ?? 0);
       if (!Number.isFinite(time) || time < 0) return;
+      if (activeRooms[socket.roomId]) {
+        activeRooms[socket.roomId].playbackState = {
+          currentTime: time,
+          isPlaying: true,
+          updatedAt: Date.now(),
+        };
+      }
       socket.to(socket.roomId).emit('play', time);
     });
 
     // === PAUSE ===
-    socket.on('pause', () => {
+    socket.on('pause', (currentTime) => {
       if (!socket.roomId) return;
       if (!allowSocketAction(socket.id, 'playback', 12, 1000)) return;
+      if (activeRooms[socket.roomId]) {
+        const prev = getEffectivePlaybackState(activeRooms[socket.roomId]);
+        const explicitTime =
+          typeof currentTime === 'number' && Number.isFinite(currentTime) && currentTime >= 0
+            ? currentTime
+            : prev.currentTime;
+        activeRooms[socket.roomId].playbackState = {
+          currentTime: explicitTime,
+          isPlaying: false,
+          updatedAt: Date.now(),
+        };
+      }
       socket.to(socket.roomId).emit('pause');
     });
 
@@ -449,7 +553,39 @@ export default (io) => {
       if (!allowSocketAction(socket.id, 'playback', 12, 1000)) return;
       const time = Number(currentTime);
       if (!Number.isFinite(time) || time < 0) return;
+      if (activeRooms[socket.roomId]) {
+        const wasPlaying = Boolean(activeRooms[socket.roomId].playbackState?.isPlaying);
+        activeRooms[socket.roomId].playbackState = {
+          currentTime: time,
+          isPlaying: wasPlaying,
+          updatedAt: Date.now(),
+        };
+      }
       socket.to(socket.roomId).emit('seek', time);
+    });
+
+    // === SYNC PLAYBACK STATE TỪ HOST CHO THÀNH VIÊN MỚI (REQ-ROOM-015) ===
+    socket.on('sync-playback-state', (payload) => {
+      if (!socket.roomId || !payload || typeof payload !== 'object') return;
+      if (!allowSocketAction(socket.id, 'playback-sync', 10, 1000)) return;
+      const room = activeRooms[socket.roomId];
+      if (!room || room.hostId !== socket.id) return;
+      const time = Number(payload.currentTime);
+      if (!Number.isFinite(time) || time < 0) return;
+      const isPlaying = Boolean(payload.isPlaying);
+      room.playbackState = {
+        currentTime: time,
+        isPlaying,
+        updatedAt: Date.now(),
+      };
+      const targetSocketId = typeof payload.targetSocketId === 'string' ? payload.targetSocketId.trim() : '';
+      if (targetSocketId && room.clients.some((c: any) => c.id === targetSocketId)) {
+        socket.to(socket.roomId).emit('sync-playback-state', {
+          targetSocketId,
+          currentTime: time,
+          isPlaying,
+        });
+      }
     });
 
     // === CHANGE EPISODE ===
@@ -460,6 +596,11 @@ export default (io) => {
       if (!Number.isInteger(idx) || idx < 0) return;
       if (activeRooms[socket.roomId]) {
         activeRooms[socket.roomId].currentEpIndex = idx;
+        activeRooms[socket.roomId].playbackState = {
+          currentTime: 0,
+          isPlaying: false,
+          updatedAt: Date.now(),
+        };
       }
       socket.to(socket.roomId).emit('change-episode', idx);
     });
@@ -481,6 +622,15 @@ export default (io) => {
           // Tương thích ngược nếu client cũ chỉ gửi số serverIndex
           activeRooms[socket.roomId].currentEpIndex = 0;
         }
+        const nextTime =
+          isObjectPayload && Number.isFinite(Number(payload.currentTime)) && Number(payload.currentTime) >= 0
+            ? Number(payload.currentTime)
+            : 0;
+        activeRooms[socket.roomId].playbackState = {
+          currentTime: nextTime,
+          isPlaying: false,
+          updatedAt: Date.now(),
+        };
       }
       socket.to(socket.roomId).emit('change-server', payload);
     });
@@ -541,14 +691,29 @@ export default (io) => {
         if (!safeText && !safeGifUrl) return;
         chatTimestamps.push(now);
 
-        socket.to(socket.roomId).emit('chat-message', {
+        const messagePayload = {
+          id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+          senderUsername: socket.authUser.username || '',
           senderId: socket.displayName || socket.authUser.username || 'Thành viên',
           avatarUrl:
             socket.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=fallback',
           text: safeText,
           gifUrl: safeGifUrl,
           timestamp: new Date(),
-        });
+        };
+
+        const room = activeRooms[socket.roomId];
+        if (room) {
+          if (!Array.isArray(room.chatHistory)) {
+            room.chatHistory = [];
+          }
+          room.chatHistory.push(messagePayload);
+          if (room.chatHistory.length > MAX_ROOM_CHAT_HISTORY) {
+            room.chatHistory.shift();
+          }
+        }
+
+        socket.to(socket.roomId).emit('chat-message', messagePayload);
       } catch (error) {
         console.error('Socket chat-message error:', error);
       }

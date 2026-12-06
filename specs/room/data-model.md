@@ -18,10 +18,12 @@ Một object dictionary ánh xạ `roomId` (String) sang một `RoomObject`.
 *   `movieCountry` (Mảng String): Quốc gia sản xuất phim.
 *   `isPrivate` (Boolean): True nếu phòng yêu cầu mật khẩu.
 *   `password` (String): Mật khẩu dạng text (nếu là phòng private).
-*   `clients` (Mảng ClientObject): Danh sách user đang ở trong phòng. Tối đa 3.
+*   `clients` (Mảng ClientObject): Danh sách user đang ở trong phòng. Tối đa 5.
 *   `createdAt` (Date): Thời điểm phòng được tạo.
 *   `currentEpIndex` (Number): Index của tập phim hiện tại.
 *   `currentServerIndex` (Number): Index của server chiếu phim hiện tại.
+*   `playbackState` (Object): `{ currentTime: Number, isPlaying: Boolean, updatedAt: Number }` — trạng thái phát hiện tại của phòng để đồng bộ cho người vào sau / F5.
+*   `chatHistory` (Mảng ChatMessageObject): Ring-buffer lưu tối đa 50 tin nhắn gần nhất trên RAM, tự giải phóng khi phòng đóng.
 
 **Schema của ClientObject:**
 *   `id` (String): Socket ID.

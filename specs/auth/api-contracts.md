@@ -48,9 +48,12 @@ Cấp vé JWT ngắn hạn (`60 giây`, `purpose: 'socket-ticket'`) để xác t
       "name": "string",
       "thumb_url": "string",
       "episodeIndex": 0,
-      "time": 120
+      "episodeName": "Tập 01",
+      "time": 120,
+      "duration": 2644
     }
     ```
+    *(Lưu ý: `episodeName` và `duration` là tùy chọn để bảo toàn tương thích ngược).*
 *   **Response (200):** `{ "message": "History synced", "watchHistory": [...] }`
 
 ### `DELETE /api/auth/history/:slug`

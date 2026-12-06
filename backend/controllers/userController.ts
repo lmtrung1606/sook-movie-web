@@ -1,4 +1,6 @@
-import User  from '../models/User';
+import jwt from 'jsonwebtoken';
+import User from '../models/User';
+import { getSessionCookieOptions } from '../utils/securityHelpers';
 
 export const updateProfile = async (req, res) => {
   try {
@@ -6,10 +8,42 @@ export const updateProfile = async (req, res) => {
     const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ message: 'Không tìm thấy user' });
 
-    if (displayName) user.displayName = displayName;
-    if (avatarUrl) user.avatarUrl = avatarUrl;
+    if (displayName) user.displayName = displayName.trim();
+    if (avatarUrl) user.avatarUrl = avatarUrl.trim();
 
     await user.save();
+
+    // Cấp lại cookie JWT chứa displayName & avatarUrl mới để Socket nhận diện ngay không cần đăng xuất (REQ-USER-006)
+    const existingRawToken = req.cookies?.token;
+    const decodedExisting: any = existingRawToken ? jwt.decode(existingRawToken) : null;
+    const wasRememberMe =
+      decodedExisting?.exp &&
+      decodedExisting?.iat &&
+      decodedExisting.exp - decodedExisting.iat > 2 * 24 * 3600;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const remainingSec =
+      wasRememberMe && decodedExisting?.exp > nowSec
+        ? Math.max(3600, decodedExisting.exp - nowSec)
+        : 24 * 3600;
+
+    const refreshedToken = jwt.sign(
+      {
+        user: {
+          id: user.id,
+          username: user.username,
+          displayName: user.displayName,
+          avatarUrl: user.avatarUrl,
+        },
+      },
+      process.env.JWT_SECRET as string,
+      { expiresIn: remainingSec }
+    );
+
+    const cookieOptions: any = getSessionCookieOptions(req);
+    if (wasRememberMe) {
+      cookieOptions.maxAge = remainingSec * 1000;
+    }
+    res.cookie('token', refreshedToken, cookieOptions);
 
     res.json({
       id: user.id,

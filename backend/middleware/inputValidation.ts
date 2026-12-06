@@ -163,9 +163,16 @@ export const historySyncValidation = [
   body('episodeIndex')
     .optional()
     .isInt({ min: 0, max: 5000 }).withMessage('episodeIndex không hợp lệ'),
+  body('episodeName')
+    .optional()
+    .trim()
+    .isLength({ max: 120 }).withMessage('Tên tập quá dài'),
   body('time')
     .optional()
     .isFloat({ min: 0, max: 86400 }).withMessage('Thời gian xem không hợp lệ'),
+  body('duration')
+    .optional()
+    .isFloat({ min: 0, max: 86400 }).withMessage('Thời lượng phim không hợp lệ'),
   validate,
 ];
 

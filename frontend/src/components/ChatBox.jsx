@@ -4,7 +4,7 @@ import { AuthContext } from '../context/AuthContext';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 
-const ChatBox = ({ roomId }) => {
+const ChatBox = ({ roomId, initialMessages = [] }) => {
   const { user } = useContext(AuthContext);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -28,19 +28,45 @@ const ChatBox = ({ roomId }) => {
   }, []);
 
   useEffect(() => {
-    socket.on('chat-message', (data) => {
-      setMessages((prev) => [...prev, { ...data, isMe: false, id: Math.random().toString() }]);
+    if (!Array.isArray(initialMessages) || initialMessages.length === 0) return;
+    setMessages((prev) => {
+      const existingIds = new Set(prev.map((m) => m.id).filter(Boolean));
+      const hydrated = initialMessages
+        .filter((m) => !m.id || !existingIds.has(m.id))
+        .map((m, idx) => ({
+          ...m,
+          id: m.id || `hist-${idx}-${m.timestamp || Date.now()}`,
+          isMe: Boolean(user?.username && m.senderUsername === user.username),
+        }));
+      if (hydrated.length === 0) return prev;
+      return prev.length === 0 ? hydrated : [...hydrated, ...prev];
     });
+  }, [initialMessages, user?.username]);
 
-    socket.on('reaction', () => {
+  useEffect(() => {
+    const onChatMessage = (data) => {
+      setMessages((prev) => [
+        ...prev,
+        {
+          ...data,
+          isMe: Boolean(user?.username && data?.senderUsername && data.senderUsername === user.username),
+          id: data?.id || Math.random().toString(),
+        },
+      ]);
+    };
+
+    const onReaction = () => {
       spawnHeart();
-    });
+    };
+
+    socket.on('chat-message', onChatMessage);
+    socket.on('reaction', onReaction);
 
     return () => {
-      socket.off('chat-message');
-      socket.off('reaction');
+      socket.off('chat-message', onChatMessage);
+      socket.off('reaction', onReaction);
     };
-  }, [spawnHeart]);
+  }, [spawnHeart, user?.username]);
 
   useEffect(() => {
     if (chatContainerRef.current) {
@@ -91,7 +117,8 @@ const ChatBox = ({ roomId }) => {
     if (!input.trim() && !gifUrl) return;
 
     const newMsg = {
-      id: Math.random().toString(),
+      id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      senderUsername: user?.username || '',
       senderId: user?.displayName || user?.username || 'me',
       avatarUrl: user?.avatarUrl,
       text: input,
@@ -128,7 +155,7 @@ const ChatBox = ({ roomId }) => {
       <div ref={chatContainerRef} className="flex-1 overflow-y-auto space-y-4 pr-2 scrollbar-thin pb-4">
         {messages.map((msg, i) => {
           return (
-            <div key={i} className={`flex ${msg.isMe ? 'justify-end' : 'justify-start'} mb-3 items-end gap-2`}>
+            <div key={msg.id || i} className={`flex ${msg.isMe ? 'justify-end' : 'justify-start'} mb-3 items-end gap-2`}>
               {!msg.isMe && (
                 <img 
                   src={msg.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=fallback'} 

@@ -37,9 +37,12 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
 *   **`leave-lobby`**: Hủy đăng ký nhận thông báo Sảnh chờ khi rời trang `/lobby`.
 *   **`join-room`** (Payload, Callback): Request tạo hoặc tham gia phòng *(Bắt buộc handshake có cookie `token` JWT hợp lệ HOẶC vé ngắn hạn `socket.handshake.auth.ticket` từ `GET /api/auth/socket-ticket`; server gắn cứng `username` từ JWT để chống mạo danh)*.
     *   *Payload:* `{ roomId, password, displayName, avatarUrl, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword }`
-    *   *Callback:* `{ success: boolean, isHost?: boolean, message: string, currentEpIndex?: number, currentServerIndex?: number, aiDubbing?: { enabled: boolean, offset: number } | null, needPassword?: boolean }`
+    *   *Callback:* `{ success: boolean, isHost?: boolean, message: string, currentEpIndex?: number, currentServerIndex?: number, currentTime?: number, isPlaying?: boolean, aiDubbing?: { enabled: boolean, offset: number } | null, movie?: { slug: string, name: string, poster: string, categories: string[], country: string[] }, chatHistory?: Array<object>, needPassword?: boolean }`
+*   **`sync-playback-state`** (Payload): Host gửi mốc thời gian và trạng thái phát chính xác từ thẻ `<video>` cho thành viên vừa vào phòng.
+    *   *Payload:* `{ targetSocketId: string, currentTime: number, isPlaying: boolean }`
 *   **`join-solo-watch`** (Payload): Báo cáo đang xem một mình.
     *   *Payload:* `movieSlug` (String)
+*   **`leave-solo-watch`**: Thông báo tạm nhả trạng thái xem một mình (khi hết phim cuối hoặc treo tab ẩn đang pause quá 15 phút).
 *   **`play`** (Payload): Kích hoạt phát video.
     *   *Payload:* `currentTime` (Number)
 *   **`pause`**: Kích hoạt tạm dừng video.
@@ -85,6 +88,8 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
     *   *Payload:* `{ enabled: boolean, offset: number, updatedBy: string }`
 *   **`partner-buffering`**: Một người khác đang bị load video.
 *   **`partner-buffering-complete`**: Người đó đã load xong.
+*   **`sync-playback-state`**: Lệnh chốt mốc thời gian & trạng thái phát chuẩn xác gửi tới thành viên vừa tham gia.
+    *   *Payload:* `{ targetSocketId: string, currentTime: number, isPlaying: boolean }`
 *   **`chat-message`**: Có tin nhắn chat mới.
-    *   *Payload:* `{ senderId: string, avatarUrl: string, text: string, gifUrl: string, timestamp: Date }`
+    *   *Payload:* `{ id: string, senderUsername: string, senderId: string, avatarUrl: string, text: string, gifUrl: string | null, timestamp: Date }`
 *   **`reaction`**: Có người vừa thả tim.

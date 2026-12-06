@@ -141,14 +141,19 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
                   </div>
                   ); })()}
 
-                  {isContinueWatching && movie.duration > 0 && (
-                    <div className="absolute bottom-0 left-0 w-full h-1 bg-gray-700 z-20">
-                      <div 
-                        className="h-full bg-[#E50914]" 
-                        style={{ width: `${Math.min(100, (movie.currentTime / movie.duration) * 100)}%` }}
-                      ></div>
-                    </div>
-                  )}
+                  {(() => {
+                    const progressTime = Number(movie.currentTime ?? movie.time ?? 0);
+                    const totalDuration = Number(movie.duration || 0);
+                    if (!isContinueWatching || totalDuration <= 0 || progressTime <= 0) return null;
+                    return (
+                      <div className="absolute bottom-0 left-0 w-full h-1 bg-gray-700 z-20">
+                        <div
+                          className="h-full bg-[#E50914]"
+                          style={{ width: `${Math.min(100, Math.max(2, (progressTime / totalDuration) * 100))}%` }}
+                        ></div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Normal Card Text below poster */}
