@@ -5,6 +5,7 @@ import { AuthContext } from '../context/AuthContext';
 import { fetchBlacklistWithCache } from '../utils/blacklistHelper';
 import { toast } from 'react-hot-toast';
 import MovieCarousel from '../components/MovieCarousel';
+import Navbar from '../components/Navbar';
 import { getMovieImageUrl } from '../utils/imageHelper';
 import { sanitizeMovieHtml } from '../utils/sanitizeHtml';
 
@@ -22,6 +23,8 @@ const MovieDetail = () => {
   const [roomPassword, setRoomPassword] = useState('');
 
   useEffect(() => {
+    setLoading(true);
+    window.scrollTo(0, 0);
     const fetchDetail = async () => {
       try {
         // Lấy blacklist từ cache 5 phút (đã gộp Global + Personal BL theo userId) — REQ-OPT-007
@@ -130,15 +133,29 @@ const MovieDetail = () => {
     }
   };
 
-  if (loading) return <div className="min-h-screen bg-[#141414] text-white flex justify-center items-center">Loading...</div>;
-  if (!movie) return <div className="min-h-screen bg-[#141414] text-white flex justify-center items-center">Phim không tồn tại.</div>;
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#141414] text-white flex flex-col font-sans">
+        <Navbar />
+        <div className="flex-1 skeleton-shimmer" />
+      </div>
+    );
+  }
+  if (!movie) {
+    return (
+      <div className="min-h-screen bg-[#141414] text-white flex flex-col font-sans">
+        <Navbar />
+        <div className="flex-1 flex justify-center items-center text-neutral-400">
+          Phim không tồn tại.
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#141414] text-white flex flex-col font-sans overflow-x-hidden">
-      <nav className="absolute top-0 w-full z-50 px-6 py-4 flex items-center justify-between">
-        <img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 cursor-pointer object-contain hover:opacity-80 transition" onClick={() => navigate('/')} />
-        <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white font-semibold">Trở về</button>
-      </nav>
+      {/* Shared Netflix Navbar (REQ-UI-NFX-004) */}
+      <Navbar />
 
       <div className="relative w-full h-[70vh] md:h-[85vh]">
         <div className="absolute inset-0">

@@ -780,25 +780,35 @@ const Room = () => {
           />
         </div>
 
-        {/* Nguồn Phát selector */}
+        {/* Nguồn Phát selector — Chuẩn Netflix Obsidian (REQ-UI-NFX-003) */}
         {servers.length > 1 && (
-          <div className="bg-black/50 rounded-none md:rounded-xl border-y md:border border-gray-800 p-3 md:p-5 shadow-2xl mx-0 md:mx-0 mb-4 md:mb-6">
-            <h3 className="text-sm md:text-xl font-bold text-white mb-2 md:mb-4 flex items-center gap-2 px-4 md:px-0">
-              <span className="w-1 h-4 md:h-6 bg-[#46d369] rounded-full"></span> Nguồn Phát
+          <div className="bg-[#181818] rounded-none md:rounded-xl border-y md:border border-white/[0.08] p-3.5 md:p-5 shadow-xl mx-0 mb-4 md:mb-6">
+            <h3 className="text-sm md:text-base font-bold text-white mb-3 flex items-center gap-2.5 px-4 md:px-0">
+              <span className="w-1 h-4 md:h-5 bg-[#E50914] rounded-full"></span> Nguồn Phát Âm Thanh
             </h3>
             <div className="flex flex-wrap gap-2 px-4 md:px-0">
-              {servers.map((server, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleChangeServer(idx)}
-                  className={`py-1.5 px-4 md:py-2 md:px-6 rounded-full text-xs md:text-sm font-bold transition-all shadow-md ${currentServerIndex === idx
-                      ? 'bg-[#46d369] text-black shadow-green-900/50 scale-105'
-                      : 'bg-[#1a1a1a] text-gray-400 hover:bg-[#333] hover:text-white'
+              {servers.map((server, idx) => {
+                const isSelected = currentServerIndex === idx;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleChangeServer(idx)}
+                    className={`py-1.5 px-3.5 md:py-2 md:px-4 rounded-md text-xs md:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                      isSelected
+                        ? 'bg-white text-[#141414] shadow-md border border-white'
+                        : 'bg-[#111111] text-neutral-300 border border-white/[0.09] hover:bg-[#222222] hover:border-white/20 hover:text-white'
                     }`}
-                >
-                  {server.server_name}
-                </button>
-              ))}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        isSelected ? 'bg-[#E50914]' : 'bg-neutral-600'
+                      }`}
+                    />
+                    <span>{server.server_name}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

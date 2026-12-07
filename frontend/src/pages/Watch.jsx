@@ -656,55 +656,108 @@ const Watch = () => {
           isNativeDubActive={isNativeDubActive}
         />
 
-        {/* Nguồn Phát & Ưu Tiên Âm Thanh (REQ-DUB-004, REQ-DUB-006) */}
+        {/* Nguồn Phát & Ưu Tiên Âm Thanh — Chuẩn Netflix Obsidian (REQ-DUB-004, REQ-DUB-006, REQ-UI-NFX-003) */}
         {servers.length >= 1 && (
-          <div className="border-t border-gray-800 pt-6 mb-6">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
-              <h3 className="text-white font-semibold flex items-center gap-2">
-                <span className="w-1 h-5 bg-[#46d369] rounded-full"></span> Nguồn Phát Âm Thanh
+          <div className="rounded-xl bg-[#181818] border border-white/[0.08] p-4 md:p-5 mb-6 shadow-xl">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 mb-4">
+              <div>
+                <h3 className="text-white font-bold text-sm md:text-[15px] flex items-center gap-2.5">
+                  <span className="w-1 h-4 bg-[#E50914] rounded-full shrink-0" />
+                  <span>Nguồn Phát Âm Thanh</span>
+                </h3>
                 {servers.length > 1 && (
-                  <span className="text-xs font-normal text-gray-400">
-                    (Giữ nguyên tập & thời gian khi chuyển đổi)
-                  </span>
+                  <p className="text-xs text-neutral-400 mt-1 pl-3.5">
+                    Chuyển đổi mượt mà — tự động giữ nguyên tập phim & mốc thời gian đang xem.
+                  </p>
                 )}
-              </h3>
+              </div>
 
-              <div className="flex flex-wrap items-center gap-2 bg-[#161616] border border-gray-800 rounded-xl px-3 py-2">
-                <span className="text-xs text-gray-400 font-medium mr-1">Tự động ưu tiên:</span>
+              <div className="inline-flex flex-wrap items-center gap-1 bg-[#111111] border border-white/[0.08] rounded-lg p-1 self-start lg:self-auto">
+                <span className="text-[11px] text-neutral-400 font-medium px-2.5">
+                  Tự động ưu tiên:
+                </span>
                 {[
-                  { value: 'default', label: 'Mặc định' },
-                  { value: 'thuyet-minh', label: '🎙️ Thuyết Minh' },
-                  { value: 'long-tieng', label: '🗣️ Lồng Tiếng' },
+                  {
+                    value: 'default',
+                    label: 'Mặc định',
+                    icon: null,
+                  },
+                  {
+                    value: 'thuyet-minh',
+                    label: 'Thuyết Minh',
+                    icon: (
+                      <svg
+                        className="w-3.5 h-3.5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    value: 'long-tieng',
+                    label: 'Lồng Tiếng',
+                    icon: (
+                      <svg
+                        className="w-3.5 h-3.5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
+                      </svg>
+                    ),
+                  },
                 ].map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
                     onClick={() => handlePreferredAudioChange(opt.value)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                       preferredAudio === opt.value
-                        ? 'bg-emerald-600 text-white shadow'
-                        : 'bg-[#252525] text-gray-400 hover:bg-[#333] hover:text-white'
+                        ? 'bg-white text-[#141414] font-bold shadow-sm'
+                        : 'text-neutral-400 hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
-                    {opt.label}
+                    {opt.icon}
+                    <span>{opt.label}</span>
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {servers.map((server, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleChangeServer(idx)}
-                  className={`py-2 px-6 rounded-full text-sm font-bold transition-all shadow-md ${currentServerIndex === idx
-                      ? 'bg-[#46d369] text-black shadow-green-900/50 scale-105'
-                      : 'bg-[#1a1a1a] text-gray-400 hover:bg-[#333] hover:text-white'
+              {servers.map((server, idx) => {
+                const isSelected = currentServerIndex === idx;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleChangeServer(idx)}
+                    className={`py-2 px-4 rounded-md text-xs md:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                      isSelected
+                        ? 'bg-white text-[#141414] shadow-md border border-white'
+                        : 'bg-[#111111] text-neutral-300 border border-white/[0.09] hover:bg-[#222222] hover:border-white/20 hover:text-white'
                     }`}
-                >
-                  {server.server_name}
-                </button>
-              ))}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        isSelected ? 'bg-[#E50914]' : 'bg-neutral-600'
+                      }`}
+                    />
+                    <span>{server.server_name}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

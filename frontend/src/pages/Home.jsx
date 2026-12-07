@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useContext, useMemo, useCallback } from 'react';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import apiClient from '../utils/apiClient';
 import { AuthContext } from '../context/AuthContext';
 import MovieCarousel from '../components/MovieCarousel';
 import SidebarLeaderboard from '../components/SidebarLeaderboard';
+import Navbar from '../components/Navbar';
 import toast from 'react-hot-toast';
 import { getMovieRating } from '../utils/ratingHelper';
 import { getMovieImageUrl } from '../utils/imageHelper';
@@ -37,7 +38,7 @@ const saveSessionCache = (key, data) => {
 };
 
 const Home = () => {
-  const { user, logout, removeFavorite, toggleFavorite, removeWatchHistoryItem } = useContext(AuthContext);
+  const { user, removeFavorite, toggleFavorite, removeWatchHistoryItem } = useContext(AuthContext);
 
   const handleToggleFavorite = async (e, movie) => {
     e.stopPropagation();
@@ -61,17 +62,10 @@ const Home = () => {
   const [homeData, setHomeData] = useState({ trending: [], movies: [], series: [], anime: [], upcoming: [], tvshows: [], theater: [], dubbed: [], voiced: [] });
   const [watchHistory, setWatchHistory] = useState([]);
 
-  const [categories, setCategories] = useState([]);
-  const [countries, setCountries] = useState([]);
-
   // Blacklist state — ưu tiên cache localStorage 5 phút theo userId (REQ-OPT-007)
   const [blacklist, setBlacklist] = useState(() => loadBlacklistCache(user?.id) || { movieSlugs: [], categorySlugs: [], countrySlugs: [] });
 
   const [loading, setLoading] = useState(false);
-  const [searchInput, setSearchInput] = useState('');
-  const [suggestions, setSuggestions] = useState([]);
-  const [isSuggesting, setIsSuggesting] = useState(false);
-  const [showSuggestions, setShowSuggestions] = useState(false);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const filterType = searchParams.get('type') || 'home';
@@ -81,8 +75,6 @@ const Home = () => {
 
   const currentPage = parseInt(searchParams.get('page') || '1', 10);
   const [totalPages, setTotalPages] = useState(1);
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const navigate = useNavigate();
 
@@ -113,15 +105,6 @@ const Home = () => {
   }), [homeData, isMovieAllowed]);
 
   const filteredMovies = useMemo(() => movies.filter(isMovieAllowed), [movies, isMovieAllowed]);
-  const filteredCategories = useMemo(() => categories.filter(c => !blacklist.categorySlugs.includes(c.slug)), [categories, blacklist.categorySlugs]);
-  const filteredCountries = useMemo(() => countries.filter(c => !blacklist.countrySlugs.includes(c.slug)), [countries, blacklist.countrySlugs]);
-
-  // Scroll listener for Navbar
-  useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 50);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
 
   // Fetch & normalize watch history giữa MongoDB và localStorage (REQ-AUTH-013)
   useEffect(() => {
@@ -167,32 +150,6 @@ const Home = () => {
       console.error('Error removing favorite', e);
     }
   };
-
-  useEffect(() => {
-    const cachedMeta = loadSessionCache(FILTER_META_CACHE_KEY);
-    if (cachedMeta) {
-      setCategories(cachedMeta.categories || []);
-      setCountries(cachedMeta.countries || []);
-      return;
-    }
-
-    const fetchFilters = async () => {
-      try {
-        const [catRes, countRes] = await Promise.all([
-          axios.get('https://phimapi.com/v1/api/the-loai'),
-          axios.get('https://phimapi.com/v1/api/quoc-gia')
-        ]);
-        const nextCategories = catRes.data.data.items || [];
-        const nextCountries = countRes.data.data.items || [];
-        setCategories(nextCategories);
-        setCountries(nextCountries);
-        saveSessionCache(FILTER_META_CACHE_KEY, { categories: nextCategories, countries: nextCountries });
-      } catch (err) {
-        console.error("Lỗi fetch filters:", err);
-      }
-    };
-    fetchFilters();
-  }, []);
 
   // Fetch movies based on filter
   useEffect(() => {
@@ -265,58 +222,6 @@ const Home = () => {
     fetchMovies();
   }, [filterType, filterSlug, filterName, currentPage]);
 
-  // Debounce for Auto-Suggest
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(async () => {
-      if (searchInput.trim().length > 0) {
-        setIsSuggesting(true);
-        try {
-          const res = await axios.get(`https://phimapi.com/v1/api/tim-kiem?keyword=${searchInput.trim()}&limit=8`);
-          // Lọc suggest theo blacklist
-          const filtered = (res.data.data.items || []).filter(isMovieAllowed);
-          setSuggestions(filtered.slice(0, 5));
-          setShowSuggestions(true);
-        } catch (error) {
-          console.error("Lỗi fetch suggest:", error);
-        }
-        setIsSuggesting(false);
-      } else {
-        setSuggestions([]);
-        setShowSuggestions(false);
-      }
-    }, 400);
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [searchInput]);
-
-  // Sync SearchInput with URL if on search page
-  useEffect(() => {
-    if (filterType === 'tim-kiem') {
-      setSearchInput(filterSlug);
-    } else {
-      setSearchInput('');
-    }
-  }, [filterType, filterSlug]);
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (!searchInput.trim()) return;
-    setSearchParams({ type: 'tim-kiem', slug: searchInput.trim(), name: `Kết quả cho "${searchInput}"`, page: '1' });
-    setShowSuggestions(false);
-  };
-
-  const handleFilterChange = (e) => {
-    const value = e.target.value;
-    if (!value) return;
-    const [type, slug, name] = value.split('|');
-    setSearchParams({ type, slug, name, page: '1' });
-    setSearchInput('');
-  };
-
-  const createRoom = (source) => {
-    navigate(`/movie/${source}`);
-  };
-
   // For Hero Section, use the first trending movie if home, otherwise first grid movie
   // Lấy từ filtered list để không vô tình feature phim bị chặn
   const featuredMovie = currentFilter.type === 'home'
@@ -325,129 +230,12 @@ const Home = () => {
 
   return (
     <div className="min-h-screen bg-[#141414] text-white font-sans pb-12 overflow-x-hidden">
-      {/* Netflix-style Navbar */}
-      <nav className={`fixed top-0 w-full z-50 transition-all duration-300 px-4 md:px-6 py-4 flex flex-wrap items-center justify-between ${isScrolled || isMobileMenuOpen ? 'bg-[#141414] shadow-lg' : 'bg-gradient-to-b from-black/80 to-transparent'}`}>
-        <div className="flex items-center justify-between w-full md:w-auto">
-          <h1 className="text-3xl font-black text-[#E50914] tracking-wider cursor-pointer" onClick={() => { setSearchParams({ type: 'home', slug: 'home', name: 'Trang Chủ', page: '1' }); }}>SOOK</h1>
-
-          {/* Hamburger Icon for Mobile */}
-          <button
-            className="md:hidden text-white focus:outline-none"
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          >
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={isMobileMenuOpen ? "M6 18L18 6M6 6l12 12" : "M4 6h16M4 12h16M4 18h16"} />
-            </svg>
-          </button>
-        </div>
-
-        <div className={`w-full md:w-auto md:flex flex-col md:flex-row items-center gap-4 mt-4 md:mt-0 transition-all duration-300 ${isMobileMenuOpen ? 'flex' : 'hidden'}`}>
-          <select
-            className="w-full md:w-auto bg-black/50 text-white text-sm pl-3 pr-8 py-2 border border-gray-600 rounded cursor-pointer hover:bg-black/70 focus:outline-none focus:border-white transition appearance-none bg-no-repeat bg-[length:18px] bg-[position:right_0.75rem_center]"
-            style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='white'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z'/%3E%3C/svg%3E")` }}
-            onChange={handleFilterChange}
-            value={`${currentFilter.type}|${currentFilter.slug}|${currentFilter.name}`}
-          >
-            <option value="home|home|Trang Chủ">Trang Chủ</option>
-            <option value="danh-sach|phim-moi-cap-nhat|Mới Cập Nhật">Mới Cập Nhật</option>
-            <option value="danh-sach|phim-chieu-rap|Phim Chiếu Rạp">Phim Chiếu Rạp</option>
-            <option value="danh-sach|phim-vietsub|Phim Vietsub">Phim Vietsub</option>
-            <option value="danh-sach|phim-thuyet-minh|Phim Thuyết Minh">Phim Thuyết Minh</option>
-            <option value="danh-sach|phim-long-tieng|Phim Lồng Tiếng">Phim Lồng Tiếng</option>
-            <optgroup label="Thể Loại">
-              {filteredCategories.map(c => <option key={c._id} value={`the-loai|${c.slug}|${c.name}`}>{c.name}</option>)}
-            </optgroup>
-            <optgroup label="Quốc Gia">
-              {filteredCountries.map(c => <option key={c._id} value={`quoc-gia|${c.slug}|${c.name}`}>{c.name}</option>)}
-            </optgroup>
-          </select>
-
-          <button
-            type="button"
-            onClick={() => setSearchParams({ type: 'danh-sach', slug: 'phim-thuyet-minh', name: 'Phim Thuyết Minh', page: '1' })}
-            className={`w-full md:w-auto px-3 py-2 rounded text-sm font-semibold transition border flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${currentFilter.slug === 'phim-thuyet-minh' ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-300 border-emerald-700/70'}`}
-          >
-            <span>🎙️</span>
-            <span>Thuyết Minh</span>
-          </button>
-
-          <Link to="/filter" className="w-full md:w-auto bg-[#333] hover:bg-[#444] text-white px-3 py-2 rounded text-sm transition border border-gray-600 flex items-center justify-center gap-2 whitespace-nowrap">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
-            Lọc Nâng Cao
-          </Link>
-
-          <div className="relative w-full md:w-auto">
-            <form onSubmit={handleSearch} className="flex bg-black/50 border border-gray-600 rounded overflow-hidden hover:border-white transition focus-within:border-white">
-              <input
-                type="text"
-                placeholder="Tìm kiếm phim..."
-                className="flex-1 bg-transparent px-3 py-2 text-sm text-white focus:outline-none w-full md:w-48 placeholder-gray-400"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onFocus={() => { if (suggestions.length > 0) setShowSuggestions(true); }}
-                onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-              />
-              <button type="submit" className="px-3 text-gray-400 hover:text-white transition-colors duration-200">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </button>
-            </form>
-
-            {/* Auto-suggest Dropdown */}
-            {showSuggestions && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-[#181818] border border-gray-700 rounded-md shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto">
-                {isSuggesting ? (
-                  <div className="p-4 text-center text-gray-400 text-sm">Đang tìm...</div>
-                ) : suggestions.length > 0 ? (
-                  suggestions.map(movie => (
-                    <div
-                      key={movie._id}
-                      onClick={() => createRoom(movie.slug, 'kkphim')}
-                      className="flex items-center gap-3 p-3 hover:bg-gray-800 cursor-pointer border-b border-gray-700 last:border-0 transition-colors"
-                    >
-                      <img
-                        src={getMovieImageUrl(movie.thumb_url)}
-                        alt={movie.name}
-                        className="w-10 h-14 object-cover rounded shadow-md"
-                        onError={(e) => { e.target.src = 'https://via.placeholder.com/40x56?text=No+Image' }}
-                      />
-                      <div className="flex flex-col">
-                        <span className="text-sm font-bold text-white line-clamp-1">{movie.name}</span>
-                        <span className="text-xs text-gray-400">{movie.origin_name || ''} ({movie.year || 'N/A'})</span>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="p-4 text-center text-gray-400 text-sm">Không tìm thấy phim</div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <Link to="/lobby" className="w-full md:w-auto text-center hover:text-white text-gray-300 px-3 py-2 rounded text-sm transition whitespace-nowrap font-semibold flex items-center justify-center gap-2">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
-            Sảnh Chờ
-          </Link>
-
-          {user ? (
-            <div className="w-full md:w-auto flex items-center justify-center md:justify-start gap-3 md:ml-2 md:border-l md:border-gray-600 md:pl-4 pt-2 md:pt-0 border-t border-gray-600 md:border-t-0 mt-2 md:mt-0">
-              <Link to="/profile" className="flex items-center gap-2 hover:opacity-80 transition cursor-pointer">
-                <img src={user.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`} alt="avatar" className="w-8 h-8 rounded bg-gray-800 border border-gray-600 flex-shrink-0" />
-                <span className="text-white font-bold text-sm flex items-center gap-1">
-                  <span>Chào,</span>
-                  <span className="truncate max-w-[100px] sm:max-w-[150px]">{user.displayName || user.username}</span>
-                </span>
-              </Link>
-              <button onClick={logout} className="bg-gray-800 hover:bg-gray-700 text-white px-8 md:px-4 py-1.5 rounded-full text-xs transition whitespace-nowrap">Đăng xuất</button>
-            </div>
-          ) : (
-            <Link to="/login" className="bg-[#E50914] hover:bg-red-700 text-white font-bold px-14 md:px-5 py-1.5 rounded-full text-sm transition whitespace-nowrap mt-2 md:mt-0 md:ml-2 text-center">Đăng nhập</Link>
-          )}
-        </div>
-      </nav>
+      {/* Shared Netflix-style Navbar (REQ-UI-NFX-004) */}
+      <Navbar
+        currentFilter={currentFilter}
+        onApplyHomeFilter={(params) => setSearchParams(params)}
+        externalBlacklist={blacklist}
+      />
 
       {/* Hero Section (Featured Movie) */}
       {!loading && featuredMovie && currentPage === 1 && (
@@ -531,7 +319,7 @@ const Home = () => {
         </div>
       ) : (
         /* Grid View for Search/Filters */
-        <div className="max-w-[1400px] mx-auto px-6">
+        <div className={`max-w-[1400px] mx-auto px-6 ${!featuredMovie || currentPage > 1 ? 'pt-24' : ''}`}>
           <h3 className="text-xl md:text-2xl font-bold mb-6 text-gray-100">{currentFilter.name}</h3>
 
           {filteredMovies.length === 0 ? (
