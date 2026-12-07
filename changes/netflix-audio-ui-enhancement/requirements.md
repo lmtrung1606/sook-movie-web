@@ -19,3 +19,8 @@
   * **GIVEN** người dùng đang đứng ở Trang Poster Phim (`/movie/:slug`) hoặc Trang Chủ (`/`)
   * **WHEN** người dùng thao tác với cụm điều hướng trên cùng (chọn Dropdown `Trang Chủ / Thể loại / Quốc gia`, bấm `Thuyết Minh`, bấm `Lọc Nâng Cao`, gõ `Tìm kiếm phim...` có gợi ý tự động lọc Blacklist, vào `Sảnh Chờ`, xem `Profile` hoặc `Đăng xuất`)
   * **THEN** toàn bộ các chức năng **SHALL** hiển thị và hoạt động đồng nhất 100% như ở Trang Chủ (kể cả khi bấm chọn lại chính mục `Trang Chủ` từ trong Dropdown trên trang `/movie/:slug`).
+
+* **REQ-UI-NFX-005 (Giao Diện Trung Tâm Trang Sảnh Chờ `Lobby.jsx` Chuẩn Netflix Cinema):**
+  * **GIVEN** người dùng truy cập Trang Sảnh Chờ Xem Chung (`/lobby`)
+  * **WHEN** hiển thị thanh tiêu đề, cụm tìm kiếm phòng, trạng thái chờ tải, khung trống (chưa có phòng / không khớp tìm kiếm) hoặc lưới thẻ phòng đang mở
+  * **THEN** giao diện **SHALL** đồng bộ bảng màu Netflix Obsidian (`#181818`, viền `white/10`, điểm nhấn `#E50914`, nút CTA chính `bg-white text-[#141414]`), dùng 100% Vector SVG thay cho emoji `🎬`, hỗ trợ Skeleton Shimmer khi tải và bảo toàn toàn bộ cơ chế đồng bộ Socket `lobby-updated`.

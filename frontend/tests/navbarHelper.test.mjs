@@ -1,11 +1,16 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   DETAIL_PAGE_SELECT_PLACEHOLDER,
   parseFilterOptionValue,
   buildHomeFilterUrl,
   resolveNavbarSelectValue,
 } from '../src/utils/navbarHelper.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 describe('Shared Netflix Navbar Routing & Filter Helpers (REQ-UI-NFX-004)', () => {
   it('[REQ-UI-NFX-004] uses hidden Trang Chủ placeholder on /movie/:slug so selecting Trang Chủ or any Category triggers navigation back to Home', () => {
@@ -38,5 +43,17 @@ describe('Shared Netflix Navbar Routing & Filter Helpers (REQ-UI-NFX-004)', () =
     assert.equal(sp.get('page'), '1');
 
     assert.equal(parseFilterOptionValue(DETAIL_PAGE_SELECT_PLACEHOLDER), null);
+  });
+
+  it('[REQ-UI-NFX-005] Lobby.jsx uses Netflix Obsidian Cinema design, vector SVGs (no cartoon clapperboard emoji), shimmer skeletons, and preserves realtime lobby socket sync', () => {
+    const lobbySrc = fs.readFileSync(
+      path.join(__dirname, '../src/pages/Lobby.jsx'),
+      'utf8'
+    );
+    assert.equal(lobbySrc.includes('🎬'), false, 'Must replace cartoon clapperboard emoji with vector SVG');
+    assert.ok(lobbySrc.includes('skeleton-shimmer'), 'Must render Netflix skeleton shimmer while loading');
+    assert.ok(lobbySrc.includes("socket.emit('join-lobby')"), 'Must preserve join-lobby socket subscription');
+    assert.ok(lobbySrc.includes("socket.on('lobby-updated'"), 'Must preserve realtime lobby-updated handler');
+    assert.ok(lobbySrc.includes('handleClearSearch'), 'Must support 1-click search filter reset');
   });
 });
