@@ -1,73 +1,65 @@
 # Sook Movie Web 🍿
 
-Sook là một nền tảng xem phim trực tuyến thời gian thực (Co-watching) cho phép bạn xem chung với bạn bè, người yêu, hoặc gia đình một cách đồng bộ hoàn hảo. Với giao diện mang đậm phong cách cao cấp (Netflix-style), Sook đem lại trải nghiệm giải trí trọn vẹn nhất.
+**Sook Movie Web** là nền tảng xem phim trực tuyến thời gian thực (**Real-time Co-watching**) phong cách Netflix, cho phép người dùng tạo phòng xem chung cùng bạn bè với độ đồng bộ cao qua **Socket.IO**, tích hợp lịch sử xem đa thiết bị, chat thời gian thực, hỗ trợ thuyết minh/dịch nhanh và bảng điều khiển quản trị (**Admin Dashboard**).
 
-## 🚀 Tính năng nổi bật (Features)
+* **Live Demo:** https://sookk-web.vercel.app *(Frontend trên Vercel · Backend trên Render)*
 
-### 1. Nền tảng Xem Chung Thời Gian Thực (Real-time Co-watching)
-- **Đồng bộ hóa (Sync):** Tự động đồng bộ các thao tác `Play`, `Pause`, `Seek` và chuyển tập giữa các người xem trong phòng thông qua **Socket.io**.
-- **Chống vô hạn vòng lặp:** Xử lý triệt để hiện tượng infinite loop (ping-pong effect) giữa các máy tính khi có nhiều người cùng thao tác.
-- **Phân quyền (Host/Guest):** Người tạo phòng (Host) nắm quyền kiểm soát chính, có thể thiết lập chế độ "Chỉ Host mới được thao tác" để tránh bị loạn.
+---
 
-### 2. Giao Tiếp & Kết Nối (Social & Interactive)
-- **Sảnh chờ (Lobby):** Khu vực chung để mọi người giao lưu, tìm phòng Public đang mở hoặc rủ rê xem chung.
-- **Phòng Public / Private:** Hỗ trợ tạo phòng riêng tư yêu cầu mật khẩu.
-- **Live Chat & Giphy:** Chat thời gian thực trong phòng, tích hợp tìm kiếm ảnh động GIF từ **Giphy API**.
-- **Tương tác (Reaction):** Nút thả tim bay lơ lửng trên màn hình để thể hiện cảm xúc khi xem các cảnh cao trào.
+## 🚀 Tính năng nổi bật
 
-### 3. Kho Nội Dung Khổng Lồ
-- **OPhim API & OMDB/IMDB:** Lấy dữ liệu tự động từ nguồn OPhim, kết hợp với điểm số IMDB, thông tin Diễn viên (Cast) và Đạo diễn từ OMDB.
-- **Tìm kiếm thông minh (Auto-suggest):** Gợi ý kết quả tìm kiếm ngay khi đang gõ phím.
-- **Lưu lịch sử xem (Watch History):** Tự động lưu lại tiến trình xem (Tập đang xem, Số phút đang dừng) vào Profile cá nhân để tiếp tục xem bất cứ lúc nào.
-- **Xem cá nhân (Solo Watch):** Tính năng theo dõi dành cho những ai chỉ muốn "cày" phim một mình.
+### 1. Xem chung thời gian thực (Real-time Co-watching)
+* **Đồng bộ chính xác (Playback Sync):** Đồng bộ tức thời các thao tác `Play`, `Pause`, `Seek` và chuyển tập giữa mọi thành viên trong phòng qua **Socket.IO**.
+* **Đồng bộ người vào trễ (Late-Join Sync):** Thành viên vào phòng sau tự động đồng bộ đúng URL tập phim, mốc thời gian đang phát và lịch sử khung chat.
+* **Chống vòng lặp vô hạn (Loop Prevention):** Ngăn chặn hiệu ứng ping-pong đồng bộ giữa nhiều thiết bị khi thao tác đồng thời.
+* **Phân quyền phòng (Host / Guest):** Hỗ trợ phòng Public / Private (có mật khẩu) và chế độ khóa điều khiển chỉ dành cho Host.
 
-### 4. Admin Dashboard (Trạm Chỉ Huy)
-- Hệ thống quản lý dành riêng cho Admin với biểu đồ và số liệu thống kê (Metrics).
-- **Quản lý Users:** Xem danh sách, đăng ký mới, phân quyền và khóa tài khoản.
-- **Quản lý Rooms:** Theo dõi các phòng đang hoạt động và có quyền **Ép đóng phòng (Force Close)** nếu vi phạm.
+### 2. Trải nghiệm xem & Tương tác
+* **Nguồn phim & Metadata:** Tích hợp **OPhim API** (luồng `.m3u8` qua `Hls.js`) và **OMDB / IMDB** (điểm số, diễn viên, đạo diễn) cùng tính năng tìm kiếm gợi ý (*Auto-suggest*).
+* **Lịch sử xem đa thiết bị (Cross-device Watch History):** Tự động lưu tiến trình xem (tập phim, mốc giây) đồng bộ theo tài khoản để tiếp tục xem trên nhiều thiết bị.
+* **Hỗ trợ dịch & lồng tiếng (AI Dubbing / Translation):** Tích hợp pipeline dịch nhanh 2 bước và đồng bộ seek theo khung hình HLS.
+* **Tương tác trực tiếp:** Sảnh chờ (Lobby), Live Chat tích hợp ảnh động **Giphy API**, thả reaction và tối ưu thao tác vuốt ngang trên thiết bị di động.
 
-### 5. Giao Diện (UI/UX)
-- Giao diện chuẩn **Netflix** với Dark Mode sâu (nền `#0d0d0d`).
-- Các chỉ số thiết kế với phong cách Glassmorphism, Gradient Glowing sang trọng.
+### 3. Bảo mật & Độ ổn định kết nối
+* **First-Party API Proxy & Socket Auth Ticket (60s):** Hỗ trợ xác thực ổn định kể cả trong chế độ Ẩn danh (Incognito) và Safari ITP, kèm đồng bộ đăng nhập đa tab (**Multi-tab Auth**).
+* **Bảo vệ API:** Tích hợp `Helmet`, `express-rate-limit`, `express-validator`, JWT cookie-based auth và structured lifecycle logging.
+
+### 4. Admin Dashboard
+* Quản lý người dùng (phân quyền, khóa/mở tài khoản), theo dõi danh sách phòng đang hoạt động, ép đóng phòng (*Force Close*) và biểu đồ thống kê hệ thống (**Chart.js**).
+
+---
 
 ## 🛠️ Công nghệ sử dụng (Tech Stack)
 
-### Frontend
-- **Framework:** React.js (Vite)
-- **Styling:** Tailwind CSS v4
-- **Routing:** React Router DOM
-- **Player:** Hls.js (xử lý luồng `.m3u8`) & React-Player
-- **State:** Context API
+| Lớp | Công nghệ |
+| :--- | :--- |
+| **Frontend** | React 19, Vite, Tailwind CSS v4, React Router v7, `hls.js`, `react-player`, `socket.io-client`, Chart.js, `oxlint` |
+| **Backend** | Node.js, TypeScript, Express 5, MongoDB (Mongoose 9), Socket.IO v4, JWT, `bcryptjs`, Helmet, Rate Limit, OpenAI SDK |
+| **Testing & DevOps** | Jest (Backend), Node Test Runner (`node --test`, Frontend), Docker Compose, Vercel & Render |
 
-### Backend
-- **Runtime:** Node.js
-- **Framework:** Express.js
-- **Database:** MongoDB (Mongoose)
-- **Authentication:** JWT (JSON Web Tokens), bcryptjs
-- **Real-time:** Socket.io
+---
 
-## 📦 Hướng dẫn cài đặt (Installation)
+## 📦 Hướng dẫn cài đặt & Chạy local
 
-Dự án được chia làm 2 phần độc lập: Frontend và Backend. Cần chạy cả 2 để hệ thống hoạt động.
+### 1. Cấu hình biến môi trường
+* **Backend:** Tạo `backend/.env` từ `backend/.env.example` (`PORT`, `MONGO_URI`, `JWT_SECRET`, ...).
+* **Frontend:** Tạo `frontend/.env` từ `frontend/.env.example` (`VITE_API_URL`, `VITE_GIPHY_API_KEY`, ...).
 
-### 1. Cấu hình Môi trường (.env)
-- **Backend:** Tạo file `backend/.env` chứa các biến: `PORT=5000`, `MONGO_URI=your_mongodb_url`, `JWT_SECRET=your_secret`.
-- **Frontend:** Tạo file `frontend/.env` chứa các biến: `VITE_API_URL=http://localhost:5000`, `VITE_OMDB_API_KEY=your_key`, `VITE_GIPHY_API_KEY=your_key`.
-
-### 2. Khởi động Backend (Socket & API Server)
-Mở terminal 1, di chuyển vào thư mục `backend`:
+### 2. Chạy Backend
 ```bash
 cd backend
 npm install
-npm start
+npm run dev      # Chạy chế độ phát triển (TypeScript)
+npm test         # Chạy bộ unit/integration test với Jest
 ```
-Server sẽ chạy tại `http://localhost:5000`.
 
-### 3. Khởi động Frontend (Giao diện React)
-Mở terminal 2, di chuyển vào thư mục `frontend`:
+### 3. Chạy Frontend
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev      # Chạy tại http://localhost:5173
+npm test         # Chạy bộ test frontend (node --test)
+npm run lint     # Kiểm tra code với oxlint
 ```
-Giao diện sẽ chạy tại `http://localhost:5173`.
+
+*(Hoặc chạy nhanh toàn bộ stack bằng `docker compose up` ở thư mục gốc).*
