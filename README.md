@@ -3,6 +3,7 @@
 **Sook Movie Web** là nền tảng xem phim trực tuyến thời gian thực (**Real-time Co-watching**) phong cách Netflix, cho phép người dùng tạo phòng xem chung cùng bạn bè với độ đồng bộ cao qua **Socket.IO**, tích hợp lịch sử xem đa thiết bị, chat thời gian thực, hỗ trợ thuyết minh/dịch nhanh và bảng điều khiển quản trị (**Admin Dashboard**).
 
 * **Live Demo:** https://sookk-web.vercel.app *(Frontend trên Vercel · Backend trên Render)*
+  > 💡 *Lưu ý: Do Backend chạy trên gói miễn phí của Render, lần đầu truy cập có thể mất khoảng 30–50 giây để server khởi động lại (cold start). Sau khi lên là các thao tác tiếp theo chạy mượt bình thường.*
 
 ---
 
