@@ -51,3 +51,7 @@ Module Room chịu trách nhiệm quản lý các phiên xem chung (virtual watc
 
 ### Giao diện Người dùng (UI/UX)
 *   **REQ-ROOM-013 (Danh sách thành viên):** GIVEN user đang ở trong phòng xem chung WHEN họ di chuột (hover) vào biểu tượng "con mắt" (Eye Icon) trên giao diện THEN hệ thống SHALL hiển thị một danh sách nhỏ (popover/tooltip) chứa Tên hiển thị (DisplayName) và Avatar của những người đang có mặt trong phòng.
+*   **REQ-PLAYER-001..007 (Custom Netflix Player & Cử chỉ Cảm ứng Mobile):** Trình phát video tại cả trang Xem lẻ (`/watch/:slug`) và Phòng xem chung (`/room/:roomId`) SHALL sử dụng giao diện điều khiển tùy chỉnh chuẩn Netflix (`NetflixPlayerOverlay` gắn trên `<video playsInline>`):
+    *   Hỗ trợ chạm đúp vùng Trái (`0%–35%`) / Phải (`65%–100%`) để tua `±10s`, chạm đơn nối tiếp trong `750ms` để cộng dồn lũy kế (`±10s → ±20s → ±30s...`) kèm sóng ripple và chỉ chốt 1 lệnh tua duy nhất sau `350ms`.
+    *   Trên cảm ứng Mobile, chạm đơn 1 lần chỉ ẩn/hiện giao diện điều khiển (tự ẩn sau `3s`), không dừng phim nhầm; hỗ trợ nút Khóa cảm ứng màn hình `🔒` và Fullscreen đa nền tảng (Fullscreen API + Landscape trên Android/Desktop; CSS Pseudo-Fullscreen tràn viền trên iPhone iOS).
+    *   Tính năng Nhấn giữ phát nhanh `2x` và Menu chọn tốc độ (`0.75x–2x`) CHỈ bật tại trang Xem lẻ (`allowSpeedControl=true`) và TẮT tại Phòng xem chung (`allowSpeedControl=false`) để bảo toàn đồng bộ thời gian thực giữa các thành viên.

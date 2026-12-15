@@ -16,6 +16,7 @@ import {
 import { extractEpisodeNumber } from '../utils/srtParser';
 import { sanitizeMovieHtml } from '../utils/sanitizeHtml';
 import AIVoiceoverPanel from '../components/AIVoiceoverPanel';
+import NetflixPlayerOverlay from '../components/NetflixPlayerOverlay';
 import { fetchBlacklistWithCache } from '../utils/blacklistHelper';
 
 window.Hls = Hls;
@@ -33,6 +34,7 @@ const Watch = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const videoRef = React.useRef(null);
+  const playerContainerRef = React.useRef(null);
   const hlsRef = React.useRef(null);
   const savedTimeRef = React.useRef(0);
   const resumePlayingRef = React.useRef(false);
@@ -53,6 +55,7 @@ const Watch = () => {
   // Auto-play state
   const [showNextEpPrompt, setShowNextEpPrompt] = useState(false);
   const [countdown, setCountdown] = useState(5);
+  const [isPseudoFs, setIsPseudoFs] = useState(false);
 
   useEffect(() => {
     const fetchMovie = async () => {
@@ -553,18 +556,38 @@ const Watch = () => {
         <Link to="/"><img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 object-contain hover:opacity-80 transition" /></Link>
       </div>
 
-      {/* Video Player — full width */}
-      <div className="relative w-full aspect-video bg-black flex items-center justify-center">
+      {/* Video Player — full width with Custom Netflix Controls & Mobile Touch Gestures (REQ-PLAYER-006) */}
+      <div
+        ref={playerContainerRef}
+        className={
+          isPseudoFs
+            ? 'fixed inset-0 z-[9999] w-screen h-[100dvh] bg-black flex items-center justify-center overflow-hidden'
+            : 'relative w-full aspect-video bg-black flex items-center justify-center overflow-hidden'
+        }
+      >
         <video
           ref={videoRef}
-          controls
           autoPlay
-          className="w-full h-full"
+          playsInline
+          webkit-playsinline="true"
+          className="w-full h-full object-contain"
+        />
+
+        <NetflixPlayerOverlay
+          videoRef={videoRef}
+          containerRef={playerContainerRef}
+          title={movie?.name || ''}
+          subtitle={episodes.length > 1 ? episodes[currentEpIndex]?.name || '' : ''}
+          allowSpeedControl={true}
+          hasNextEpisode={currentEpIndex < episodes.length - 1}
+          onNextEpisode={() => handleChangeEpisode(currentEpIndex + 1)}
+          disabled={showNextEpPrompt}
+          onPseudoFullscreenChange={setIsPseudoFs}
         />
 
         {/* Next Episode Prompt */}
         {showNextEpPrompt && (
-          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center z-10">
+          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center z-40">
             <h3 className="text-2xl md:text-4xl font-bold text-white mb-4">Đang chuyển sang tập tiếp theo...</h3>
             <p className="text-gray-400 text-lg mb-8">Tập {episodes[currentEpIndex + 1]?.name} sẽ bắt đầu sau {countdown} giây</p>
             <div className="flex gap-4">

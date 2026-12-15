@@ -751,6 +751,10 @@ const Room = () => {
             pendingSeekTimeRef={pendingSeekTimeRef}
             externalVideoRef={roomVideoRef}
             remotePlaybackSync={remotePlaybackSync}
+            title={movieData?.name || movieName || ''}
+            subtitle={episodes.length > 1 ? episodes[currentEpIndex]?.name || '' : ''}
+            hasNextEpisode={currentEpIndex < episodes.length - 1}
+            onNextEpisode={() => handleChangeEpisode(currentEpIndex + 1)}
           />
         </div>
 

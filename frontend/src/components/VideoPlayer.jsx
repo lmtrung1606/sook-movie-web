@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import ReactPlayer from 'react-player';
 import socket from '../services/socket';
 import Hls from 'hls.js';
+import NetflixPlayerOverlay from './NetflixPlayerOverlay';
 
 // Gắn Hls vào window để react-player dùng luôn bản local, không tải từ CDN (tránh bị nhà mạng VN chặn jsdelivr)
 window.Hls = Hls;
@@ -52,12 +53,23 @@ const seekMediaElement = (el, targetTime) => {
   return false;
 };
 
-const VideoPlayer = ({ url, pendingSeekTimeRef, externalVideoRef, remotePlaybackSync }) => {
+const VideoPlayer = ({
+  url,
+  pendingSeekTimeRef,
+  externalVideoRef,
+  remotePlaybackSync,
+  title = '',
+  subtitle = '',
+  hasNextEpisode = false,
+  onNextEpisode,
+}) => {
+  const containerRef = useRef(null);
   const playerRef = useRef(null);
   const videoRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [bufferingMsg, setBufferingMsg] = useState('');
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [isPseudoFs, setIsPseudoFs] = useState(false);
 
   // Tách riêng cờ chặn cho từng loại sự kiện để tránh rò cờ giữa seek -> play/pause (REQ-ROOM-015)
   const ignoreNextPlayRef = useRef(false);
@@ -303,8 +315,9 @@ const VideoPlayer = ({ url, pendingSeekTimeRef, externalVideoRef, remotePlayback
     };
   }, [cleanUrl, isHls, pendingSeekTimeRef, safeProgrammaticPlay, safeProgrammaticSeek]);
 
-  // Keyboard seek shortcuts (<, >, ArrowLeft, ArrowRight, comma, period)
+  // Keyboard seek shortcuts fallback cho nguồn không phải HLS (với HLS đã do NetflixPlayerOverlay xử lý cộng dồn)
   useEffect(() => {
+    if (isHls) return undefined;
     const handleKeyDown = (e) => {
       const active = document.activeElement;
       if (
@@ -354,7 +367,7 @@ const VideoPlayer = ({ url, pendingSeekTimeRef, externalVideoRef, remotePlayback
         clearTimeout(keySeekDebounceRef.current);
       }
     };
-  }, [getActiveRef, safeProgrammaticSeek]);
+  }, [getActiveRef, isHls, safeProgrammaticSeek]);
 
   const handleManualCatchUpPlay = () => {
     const catchUpTime = computeLiveTargetTime(remoteSyncRef.current);
@@ -454,9 +467,16 @@ const VideoPlayer = ({ url, pendingSeekTimeRef, externalVideoRef, remotePlayback
   }, []);
 
   return (
-    <div className="relative w-full aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border border-gray-800">
+    <div
+      ref={containerRef}
+      className={
+        isPseudoFs
+          ? 'fixed inset-0 z-[9999] w-screen h-[100dvh] bg-black overflow-hidden'
+          : 'relative w-full aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border border-gray-800'
+      }
+    >
       {bufferingMsg && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-black/80 text-white px-6 py-3 rounded-full flex items-center gap-3 z-50">
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-black/80 text-white px-6 py-3 rounded-full flex items-center gap-3 z-50 pointer-events-none">
           <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
           {bufferingMsg}
         </div>
@@ -480,16 +500,30 @@ const VideoPlayer = ({ url, pendingSeekTimeRef, externalVideoRef, remotePlayback
           Đang chuẩn bị luồng phát...
         </div>
       ) : isHls ? (
-        <video
-          ref={setVideoElementRef}
-          controls
-          className="w-full h-full"
-          onPlay={handlePlay}
-          onPause={handlePause}
-          onSeeked={handleSeek}
-          onWaiting={handleBuffer}
-          onPlaying={handleBufferEnd}
-        />
+        <>
+          <video
+            ref={setVideoElementRef}
+            playsInline
+            webkit-playsinline="true"
+            className="w-full h-full object-contain"
+            onPlay={handlePlay}
+            onPause={handlePause}
+            onSeeked={handleSeek}
+            onWaiting={handleBuffer}
+            onPlaying={handleBufferEnd}
+          />
+          <NetflixPlayerOverlay
+            videoRef={videoRef}
+            containerRef={containerRef}
+            title={title}
+            subtitle={subtitle}
+            allowSpeedControl={false}
+            hasNextEpisode={hasNextEpisode}
+            onNextEpisode={onNextEpisode}
+            disabled={autoplayBlocked || !hasUrl}
+            onPseudoFullscreenChange={setIsPseudoFs}
+          />
+        </>
       ) : (
         <ReactPlayer
           ref={playerRef}
