@@ -27,6 +27,10 @@
   * **GIVEN** người dùng thao tác cảm ứng trên trình phát ở màn hình `360px – 440px`
   * **WHEN** nhấn giữ `2x` hoặc bấm các nút điều khiển
   * **THEN** khung Player **SHALL** chặn menu callout/highlight mặc định của iOS Safari và bố trí hàng nút điều khiển gọn gàng, không tràn hay chồng lấp.
+* **REQ-IOS18-004 (Nút Toàn màn hình gốc iOS ẩn thanh địa chỉ Chrome/Safari):**
+  * **GIVEN** người dùng đang ở chế độ Pseudo-Fullscreen trên iOS Safari hoặc Chrome iOS (`webkitEnterFullscreen` khả dụng)
+  * **WHEN** bấm nút **"Ẩn thanh web"** (`nfx-ios-native-fs`)
+  * **THEN** hệ thống **SHALL** gọi `video.webkitEnterFullscreen()` để ẩn 100% thanh URL/toolbar của trình duyệt iOS và tự dọn Pseudo-Fullscreen qua `webkitendfullscreen`.
 
 ## Phase 3: Tối ưu Responsive Toàn Diện Các Trang Mobile (`360px – 440px` & Landscape)
 * **REQ-MOB-001 (Chống iOS Safari Auto-Zoom trên Ô Nhập Liệu):** Tất cả các ô `<input>` và `<select>` tương tác trên Mobile (`Navbar`, `ChatBox`, `MovieDetail`, `Room`, `Lobby`, `Login`, `Register`) **SHALL** có cỡ chữ tối thiểu `16px` (`text-base md:text-sm`) trên viewport di động để ngăn iOS Safari tự phóng to trang.

@@ -181,6 +181,28 @@ export const toggleVideoPip = async (
 };
 
 /**
+ * Kiểm tra trình duyệt iOS (Safari / Chrome iOS) có hỗ trợ Fullscreen gốc trên thẻ <video> hay không (REQ-IOS18-004).
+ * Dùng khi người dùng muốn ẩn hoàn toàn thanh địa chỉ và thanh công cụ của Chrome/Safari iOS.
+ */
+export const isNativeVideoFullscreenSupported = (videoEl) => {
+  if (!videoEl) return false;
+  if (videoEl.webkitSupportsFullscreen === true) return true;
+  return typeof videoEl.webkitEnterFullscreen === 'function';
+};
+
+/**
+ * Kích hoạt trình phát Toàn màn hình gốc của iOS (`webkitEnterFullscreen`).
+ */
+export const enterNativeVideoFullscreen = (videoEl) => {
+  if (!videoEl) return { supported: false, reason: 'no-video' };
+  if (typeof videoEl.webkitEnterFullscreen === 'function') {
+    videoEl.webkitEnterFullscreen();
+    return { supported: true };
+  }
+  return { supported: false, reason: 'unsupported' };
+};
+
+/**
  * Tạo bộ điều phối Chạm đúp Tua ±10s + Cộng dồn Lũy kế (Cumulative Streak) chuẩn Netflix
  *
  * Đặc tả hành vi (REQ-PLAYER-001 & REQ-PLAYER-002):

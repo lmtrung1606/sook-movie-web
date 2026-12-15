@@ -12,6 +12,8 @@ import {
   isVideoInPip,
   toggleVideoPip,
   computeTouchDistance,
+  isNativeVideoFullscreenSupported,
+  enterNativeVideoFullscreen,
 } from '../src/utils/netflixPlayerCore.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -337,4 +339,26 @@ test('REQ-MOB-001..006: Mobile inputs prevent iOS auto-zoom (text-base), Room ha
     true,
     'Fullscreen checks document.fullscreenElement so WebViews fall back to Pseudo-Fullscreen'
   );
+});
+
+test('REQ-IOS18-004: iOS Native Video Fullscreen (webkitEnterFullscreen) hides browser address bar when requested', () => {
+  const overlaySrc = fs.readFileSync(
+    path.join(srcDir, 'components/NetflixPlayerOverlay.jsx'),
+    'utf8'
+  );
+  assert.equal(isNativeVideoFullscreenSupported(null), false);
+  assert.equal(isNativeVideoFullscreenSupported({}), false);
+
+  let entered = false;
+  const iosVideo = {
+    webkitSupportsFullscreen: true,
+    webkitEnterFullscreen() {
+      entered = true;
+    },
+  };
+  assert.equal(isNativeVideoFullscreenSupported(iosVideo), true);
+  assert.deepEqual(enterNativeVideoFullscreen(iosVideo), { supported: true });
+  assert.equal(entered, true);
+  assert.equal(overlaySrc.includes('nfx-ios-native-fs'), true);
+  assert.equal(overlaySrc.includes('webkitendfullscreen'), true);
 });

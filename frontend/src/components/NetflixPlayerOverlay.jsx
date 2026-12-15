@@ -9,6 +9,8 @@ import {
   isVideoInPip,
   toggleVideoPip,
   computeTouchDistance,
+  isNativeVideoFullscreenSupported,
+  enterNativeVideoFullscreen,
 } from '../utils/netflixPlayerCore';
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
@@ -59,6 +61,7 @@ const NetflixPlayerOverlay = ({
   const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
   const [pipSupported, setPipSupported] = useState(false);
   const [isPipActive, setIsPipActive] = useState(false);
+  const [nativeVideoFsSupported, setNativeVideoFsSupported] = useState(false);
   const [videoFitMode, setVideoFitMode] = useState('contain'); // 'contain' | 'cover' (phóng tràn viền 19.5:9 iPhone 18 Pro Max)
   const [fitToastLabel, setFitToastLabel] = useState('');
 
@@ -182,6 +185,7 @@ const NetflixPlayerOverlay = ({
       setIsMuted(Boolean(el.muted));
       setPipSupported(isPipSupported(el));
       setIsPipActive(isVideoInPip(el));
+      setNativeVideoFsSupported(isNativeVideoFullscreenSupported(el));
     };
 
     const onPlayEvent = () => {
@@ -211,6 +215,7 @@ const NetflixPlayerOverlay = ({
       }
       setPipSupported(isPipSupported(el));
       setIsPipActive(isVideoInPip(el));
+      setNativeVideoFsSupported(isNativeVideoFullscreenSupported(el));
     };
     const onProgress = () => {
       if (Number.isFinite(el.duration) && el.duration > 0) {
@@ -225,6 +230,10 @@ const NetflixPlayerOverlay = ({
     };
     const onPipStateChange = () => {
       setIsPipActive(isVideoInPip(el));
+    };
+    const onWebkitEndFullscreen = () => {
+      setIsPseudoFullscreen(false);
+      setIsPlaying(!el.paused);
     };
 
     syncInitial();
@@ -241,6 +250,7 @@ const NetflixPlayerOverlay = ({
     el.addEventListener('enterpictureinpicture', onPipStateChange);
     el.addEventListener('leavepictureinpicture', onPipStateChange);
     el.addEventListener('webkitpresentationmodechanged', onPipStateChange);
+    el.addEventListener('webkitendfullscreen', onWebkitEndFullscreen);
 
     return () => {
       el.removeEventListener('play', onPlayEvent);
@@ -256,6 +266,7 @@ const NetflixPlayerOverlay = ({
       el.removeEventListener('enterpictureinpicture', onPipStateChange);
       el.removeEventListener('leavepictureinpicture', onPipStateChange);
       el.removeEventListener('webkitpresentationmodechanged', onPipStateChange);
+      el.removeEventListener('webkitendfullscreen', onWebkitEndFullscreen);
     };
   }, [videoRef, scheduleControlsAutoHide, disabled]);
 
@@ -1011,6 +1022,31 @@ const NetflixPlayerOverlay = ({
                     <rect x="3" y="5" width="18" height="14" rx="2" strokeWidth={2} />
                   </svg>
                   <span>{videoFitMode === 'cover' ? 'Tràn viền' : 'Vừa khung'}</span>
+                </button>
+              )}
+
+              {isPseudoFullscreen && nativeVideoFsSupported && (
+                <button
+                  type="button"
+                  data-testid="nfx-ios-native-fs"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const el = videoRef?.current;
+                    if (!el) return;
+                    const res = enterNativeVideoFullscreen(el);
+                    if (res.supported) {
+                      setIsPseudoFullscreen(false);
+                    } else {
+                      toast.error('Thiết bị không hỗ trợ Toàn màn hình gốc iOS');
+                    }
+                  }}
+                  className={`${
+                    controlsVisible ? 'pointer-events-auto' : 'pointer-events-none'
+                  } bg-black/70 hover:bg-black text-white text-[11px] sm:text-xs font-bold px-3 py-1.5 min-h-[36px] rounded-full border border-white/25 transition flex items-center gap-1.5 cursor-pointer`}
+                  title="Mở trình phát gốc iOS để ẩn thanh địa chỉ Chrome/Safari"
+                >
+                  <span>Ẩn thanh web</span>
                 </button>
               )}
 
