@@ -1,9 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { toast } from 'react-hot-toast';
 import {
   classifyTapZone,
   createCumulativeSeekController,
   formatMediaTime,
   computeBufferedPercent,
+  isPipSupported,
+  isVideoInPip,
+  toggleVideoPip,
+  computeTouchDistance,
 } from '../utils/netflixPlayerCore';
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
@@ -20,6 +25,7 @@ const NetflixPlayerOverlay = ({
   containerRef,
   title = '',
   subtitle = '',
+  poster = '',
   allowSpeedControl = true,
   hasNextEpisode = false,
   onNextEpisode,
@@ -51,6 +57,10 @@ const NetflixPlayerOverlay = ({
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
+  const [pipSupported, setPipSupported] = useState(false);
+  const [isPipActive, setIsPipActive] = useState(false);
+  const [videoFitMode, setVideoFitMode] = useState('contain'); // 'contain' | 'cover' (phóng tràn viền 19.5:9 iPhone 18 Pro Max)
+  const [fitToastLabel, setFitToastLabel] = useState('');
 
   const scrubBarRef = useRef(null);
   const seekControllerRef = useRef(null);
@@ -58,6 +68,9 @@ const NetflixPlayerOverlay = ({
   const unlockPillTimerRef = useRef(null);
   const pointerSessionRef = useRef(null);
   const desktopClickTimerRef = useRef(null);
+  const pinchStartDistRef = useRef(0);
+  const pinchHandledRef = useRef(false);
+  const fitToastTimerRef = useRef(null);
 
   const isPlayingRef = useRef(false);
   const isLockedRef = useRef(false);
@@ -167,6 +180,8 @@ const NetflixPlayerOverlay = ({
       if (Number.isFinite(el.currentTime)) setCurrentTime(el.currentTime);
       if (Number.isFinite(el.duration) && el.duration > 0) setDuration(el.duration);
       setIsMuted(Boolean(el.muted));
+      setPipSupported(isPipSupported(el));
+      setIsPipActive(isVideoInPip(el));
     };
 
     const onPlayEvent = () => {
@@ -194,6 +209,8 @@ const NetflixPlayerOverlay = ({
       if (Number.isFinite(el.currentTime)) {
         setCurrentTime(el.currentTime);
       }
+      setPipSupported(isPipSupported(el));
+      setIsPipActive(isVideoInPip(el));
     };
     const onProgress = () => {
       if (Number.isFinite(el.duration) && el.duration > 0) {
@@ -205,6 +222,9 @@ const NetflixPlayerOverlay = ({
     const onCanPlay = () => setIsVideoWaiting(false);
     const onVolumeChange = () => {
       setIsMuted(Boolean(el.muted));
+    };
+    const onPipStateChange = () => {
+      setIsPipActive(isVideoInPip(el));
     };
 
     syncInitial();
@@ -218,6 +238,9 @@ const NetflixPlayerOverlay = ({
     el.addEventListener('playing', onPlaying);
     el.addEventListener('canplay', onCanPlay);
     el.addEventListener('volumechange', onVolumeChange);
+    el.addEventListener('enterpictureinpicture', onPipStateChange);
+    el.addEventListener('leavepictureinpicture', onPipStateChange);
+    el.addEventListener('webkitpresentationmodechanged', onPipStateChange);
 
     return () => {
       el.removeEventListener('play', onPlayEvent);
@@ -230,8 +253,70 @@ const NetflixPlayerOverlay = ({
       el.removeEventListener('playing', onPlaying);
       el.removeEventListener('canplay', onCanPlay);
       el.removeEventListener('volumechange', onVolumeChange);
+      el.removeEventListener('enterpictureinpicture', onPipStateChange);
+      el.removeEventListener('leavepictureinpicture', onPipStateChange);
+      el.removeEventListener('webkitpresentationmodechanged', onPipStateChange);
     };
   }, [videoRef, scheduleControlsAutoHide, disabled]);
+
+  // Tích hợp Dynamic Island / Lock Screen / PiP Controls trên iOS & Android qua MediaSession API (REQ-PIP-003)
+  useEffect(() => {
+    if (disabled || typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+      return undefined;
+    }
+    const ms = navigator.mediaSession;
+    try {
+      if (typeof window !== 'undefined' && 'MediaMetadata' in window && title) {
+        ms.metadata = new window.MediaMetadata({
+          title,
+          artist: subtitle ? `${subtitle} • Sook Movie` : 'Sook Movie',
+          artwork: poster ? [{ src: poster, sizes: '512x512' }] : [],
+        });
+      }
+    } catch {
+      // ignore unsupported MediaMetadata format
+    }
+
+    const safeSetHandler = (action, handler) => {
+      try {
+        ms.setActionHandler(action, handler);
+      } catch {
+        // browser may not support specific media action
+      }
+    };
+
+    safeSetHandler('play', () => {
+      videoRef?.current?.play?.().catch(() => {});
+    });
+    safeSetHandler('pause', () => {
+      videoRef?.current?.pause?.();
+    });
+    safeSetHandler('seekbackward', (details) => {
+      const el = videoRef?.current;
+      if (!el) return;
+      const offset = Number(details?.seekOffset) || 10;
+      executeSeekTo(Math.max(0, (el.currentTime || 0) - offset));
+    });
+    safeSetHandler('seekforward', (details) => {
+      const el = videoRef?.current;
+      if (!el) return;
+      const offset = Number(details?.seekOffset) || 10;
+      const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : Infinity;
+      executeSeekTo(Math.min(dur, (el.currentTime || 0) + offset));
+    });
+    safeSetHandler(
+      'nexttrack',
+      hasNextEpisode && typeof onNextEpisode === 'function' ? () => onNextEpisode() : null
+    );
+
+    return () => {
+      safeSetHandler('play', null);
+      safeSetHandler('pause', null);
+      safeSetHandler('seekbackward', null);
+      safeSetHandler('seekforward', null);
+      safeSetHandler('nexttrack', null);
+    };
+  }, [disabled, executeSeekTo, hasNextEpisode, onNextEpisode, poster, subtitle, title, videoRef]);
 
   // Theo dõi thay đổi Native Fullscreen
   useEffect(() => {
@@ -239,6 +324,9 @@ const NetflixPlayerOverlay = ({
       const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
       const active = Boolean(fsEl && containerRef?.current && fsEl === containerRef.current);
       setIsFullscreen(active);
+      if (active) {
+        setIsPseudoFullscreen(false);
+      }
       if (!active && screen.orientation?.unlock) {
         try {
           screen.orientation.unlock();
@@ -269,6 +357,37 @@ const NetflixPlayerOverlay = ({
     }
     return undefined;
   }, [isPseudoFullscreen, onPseudoFullscreenChange]);
+
+  // Đồng bộ chế độ Vừa khung (contain) <-> Tràn viền (cover) trên màn 19.5:9 khi Fullscreen (REQ-IOS18-002)
+  const anyFullscreen = isFullscreen || isPseudoFullscreen;
+
+  const announceFitMode = useCallback((mode) => {
+    setFitToastLabel(mode === 'cover' ? 'Tràn viền màn hình' : 'Vừa khung gốc');
+    if (fitToastTimerRef.current) clearTimeout(fitToastTimerRef.current);
+    fitToastTimerRef.current = setTimeout(() => {
+      setFitToastLabel('');
+    }, 1300);
+  }, []);
+
+  const applyVideoFitMode = useCallback(
+    (nextMode) => {
+      setVideoFitMode(nextMode);
+      if (videoRef?.current) {
+        videoRef.current.style.objectFit = anyFullscreen ? nextMode : 'contain';
+      }
+      announceFitMode(nextMode);
+    },
+    [announceFitMode, anyFullscreen, videoRef]
+  );
+
+  useEffect(() => {
+    if (!videoRef?.current) return;
+    if (!anyFullscreen) {
+      videoRef.current.style.objectFit = 'contain';
+    } else {
+      videoRef.current.style.objectFit = videoFitMode;
+    }
+  }, [anyFullscreen, videoFitMode, videoRef]);
 
   const togglePlayPause = useCallback(() => {
     const el = videoRef?.current;
@@ -317,6 +436,33 @@ const NetflixPlayerOverlay = ({
     revealControls();
   };
 
+  const handleTogglePip = useCallback(
+    async (e) => {
+      if (e) e.stopPropagation();
+      const el = videoRef?.current;
+      if (!el || isLockedRef.current) return;
+      try {
+        const res = await toggleVideoPip(el);
+        if (res.reason === 'not-ready') {
+          toast('Video đang tải dữ liệu, vui lòng thử lại sau giây lát...');
+          return;
+        }
+        if (!res.supported) {
+          toast.error('Trình duyệt hiện tại không hỗ trợ Hình trong hình');
+          return;
+        }
+        setIsPipActive(Boolean(res.active));
+        if (res.active && isPseudoFullscreen) {
+          setIsPseudoFullscreen(false);
+        }
+        revealControls();
+      } catch {
+        toast.error('Không thể bật Hình trong hình lúc này');
+      }
+    },
+    [isPseudoFullscreen, revealControls, videoRef]
+  );
+
   const toggleFullscreen = useCallback(async () => {
     const container = containerRef?.current;
     if (!container) return;
@@ -340,21 +486,31 @@ const NetflixPlayerOverlay = ({
       return;
     }
 
-    // Ưu tiên Fullscreen API trên container div để giữ nguyên toàn bộ lớp cảm ứng Netflix (Android / Desktop / iPad)
+    // Ưu tiên Fullscreen API trên container div để giữ nguyên toàn bộ lớp cảm ứng Netflix (Android / Desktop / iPad).
+    // Dùng Promise.race 200ms để không bị treo vĩnh viễn trên WebView nhúng (Zalo/Messenger/Electron/Android WebView thiếu onShowCustomView).
     const reqFs = container.requestFullscreen || container.webkitRequestFullscreen;
     if (typeof reqFs === 'function') {
       try {
-        await reqFs.call(container);
-        if (screen.orientation?.lock) {
-          screen.orientation.lock('landscape').catch(() => {});
+        await Promise.race([
+          Promise.resolve(reqFs.call(container)).catch(() => {}),
+          new Promise((resolve) => setTimeout(resolve, 200)),
+        ]);
+        await new Promise((r) => setTimeout(r, 40));
+        const engaged = Boolean(
+          document.fullscreenElement || document.webkitFullscreenElement
+        );
+        if (engaged) {
+          if (screen.orientation?.lock) {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+          return;
         }
-        return;
       } catch {
-        // Fallback xuống Pseudo-Fullscreen bên dưới (iPhone iOS Safari)
+        // Fallback xuống Pseudo-Fullscreen bên dưới (iPhone iOS Safari / WebView)
       }
     }
 
-    // iPhone iOS Safari không cho requestFullscreen trên thẻ div -> dùng chế độ Tràn viền Web (REQ-PLAYER-005)
+    // iPhone iOS Safari hoặc WebView nhúng (Zalo/Messenger) chặn requestFullscreen trên div -> dùng chế độ Tràn viền Web (REQ-PLAYER-005, REQ-IOS18-002)
     setIsPseudoFullscreen(true);
   }, [containerRef, isPseudoFullscreen]);
 
@@ -439,12 +595,18 @@ const NetflixPlayerOverlay = ({
       if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
         toggleMute();
+        return;
+      }
+
+      if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        handleTogglePip();
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [disabled, isPseudoFullscreen, revealControls, toggleFullscreen, toggleMute, togglePlayPause]);
+  }, [disabled, handleTogglePip, isPseudoFullscreen, revealControls, toggleFullscreen, toggleMute, togglePlayPause]);
 
   // === XỬ LÝ CỬ CHỈ CẢM ỨNG & CHUỘT TRÊN BỀ MẶT VIDEO (REQ-PLAYER-001..004) ===
   const clearHold2x = useCallback(() => {
@@ -561,6 +723,41 @@ const NetflixPlayerOverlay = ({
     pointerSessionRef.current = null;
   };
 
+  const handleSurfaceTouchStart = (e) => {
+    if (disabled || isLockedRef.current) return;
+    if (e.touches && e.touches.length >= 2) {
+      clearHold2x();
+      if (pointerSessionRef.current) {
+        pointerSessionRef.current.movedTooFar = true;
+      }
+      seekControllerRef.current?.cancelPendingTap();
+      if (anyFullscreen && e.touches.length === 2) {
+        pinchStartDistRef.current = computeTouchDistance(e.touches[0], e.touches[1]);
+        pinchHandledRef.current = false;
+      }
+    }
+  };
+
+  const handleSurfaceTouchMove = (e) => {
+    if (!anyFullscreen || isLockedRef.current || pinchHandledRef.current) return;
+    if (e.touches && e.touches.length === 2 && pinchStartDistRef.current > 24) {
+      const currentDist = computeTouchDistance(e.touches[0], e.touches[1]);
+      const ratio = currentDist / pinchStartDistRef.current;
+      if (ratio >= 1.18 && videoFitMode !== 'cover') {
+        pinchHandledRef.current = true;
+        applyVideoFitMode('cover');
+      } else if (ratio <= 0.84 && videoFitMode !== 'contain') {
+        pinchHandledRef.current = true;
+        applyVideoFitMode('contain');
+      }
+    }
+  };
+
+  const handleSurfaceTouchEnd = () => {
+    pinchStartDistRef.current = 0;
+    pinchHandledRef.current = false;
+  };
+
   // === THANH KÉO TIẾN ĐỘ ĐỎ NETFLIX (SCRUB BAR) ===
   const computeScrubTimeFromClientX = (clientX) => {
     const bar = scrubBarRef.current;
@@ -610,6 +807,7 @@ const NetflixPlayerOverlay = ({
       if (controlsHideTimerRef.current) clearTimeout(controlsHideTimerRef.current);
       if (unlockPillTimerRef.current) clearTimeout(unlockPillTimerRef.current);
       if (desktopClickTimerRef.current) clearTimeout(desktopClickTimerRef.current);
+      if (fitToastTimerRef.current) clearTimeout(fitToastTimerRef.current);
       clearHold2x();
     };
   }, [clearHold2x]);
@@ -619,21 +817,23 @@ const NetflixPlayerOverlay = ({
   const displayedTime = isDraggingScrub ? scrubPreviewTime : currentTime;
   const progressPct =
     duration > 0 ? Math.min(100, Math.max(0, (displayedTime / duration) * 100)) : 0;
-  const anyFullscreen = isFullscreen || isPseudoFullscreen;
 
   return (
     <div
-      className={`absolute inset-0 z-20 select-none ${
+      className={`nfx-touch-guard absolute inset-0 z-20 select-none ${
         !controlsVisible && isPlaying && !isLocked ? 'cursor-none' : 'cursor-pointer'
       }`}
     >
-      {/* 1. Bề mặt cảm ứng & chuột toàn khung (REQ-PLAYER-001..004) */}
+      {/* 1. Bề mặt cảm ứng & chuột toàn khung (REQ-PLAYER-001..004, REQ-IOS18-002) */}
       <div
         data-testid="nfx-gesture-surface"
         onPointerDown={handleSurfacePointerDown}
         onPointerMove={handleSurfacePointerMove}
         onPointerUp={handleSurfacePointerUp}
         onPointerCancel={handleSurfacePointerCancel}
+        onTouchStart={handleSurfaceTouchStart}
+        onTouchMove={handleSurfaceTouchMove}
+        onTouchEnd={handleSurfaceTouchEnd}
         style={{ touchAction: 'manipulation' }}
         className="absolute inset-0 z-10"
       />
@@ -642,6 +842,35 @@ const NetflixPlayerOverlay = ({
       {isVideoWaiting && isPlaying && (
         <div className="absolute inset-0 z-20 pointer-events-none flex items-center justify-center">
           <div className="w-12 h-12 md:w-14 md:h-14 border-4 border-[#E50914] border-t-transparent rounded-full animate-spin drop-shadow-2xl" />
+        </div>
+      )}
+
+      {/* 2b. Trạng thái đang phát ở cửa sổ nổi Hình trong hình (PiP — REQ-PIP-002, z-30 không bị che bởi gradient dưới) */}
+      {isPipActive && (
+        <div
+          data-testid="nfx-pip-active-banner"
+          className="absolute inset-0 z-30 bg-black/80 pointer-events-none flex flex-col items-center justify-center pb-8 sm:pb-6 px-4 text-center"
+        >
+          <div className="pointer-events-auto flex flex-col items-center gap-2 sm:gap-3">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#E50914]/15 border border-[#E50914]/40 text-[#E50914] flex items-center justify-center">
+              <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="14" rx="2" strokeWidth={1.8} />
+                <rect x="11" y="10" width="8" height="6" rx="1" fill="currentColor" />
+              </svg>
+            </div>
+            <p className="text-white font-bold text-xs sm:text-sm md:text-base">
+              Đang phát ở chế độ Hình trong hình
+            </p>
+            <button
+              type="button"
+              data-testid="nfx-pip-restore-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={handleTogglePip}
+              className="bg-white hover:bg-neutral-200 text-[#141414] font-bold text-xs sm:text-sm px-4 py-1.5 sm:py-2 rounded-full shadow-lg transition cursor-pointer"
+            >
+              Thu về khung phát
+            </button>
+          </div>
         </div>
       )}
 
@@ -702,6 +931,16 @@ const NetflixPlayerOverlay = ({
         </div>
       )}
 
+      {/* 4b. Thông báo ngắn khi chuyển Vừa khung <-> Tràn viền trên iPhone 18 / Pro Max */}
+      {fitToastLabel && (
+        <div
+          data-testid="nfx-fit-toast"
+          className="absolute top-14 left-1/2 -translate-x-1/2 z-30 pointer-events-none bg-black/80 backdrop-blur-md text-white px-4 py-1.5 rounded-full border border-white/20 shadow-xl text-xs font-bold"
+        >
+          {fitToastLabel}
+        </div>
+      )}
+
       {/* 5. Nút Mở Khóa Màn Hình khi đang ở chế độ Screen Lock (REQ-PLAYER-004) */}
       {isLocked && showUnlockPill && (
         <div className="absolute top-5 left-1/2 -translate-x-1/2 z-30">
@@ -729,13 +968,17 @@ const NetflixPlayerOverlay = ({
             controlsVisible ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          {/* Top Gradient Header (hiện tên phim/tập rõ nét khi Fullscreen hoặc đang bật Controls) */}
-          <div className="bg-gradient-to-b from-black/80 via-black/35 to-transparent px-3 sm:px-5 pt-3 pb-6 flex items-center justify-between">
-            <div className="min-w-0 pr-3">
+          {/* Top Gradient Header (có Safe-Area né Dynamic Island khi Fullscreen — REQ-IOS18-001 & 002) */}
+          <div
+            className={`bg-gradient-to-b from-black/80 via-black/35 to-transparent pb-6 flex items-center justify-between gap-2 ${
+              anyFullscreen ? 'nfx-fs-safe-top' : 'px-3 sm:px-5 pt-3'
+            }`}
+          >
+            <div className="min-w-0 pr-2">
               {(title || subtitle) && (
                 <div className="flex items-center gap-2 flex-wrap">
                   {title && (
-                    <span className="text-white font-bold text-xs sm:text-sm md:text-base truncate max-w-[220px] sm:max-w-md drop-shadow">
+                    <span className="text-white font-bold text-xs sm:text-sm md:text-base truncate max-w-[190px] sm:max-w-md drop-shadow">
                       {title}
                     </span>
                   )}
@@ -748,21 +991,46 @@ const NetflixPlayerOverlay = ({
               )}
             </div>
 
-            {isPseudoFullscreen && (
-              <button
-                type="button"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsPseudoFullscreen(false);
-                }}
-                className={`pointer-events-auto bg-black/70 hover:bg-black text-white text-xs font-bold px-3 py-1.5 rounded-full border border-white/25 transition ${
-                  controlsVisible ? '' : 'pointer-events-none'
-                }`}
-              >
-                ✕ Thu nhỏ
-              </button>
-            )}
+            <div className="flex items-center gap-2 shrink-0">
+              {anyFullscreen && (
+                <button
+                  type="button"
+                  data-testid="nfx-fit-toggle"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    applyVideoFitMode(videoFitMode === 'contain' ? 'cover' : 'contain');
+                    revealControls();
+                  }}
+                  className={`${
+                    controlsVisible ? 'pointer-events-auto' : 'pointer-events-none'
+                  } bg-black/65 hover:bg-black text-white text-[11px] sm:text-xs font-bold px-3 py-1.5 min-h-[36px] rounded-full border border-white/25 transition flex items-center gap-1.5 cursor-pointer`}
+                  title="Chuyển tỷ lệ khung hình (Chụm/tách 2 ngón tay)"
+                >
+                  <svg className="w-3.5 h-3.5 text-[#E50914]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <rect x="3" y="5" width="18" height="14" rx="2" strokeWidth={2} />
+                  </svg>
+                  <span>{videoFitMode === 'cover' ? 'Tràn viền' : 'Vừa khung'}</span>
+                </button>
+              )}
+
+              {isPseudoFullscreen && (
+                <button
+                  type="button"
+                  data-testid="nfx-exit-pseudo-fs"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsPseudoFullscreen(false);
+                  }}
+                  className={`${
+                    controlsVisible ? 'pointer-events-auto' : 'pointer-events-none'
+                  } bg-black/70 hover:bg-black text-white text-[11px] sm:text-xs font-bold px-3 py-1.5 min-h-[36px] rounded-full border border-white/25 transition cursor-pointer`}
+                >
+                  ✕ Thu nhỏ
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Cụm 3 Nút Trung Tâm kiểu Netflix Mobile (Lùi 10s • Play/Pause • Tiến 10s) */}
@@ -818,15 +1086,17 @@ const NetflixPlayerOverlay = ({
             </button>
           </div>
 
-          {/* Bottom Netflix Control Bar */}
+          {/* Bottom Netflix Control Bar (có Safe-Area né thanh Home Indicator & Dynamic Island trên iPhone 18 / 18 Pro Max) */}
           <div
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             className={`${
               controlsVisible ? 'pointer-events-auto' : 'pointer-events-none'
-            } bg-gradient-to-t from-black/95 via-black/70 to-transparent px-3 sm:px-5 pt-6 pb-2.5 sm:pb-3.5`}
+            } bg-gradient-to-t from-black/95 via-black/70 to-transparent pt-6 ${
+              anyFullscreen ? 'nfx-fs-safe-bottom' : 'px-2.5 sm:px-5 pb-2 sm:pb-3.5'
+            }`}
           >
-            {/* Thanh Kéo Tiến Độ Đỏ Netflix (#E50914) */}
+            {/* Thanh Kéo Tiến Độ Đỏ Netflix (#E50914) — vùng chạm cao 28px dễ kéo bằng ngón cái */}
             <div
               ref={scrubBarRef}
               data-testid="nfx-scrub-bar"
@@ -838,7 +1108,7 @@ const NetflixPlayerOverlay = ({
                 if (!isDraggingScrubRef.current) setHoverTimeInfo(null);
               }}
               style={{ touchAction: 'none' }}
-              className="group/scrub relative w-full h-5 flex items-center cursor-pointer mb-1.5"
+              className="group/scrub relative w-full h-7 sm:h-6 flex items-center cursor-pointer mb-0.5 sm:mb-1.5"
             >
               {/* Tooltip Thời gian khi Hover hoặc Kéo */}
               {hoverTimeInfo && duration > 0 && (
@@ -873,15 +1143,15 @@ const NetflixPlayerOverlay = ({
               />
             </div>
 
-            {/* Hàng Nút Chức Năng Phía Dưới */}
-            <div className="flex items-center justify-between gap-2 text-white">
+            {/* Hàng Nút Chức Năng Phía Dưới — chuẩn diện tích chạm HIG & gọn gàng từ 360px -> 440px */}
+            <div className="flex items-center justify-between gap-1 sm:gap-2 text-white">
               {/* Cụm Trái: Play/Pause, ±10s (Desktop), Loa + Slider, Đồng hồ */}
-              <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
+              <div className="flex items-center gap-1 sm:gap-3 min-w-0">
                 <button
                   type="button"
                   aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
                   onClick={togglePlayPause}
-                  className="hover:text-[#E50914] transition p-1 cursor-pointer"
+                  className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center hover:text-[#E50914] transition cursor-pointer shrink-0"
                 >
                   {isPlaying ? (
                     <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="currentColor" viewBox="0 0 24 24">
@@ -897,7 +1167,7 @@ const NetflixPlayerOverlay = ({
                 <button
                   type="button"
                   onClick={(e) => handleManualStepSeek('left', e)}
-                  className="hidden sm:inline-flex items-center justify-center text-xs font-extrabold hover:text-[#E50914] transition px-1.5 py-1 cursor-pointer"
+                  className="hidden sm:inline-flex min-h-[38px] items-center justify-center text-xs font-extrabold hover:text-[#E50914] transition px-1.5 cursor-pointer"
                   title="Lùi 10 giây (←)"
                 >
                   ↺10
@@ -906,19 +1176,19 @@ const NetflixPlayerOverlay = ({
                 <button
                   type="button"
                   onClick={(e) => handleManualStepSeek('right', e)}
-                  className="hidden sm:inline-flex items-center justify-center text-xs font-extrabold hover:text-[#E50914] transition px-1.5 py-1 cursor-pointer"
+                  className="hidden sm:inline-flex min-h-[38px] items-center justify-center text-xs font-extrabold hover:text-[#E50914] transition px-1.5 cursor-pointer"
                   title="Tới 10 giây (→)"
                 >
                   10↻
                 </button>
 
                 {/* Âm lượng (tách biệt khỏi AI Ducking) */}
-                <div className="flex items-center gap-1.5 group/vol">
+                <div className="flex items-center gap-1 group/vol shrink-0">
                   <button
                     type="button"
                     aria-label={isMuted ? 'Bật tiếng' : 'Tắt tiếng'}
                     onClick={toggleMute}
-                    className="hover:text-[#E50914] transition p-1 cursor-pointer"
+                    className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center hover:text-[#E50914] transition cursor-pointer"
                   >
                     {isMuted || userVolume === 0 ? (
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -944,15 +1214,15 @@ const NetflixPlayerOverlay = ({
                 </div>
 
                 {/* Thời gian Hiện tại / Tổng */}
-                <div className="text-[11px] sm:text-xs font-semibold text-gray-200 tabular-nums whitespace-nowrap">
+                <div className="text-[11px] sm:text-xs font-semibold text-gray-200 tabular-nums whitespace-nowrap ml-0.5">
                   <span>{formatMediaTime(displayedTime)}</span>
-                  <span className="text-gray-500 mx-1">/</span>
+                  <span className="text-gray-500 mx-0.5 sm:mx-1">/</span>
                   <span className="text-gray-400">{formatMediaTime(duration)}</span>
                 </div>
               </div>
 
-              {/* Cụm Phải: Tập tiếp theo, Tốc độ phát, Khóa màn hình 🔒, Toàn màn hình */}
-              <div className="flex items-center gap-1.5 sm:gap-3">
+              {/* Cụm Phải: Tập tiếp theo, Tốc độ phát, PiP, Khóa màn hình 🔒, Toàn màn hình */}
+              <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
                 {hasNextEpisode && typeof onNextEpisode === 'function' && (
                   <button
                     type="button"
@@ -961,7 +1231,7 @@ const NetflixPlayerOverlay = ({
                       onNextEpisode();
                       revealControls();
                     }}
-                    className="bg-white/15 hover:bg-white/25 text-white text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+                    className="bg-white/15 hover:bg-white/25 text-white text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 min-h-[34px] rounded flex items-center gap-1 transition cursor-pointer whitespace-nowrap mr-0.5"
                     title="Tập tiếp theo"
                   >
                     <span>⏭</span>
@@ -975,19 +1245,19 @@ const NetflixPlayerOverlay = ({
                       type="button"
                       data-testid="nfx-speed-btn"
                       onClick={() => setShowSpeedMenu((prev) => !prev)}
-                      className="text-[11px] sm:text-xs font-bold bg-white/10 hover:bg-white/20 px-2 py-1 rounded transition cursor-pointer"
+                      className="text-[11px] sm:text-xs font-bold bg-white/10 hover:bg-white/20 px-2 min-w-[36px] min-h-[34px] rounded transition cursor-pointer flex items-center justify-center"
                       title="Tốc độ phát"
                     >
                       {playbackSpeed}x
                     </button>
                     {showSpeedMenu && (
-                      <div className="absolute bottom-full right-0 mb-2 bg-[#181818]/95 border border-white/15 rounded-lg shadow-2xl py-1 min-w-[84px] z-40">
+                      <div className="absolute bottom-full right-0 mb-2 bg-[#181818]/95 border border-white/15 rounded-lg shadow-2xl py-1 min-w-[88px] z-40">
                         {SPEED_OPTIONS.map((rate) => (
                           <button
                             key={rate}
                             type="button"
                             onClick={() => handleSelectSpeed(rate)}
-                            className={`w-full text-left px-3 py-1.5 text-xs font-bold flex items-center justify-between hover:bg-white/10 transition cursor-pointer ${
+                            className={`w-full text-left px-3 py-2 text-xs font-bold flex items-center justify-between hover:bg-white/10 transition cursor-pointer ${
                               playbackSpeed === rate ? 'text-[#E50914]' : 'text-gray-200'
                             }`}
                           >
@@ -1000,16 +1270,35 @@ const NetflixPlayerOverlay = ({
                   </div>
                 )}
 
+                {/* Nút Hình Trong Hình — Picture-in-Picture (iOS WebKit + W3C — REQ-PIP-002) */}
+                {pipSupported && (
+                  <button
+                    type="button"
+                    data-testid="nfx-pip-button"
+                    aria-label={isPipActive ? 'Thoát Hình trong hình' : 'Hình trong hình'}
+                    onClick={handleTogglePip}
+                    className={`min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center transition cursor-pointer ${
+                      isPipActive ? 'text-[#E50914]' : 'hover:text-[#E50914]'
+                    }`}
+                    title={isPipActive ? 'Thoát Hình trong hình (P)' : 'Hình trong hình (P)'}
+                  >
+                    <svg className="w-[19px] h-[19px] sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <rect x="2.5" y="4" width="19" height="15" rx="2" strokeWidth={2} />
+                      <rect x="11.5" y="10.5" width="8" height="6.5" rx="1.2" fill="currentColor" stroke="none" />
+                    </svg>
+                  </button>
+                )}
+
                 {/* Nút Khóa Cảm Ứng Màn Hình 🔒 (REQ-PLAYER-004) */}
                 <button
                   type="button"
                   data-testid="nfx-lock-button"
                   aria-label="Khóa cảm ứng màn hình"
                   onClick={handleLockScreen}
-                  className="hover:text-[#E50914] transition p-1 cursor-pointer"
+                  className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center hover:text-[#E50914] transition cursor-pointer"
                   title="Khóa cảm ứng màn hình"
                 >
-                  <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-[18px] h-[18px] sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
                   </svg>
                 </button>
@@ -1020,15 +1309,15 @@ const NetflixPlayerOverlay = ({
                   data-testid="nfx-fullscreen-button"
                   aria-label={anyFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
                   onClick={toggleFullscreen}
-                  className="hover:text-[#E50914] transition p-1 cursor-pointer"
+                  className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center hover:text-[#E50914] transition cursor-pointer"
                   title={anyFullscreen ? 'Thoát toàn màn hình (F)' : 'Toàn màn hình (F)'}
                 >
                   {anyFullscreen ? (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-[19px] h-[19px] sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 9L4 4m0 0v5m0-5h5m6 5l5-5m0 0v5m0-5h-5M9 15l-5 5m0 0v-5m0 5h5m6-5l5 5m0 0v-5m0 5h-5" />
                     </svg>
                   ) : (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-[19px] h-[19px] sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
                     </svg>
                   )}

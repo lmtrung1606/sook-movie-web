@@ -32,11 +32,11 @@ const Register = () => {
       <div className="absolute inset-0 bg-black/65"></div>
       
       {/* Logo */}
-      <Link to="/" className="absolute top-6 left-8 z-20"><img src="/logo.png" alt="SOOK Logo" className="h-10 md:h-12 object-contain hover:opacity-80 transition" /></Link>
+      <Link to="/" className="absolute top-5 left-5 sm:top-6 sm:left-8 z-20"><img src="/logo.png" alt="SOOK Logo" className="h-8 sm:h-10 md:h-12 object-contain hover:opacity-80 transition" /></Link>
       
       {/* Form */}
-      <div className="bg-black/75 backdrop-blur-sm p-16 rounded-lg w-full max-w-[450px] z-10 shadow-2xl">
-        <h1 className="text-white text-[32px] font-bold mb-7">Đăng ký</h1>
+      <div className="bg-black/75 backdrop-blur-sm px-6 py-9 sm:p-12 md:p-16 mt-12 sm:mt-0 rounded-lg w-full max-w-[450px] z-10 shadow-2xl">
+        <h1 className="text-white text-2xl sm:text-[32px] font-bold mb-6 sm:mb-7">Đăng ký</h1>
         <form onSubmit={handleRegister} className="flex flex-col gap-4">
           <input 
             type="text" 

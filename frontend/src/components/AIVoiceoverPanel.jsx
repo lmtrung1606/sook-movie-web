@@ -233,7 +233,7 @@ const AIVoiceoverPanel = ({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto self-end sm:self-center shrink-0">
           <input
             ref={fileInputRef}
             type="file"

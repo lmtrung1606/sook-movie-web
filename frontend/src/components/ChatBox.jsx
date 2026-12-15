@@ -198,15 +198,15 @@ const ChatBox = ({ roomId, initialMessages = [] }) => {
         })}
       </div>
 
-      <form onSubmit={(e) => sendMessage(e)} className="mt-2 flex gap-2 items-center relative pb-1">
+      <form onSubmit={(e) => sendMessage(e)} className="mt-2 flex gap-1.5 sm:gap-2 items-center relative pb-1">
         {showGifMenu && (
-          <div className="absolute bottom-full mb-2 left-0 w-64 bg-[#181818] border border-gray-700 rounded-xl shadow-2xl p-2 z-50">
+          <div className="absolute bottom-full mb-2 left-0 w-[min(17rem,calc(100vw-2rem))] bg-[#181818] border border-gray-700 rounded-xl shadow-2xl p-2 z-50">
             <input 
               type="text" 
               placeholder="Tìm kiếm GIF..." 
               value={gifSearch}
               onChange={(e) => setGifSearch(e.target.value)}
-              className="w-full bg-[#2a2a2a] text-white text-xs rounded-lg px-3 py-2 mb-2 outline-none focus:ring-1 focus:ring-[#c11119]"
+              className="w-full bg-[#2a2a2a] text-white text-base sm:text-xs rounded-lg px-3 py-2 mb-2 outline-none focus:ring-1 focus:ring-[#c11119]"
             />
             <div className="grid grid-cols-3 gap-1 max-h-48 overflow-y-auto scrollbar-thin">
               {gifs.map(g => {
@@ -248,7 +248,7 @@ const ChatBox = ({ roomId, initialMessages = [] }) => {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Nhập tin nhắn..."
-          className="flex-1 bg-[#2a2a2a] text-white rounded-full px-4 py-2.5 outline-none focus:ring-1 focus:ring-[#c11119] transition-all text-sm placeholder-gray-500 min-w-0"
+          className="flex-1 bg-[#2a2a2a] text-white rounded-full px-4 py-2 sm:py-2.5 outline-none focus:ring-1 focus:ring-[#c11119] transition-all text-base sm:text-sm placeholder-gray-500 min-w-0"
         />
         <button 
           type="submit" 

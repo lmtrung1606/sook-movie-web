@@ -157,7 +157,7 @@ const MovieDetail = () => {
       {/* Shared Netflix Navbar (REQ-UI-NFX-004) */}
       <Navbar />
 
-      <div className="relative w-full h-[70vh] md:h-[85vh]">
+      <div className="relative w-full min-h-[68svh] md:h-[85vh] flex flex-col justify-end pt-24 pb-8 md:pb-0">
         <div className="absolute inset-0">
           <img
             src={getMovieImageUrl(movie.poster_url || movie.thumb_url)}
@@ -169,9 +169,9 @@ const MovieDetail = () => {
           <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/80 to-transparent"></div>
         </div>
 
-        <div className="absolute bottom-12 md:bottom-1/4 left-0 right-0 px-4 md:px-0 md:left-16 md:right-auto max-w-3xl z-10 text-center md:text-left">
-          <h1 className="text-4xl md:text-7xl font-black mb-2 shadow-black drop-shadow-2xl mx-auto">{movie.name}</h1>
-          <h2 className="text-lg md:text-2xl text-gray-300 font-semibold mb-6">{movie.origin_name} ({movie.year})</h2>
+        <div className="relative md:absolute md:bottom-1/4 left-0 right-0 px-4 md:px-0 md:left-16 md:right-auto max-w-3xl z-10 text-center md:text-left">
+          <h1 className="text-2xl sm:text-4xl md:text-6xl lg:text-7xl font-black mb-2 shadow-black drop-shadow-2xl mx-auto line-clamp-3 leading-tight">{movie.name}</h1>
+          <h2 className="text-sm sm:text-lg md:text-2xl text-gray-300 font-semibold mb-4 md:mb-6">{movie.origin_name} ({movie.year})</h2>
 
           <div className="flex flex-wrap justify-center md:justify-start items-center gap-2 md:gap-4 mb-6">
             <span className="text-[#46d369] font-bold text-sm md:text-base">{movie.quality} {movie.lang}</span>
@@ -322,7 +322,7 @@ const MovieDetail = () => {
                   value={roomPassword}
                   onChange={(e) => setRoomPassword(e.target.value)}
                   placeholder="Nhập mật khẩu..."
-                  className="w-full bg-[#333] text-white px-3 md:px-4 py-2.5 md:py-3 rounded outline-none focus:ring-2 focus:ring-[#c11119] transition text-sm"
+                  className="w-full bg-[#333] text-white px-3 md:px-4 py-2.5 md:py-3 rounded outline-none focus:ring-2 focus:ring-[#c11119] transition text-base md:text-sm"
                   required
                 />
               </div>

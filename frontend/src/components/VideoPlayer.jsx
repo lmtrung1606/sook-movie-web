@@ -60,6 +60,7 @@ const VideoPlayer = ({
   remotePlaybackSync,
   title = '',
   subtitle = '',
+  poster = '',
   hasNextEpisode = false,
   onNextEpisode,
 }) => {
@@ -517,6 +518,7 @@ const VideoPlayer = ({
             containerRef={containerRef}
             title={title}
             subtitle={subtitle}
+            poster={poster}
             allowSpeedControl={false}
             hasNextEpisode={hasNextEpisode}
             onNextEpisode={onNextEpisode}

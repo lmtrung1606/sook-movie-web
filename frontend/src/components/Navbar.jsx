@@ -233,7 +233,7 @@ const Navbar = ({
 
   return (
     <nav
-      className={`fixed top-0 w-full z-50 transition-all duration-300 px-4 md:px-6 py-4 flex flex-wrap items-center justify-between ${
+      className={`fixed top-0 w-full z-50 transition-all duration-300 px-4 md:px-6 py-3.5 md:py-4 pt-safe-nav flex flex-wrap items-center justify-between ${
         isScrolled || isMobileMenuOpen
           ? 'bg-[#141414] shadow-lg'
           : 'bg-gradient-to-b from-black/85 via-black/45 to-transparent'
@@ -251,7 +251,7 @@ const Navbar = ({
         {/* Hamburger Icon for Mobile */}
         <button
           type="button"
-          className="md:hidden text-white focus:outline-none"
+          className="md:hidden min-w-[40px] min-h-[40px] flex items-center justify-center text-white focus:outline-none"
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           aria-label="Mở menu điều hướng"
         >
@@ -276,13 +276,13 @@ const Navbar = ({
       </div>
 
       <div
-        className={`w-full md:w-auto md:flex flex-col md:flex-row items-center gap-3 lg:gap-4 mt-4 md:mt-0 transition-all duration-300 ${
+        className={`w-full md:w-auto md:flex flex-col md:flex-row items-center gap-3 lg:gap-4 mt-3.5 md:mt-0 max-h-[calc(100dvh-68px)] overflow-y-auto md:max-h-none md:overflow-visible pb-3 md:pb-0 transition-all duration-300 ${
           isMobileMenuOpen ? 'flex' : 'hidden'
         }`}
       >
-        {/* Dropdown Danh mục / Thể loại / Quốc gia */}
+        {/* Dropdown Danh mục / Thể loại / Quốc gia (text-base trên mobile chống iOS auto-zoom — REQ-MOB-001) */}
         <select
-          className="w-full md:w-auto bg-black/55 text-white text-sm pl-3 pr-8 py-2 border border-white/20 rounded cursor-pointer hover:bg-black/75 hover:border-white/40 focus:outline-none focus:border-white transition appearance-none bg-no-repeat bg-[length:18px] bg-[position:right_0.75rem_center]"
+          className="w-full md:w-auto bg-black/55 text-white text-base md:text-sm pl-3 pr-8 py-2.5 md:py-2 border border-white/20 rounded cursor-pointer hover:bg-black/75 hover:border-white/40 focus:outline-none focus:border-white transition appearance-none bg-no-repeat bg-[length:18px] bg-[position:right_0.75rem_center]"
           style={{
             backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='white'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z'/%3E%3C/svg%3E")`,
           }}
@@ -403,7 +403,7 @@ const Navbar = ({
             <input
               type="text"
               placeholder="Tìm kiếm phim..."
-              className="flex-1 bg-transparent px-3 py-2 text-sm text-white focus:outline-none w-full md:w-48 placeholder-gray-400"
+              className="flex-1 bg-transparent px-3 py-2 text-base md:text-sm text-white focus:outline-none w-full md:w-48 placeholder-gray-400"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               onFocus={() => {
@@ -441,7 +441,10 @@ const Navbar = ({
                 suggestions.map((item) => (
                   <div
                     key={item._id || item.slug}
-                    onMouseDown={() => handleSelectSuggestion(item.slug)}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      handleSelectSuggestion(item.slug);
+                    }}
                     className="flex items-center gap-3 p-3 hover:bg-white/[0.08] cursor-pointer border-b border-white/[0.07] last:border-0 transition-colors"
                   >
                     <img

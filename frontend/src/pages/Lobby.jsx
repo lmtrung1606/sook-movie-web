@@ -194,7 +194,7 @@ const Lobby = () => {
                 placeholder="Nhập mã phòng hoặc tên phim..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-transparent text-white text-xs md:text-sm outline-none flex-1 min-w-0 placeholder-neutral-500 py-1.5"
+                className="bg-transparent text-white text-base sm:text-sm outline-none flex-1 min-w-0 placeholder-neutral-500 py-1.5"
               />
               {searchQuery && (
                 <button

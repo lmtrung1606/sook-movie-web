@@ -542,18 +542,30 @@ const Watch = () => {
 
   return (
     <div className="min-h-screen bg-black text-white flex flex-col">
-      {/* Top bar — Netflix watch style */}
-      <div className="bg-black/90 backdrop-blur-sm px-4 md:px-6 py-3 flex items-center justify-between border-b border-gray-900/50 z-50">
-        <div className="flex items-center gap-4">
-          <button onClick={() => navigate(-1)} className="text-gray-400 hover:text-white transition text-xl">←</button>
-          <div className="hidden sm:block">
-            <p className="text-white text-sm font-semibold truncate max-w-md">{movie?.name}</p>
+      {/* Top bar — Netflix watch style (hiển thị gọn cả tên phim trên Mobile) */}
+      <div className="bg-black/90 backdrop-blur-sm px-3.5 sm:px-4 md:px-6 py-2.5 sm:py-3 pt-safe-nav flex items-center justify-between gap-3 border-b border-gray-900/50 z-50">
+        <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+          <button
+            onClick={() => navigate(-1)}
+            aria-label="Quay lại"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center text-gray-300 hover:text-white transition text-xl shrink-0 cursor-pointer"
+          >
+            ←
+          </button>
+          <div className="min-w-0">
+            <p className="text-white text-xs sm:text-sm font-semibold truncate max-w-[190px] sm:max-w-md">
+              {movie?.name}
+            </p>
             {episodes.length > 1 && (
-              <p className="text-gray-500 text-xs">{episodes[currentEpIndex]?.name}</p>
+              <p className="text-gray-400 text-[11px] sm:text-xs truncate">
+                {episodes[currentEpIndex]?.name}
+              </p>
             )}
           </div>
         </div>
-        <Link to="/"><img src="/logo.png" alt="SOOK Logo" className="h-8 md:h-10 object-contain hover:opacity-80 transition" /></Link>
+        <Link to="/" className="shrink-0">
+          <img src="/logo.png" alt="SOOK Logo" className="h-7 sm:h-8 md:h-10 object-contain hover:opacity-80 transition" />
+        </Link>
       </div>
 
       {/* Video Player — full width with Custom Netflix Controls & Mobile Touch Gestures (REQ-PLAYER-006) */}
@@ -578,6 +590,7 @@ const Watch = () => {
           containerRef={playerContainerRef}
           title={movie?.name || ''}
           subtitle={episodes.length > 1 ? episodes[currentEpIndex]?.name || '' : ''}
+          poster={movie?.thumb_url ? getMovieImageUrl(movie.thumb_url) : ''}
           allowSpeedControl={true}
           hasNextEpisode={currentEpIndex < episodes.length - 1}
           onNextEpisode={() => handleChangeEpisode(currentEpIndex + 1)}
@@ -585,22 +598,26 @@ const Watch = () => {
           onPseudoFullscreenChange={setIsPseudoFs}
         />
 
-        {/* Next Episode Prompt */}
+        {/* Next Episode Prompt — co giãn vừa khít khung 16:9 trên Mobile (REQ-MOB-002) */}
         {showNextEpPrompt && (
-          <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center z-40">
-            <h3 className="text-2xl md:text-4xl font-bold text-white mb-4">Đang chuyển sang tập tiếp theo...</h3>
-            <p className="text-gray-400 text-lg mb-8">Tập {episodes[currentEpIndex + 1]?.name} sẽ bắt đầu sau {countdown} giây</p>
-            <div className="flex gap-4">
+          <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center z-40 px-4 py-3 text-center">
+            <h3 className="text-base sm:text-2xl md:text-4xl font-bold text-white mb-1.5 sm:mb-4">
+              Đang chuyển sang tập tiếp theo...
+            </h3>
+            <p className="text-gray-300 text-xs sm:text-lg mb-3.5 sm:mb-8">
+              Tập {episodes[currentEpIndex + 1]?.name} sẽ bắt đầu sau {countdown} giây
+            </p>
+            <div className="flex items-center gap-3 sm:gap-4">
               <button
                 onClick={() => handleChangeEpisode(currentEpIndex + 1)}
-                className="bg-white text-[#141414] px-8 py-2.5 rounded-full font-bold text-lg hover:bg-white/80 transition flex items-center gap-2"
+                className="bg-white text-[#141414] px-5 sm:px-8 py-2 sm:py-2.5 rounded-full font-bold text-sm sm:text-lg hover:bg-white/80 transition flex items-center gap-1.5 sm:gap-2 cursor-pointer"
               >
-                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
                 Phát ngay
               </button>
               <button
                 onClick={() => setShowNextEpPrompt(false)}
-                className="bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-8 py-2.5 rounded-full font-bold text-lg transition"
+                className="bg-[#6d6d6eb3] hover:bg-[#6d6d6e] text-white px-5 sm:px-8 py-2 sm:py-2.5 rounded-full font-bold text-sm sm:text-lg transition cursor-pointer"
               >
                 Hủy
               </button>

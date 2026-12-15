@@ -7,6 +7,7 @@ import ChatBox from '../components/ChatBox';
 import { AuthContext } from '../context/AuthContext';
 import { toast } from 'react-hot-toast';
 import { classifyServerAudioType, findMatchingEpisodeIndex } from '../utils/audioHelper';
+import { getMovieImageUrl } from '../utils/imageHelper';
 import { extractEpisodeNumber } from '../utils/srtParser';
 import AIVoiceoverPanel from '../components/AIVoiceoverPanel';
 import { saveLocalWatchHistoryItem } from '../utils/watchHistoryHelper';
@@ -63,6 +64,7 @@ const Room = () => {
   // Password form state
   const [needPassword, setNeedPassword] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
+  const [showMembersPopover, setShowMembersPopover] = useState(false);
 
   // Chống join 2 lần (React StrictMode gọi useEffect 2 lần)
   const hasJoined = useRef(false);
@@ -622,7 +624,7 @@ const Room = () => {
               value={passwordInput}
               onChange={(e) => setPasswordInput(e.target.value)}
               placeholder="Nhập mật khẩu phòng..."
-              className="w-full bg-[#333] text-white px-4 py-3 rounded outline-none focus:ring-2 focus:ring-[#E50914] transition mb-4"
+              className="w-full bg-[#333] text-white text-base px-4 py-3 rounded outline-none focus:ring-2 focus:ring-[#E50914] transition mb-4"
               required
               autoFocus
             />
@@ -680,24 +682,50 @@ const Room = () => {
   return (
     <div className="min-h-screen bg-[#141414] p-0 md:p-6 flex flex-col xl:flex-row gap-0 md:gap-6">
       <div className="flex-1 flex flex-col gap-4 md:gap-6">
-        <div className="flex items-center justify-between border-b border-gray-800 pb-2 md:pb-3 px-4 md:px-0 pt-4 md:pt-0">
-          <div>
-            <h2 className="text-xl md:text-3xl font-black text-white tracking-wider">
-              Phòng: <span className="text-[#E50914]">{roomId}</span>
-            </h2>
-            <p className="hidden md:block text-gray-400 text-sm mt-1">Gửi link này cho bạn bè để cùng xem nhé! 🍿</p>
+        <div className="flex items-center justify-between gap-2 border-b border-gray-800 pb-2.5 md:pb-3 px-3.5 sm:px-4 md:px-0 pt-3 md:pt-0 pt-safe-nav">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              to="/lobby"
+              aria-label="Về Sảnh chờ"
+              className="min-w-[36px] min-h-[36px] rounded-full bg-[#222] hover:bg-[#333] text-gray-300 hover:text-white flex items-center justify-center transition shrink-0"
+              title="Về Sảnh chờ"
+            >
+              ←
+            </Link>
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-xl md:text-3xl font-black text-white tracking-wider truncate">
+                Phòng: <span className="text-[#E50914]">{roomId}</span>
+              </h2>
+              <p className="hidden md:block text-gray-400 text-sm mt-0.5">
+                Gửi link này cho bạn bè để cùng xem nhé!
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2 md:gap-4">
-            {/* Eye Icon Tooltip */}
-            <div className="relative group cursor-pointer flex items-center justify-center bg-[#2b2b2b] hover:bg-[#3f3f3f] text-gray-300 hover:text-white px-2 md:px-3 py-1.5 md:py-2 rounded transition gap-1 md:gap-2">
-              <svg className="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-              <span className="text-xs md:text-sm font-bold">{usersInRoom.clients?.length || 0}</span>
+          <div className="flex items-center gap-2 md:gap-3 shrink-0">
+            {/* Eye Icon Tooltip — Hỗ trợ cả Chạm trên Mobile lẫn Hover trên Desktop (REQ-MOB-003) */}
+            <div className="relative group">
+              <button
+                type="button"
+                data-testid="room-members-toggle"
+                onClick={() => setShowMembersPopover((prev) => !prev)}
+                className="cursor-pointer flex items-center justify-center bg-[#2b2b2b] hover:bg-[#3f3f3f] text-gray-200 hover:text-white px-2.5 md:px-3 min-h-[36px] py-1.5 md:py-2 rounded transition gap-1.5 md:gap-2"
+              >
+                <svg className="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                <span className="text-xs md:text-sm font-bold">{usersInRoom.clients?.length || 0}</span>
+              </button>
 
               {/* Tooltip Content */}
-              <div className="absolute top-full right-0 mt-2 w-56 bg-[#1a1a1a] border border-gray-700 rounded-lg shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[60] overflow-hidden">
+              <div
+                data-testid="room-members-popover"
+                className={`absolute top-full right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] bg-[#1a1a1a] border border-gray-700 rounded-lg shadow-2xl transition-all duration-200 z-[60] overflow-hidden ${
+                  showMembersPopover
+                    ? 'opacity-100 visible'
+                    : 'opacity-0 invisible group-hover:opacity-100 group-hover:visible'
+                }`}
+              >
                 <div className="p-2 border-b border-gray-700 bg-[#222]">
                   <p className="text-xs text-gray-400 font-semibold text-center">Thành viên trong phòng</p>
                 </div>
@@ -753,6 +781,11 @@ const Room = () => {
             remotePlaybackSync={remotePlaybackSync}
             title={movieData?.name || movieName || ''}
             subtitle={episodes.length > 1 ? episodes[currentEpIndex]?.name || '' : ''}
+            poster={
+              movieData?.thumb_url || moviePoster
+                ? getMovieImageUrl(movieData?.thumb_url || moviePoster)
+                : ''
+            }
             hasNextEpisode={currentEpIndex < episodes.length - 1}
             onNextEpisode={() => handleChangeEpisode(currentEpIndex + 1)}
           />
@@ -841,7 +874,7 @@ const Room = () => {
         )}
       </div>
 
-      <div className="w-full xl:w-[400px] bg-black/60 rounded-none md:rounded-xl border-t md:border border-gray-800 p-3 md:p-4 h-[55vh] md:h-[600px] xl:h-[calc(100vh-48px)] flex flex-col shadow-2xl backdrop-blur-sm mt-2 md:mt-0">
+      <div className="w-full xl:w-[400px] bg-black/60 rounded-none md:rounded-xl border-t md:border border-gray-800 p-3 md:p-4 pb-safe h-[55dvh] md:h-[600px] xl:h-[calc(100vh-48px)] flex flex-col shadow-2xl backdrop-blur-sm mt-2 md:mt-0">
         <div className="flex justify-between items-center mb-4 border-b border-gray-800 pb-3">
           <h3 className="text-xl font-bold text-white tracking-wide">Trò chuyện</h3>
           <div className="flex items-center gap-2 md:gap-4">

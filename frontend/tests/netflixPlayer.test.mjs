@@ -8,6 +8,10 @@ import {
   clampSeekTime,
   formatMediaTime,
   createCumulativeSeekController,
+  isPipSupported,
+  isVideoInPip,
+  toggleVideoPip,
+  computeTouchDistance,
 } from '../src/utils/netflixPlayerCore.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -223,4 +227,114 @@ test('REQ-PLAYER-007: Room VideoPlayer mounts NetflixPlayerOverlay with allowSpe
   assert.equal(vpSrc.includes('allowSpeedControl={false}'), true);
   assert.equal(vpSrc.includes('playsInline'), true);
   assert.equal(roomSrc.includes('onNextEpisode={() => handleChangeEpisode(currentEpIndex + 1)}'), true);
+});
+
+test('REQ-PIP-001: Dual-Engine PiP supports both W3C Picture-in-Picture and Apple iOS WebKit PresentationMode', async () => {
+  // 1. W3C Chrome/Android/Desktop engine
+  const w3cDoc = {
+    pictureInPictureEnabled: true,
+    pictureInPictureElement: null,
+    async exitPictureInPicture() {
+      this.pictureInPictureElement = null;
+    },
+  };
+  const w3cVideo = {
+    readyState: 0,
+    disablePictureInPicture: false,
+    async requestPictureInPicture() {
+      w3cDoc.pictureInPictureElement = this;
+    },
+  };
+
+  assert.equal(isPipSupported(w3cVideo, w3cDoc), true);
+  // Before metadata ready (readyState === 0) -> returns not-ready safely
+  const notReadyRes = await toggleVideoPip(w3cVideo, w3cDoc);
+  assert.equal(notReadyRes.active, false);
+  assert.equal(notReadyRes.reason, 'not-ready');
+
+  w3cVideo.readyState = 2;
+  const enterW3c = await toggleVideoPip(w3cVideo, w3cDoc);
+  assert.equal(enterW3c.active, true);
+  assert.equal(enterW3c.engine, 'w3c');
+  assert.equal(isVideoInPip(w3cVideo, w3cDoc), true);
+
+  const exitW3c = await toggleVideoPip(w3cVideo, w3cDoc);
+  assert.equal(exitW3c.active, false);
+  assert.equal(isVideoInPip(w3cVideo, w3cDoc), false);
+
+  // 2. Apple iPhone Safari WebKit engine (where doc.pictureInPictureEnabled is absent/false)
+  const iosDoc = { pictureInPictureEnabled: false, pictureInPictureElement: null };
+  const iosVideo = {
+    readyState: 3,
+    webkitPresentationMode: 'inline',
+    webkitSupportsPresentationMode(mode) {
+      return mode === 'picture-in-picture';
+    },
+    webkitSetPresentationMode(mode) {
+      this.webkitPresentationMode = mode;
+    },
+  };
+
+  assert.equal(isPipSupported(iosVideo, iosDoc), true);
+  const enterIos = await toggleVideoPip(iosVideo, iosDoc);
+  assert.equal(enterIos.active, true);
+  assert.equal(enterIos.engine, 'webkit');
+  assert.equal(isVideoInPip(iosVideo, iosDoc), true);
+
+  const exitIos = await toggleVideoPip(iosVideo, iosDoc);
+  assert.equal(exitIos.active, false);
+  assert.equal(iosVideo.webkitPresentationMode, 'inline');
+  assert.equal(isVideoInPip(iosVideo, iosDoc), false);
+
+  // Pinch distance helper check
+  assert.equal(computeTouchDistance({ clientX: 0, clientY: 0 }, { clientX: 30, clientY: 40 }), 50);
+});
+
+test('REQ-PIP-002 & REQ-PIP-003: NetflixPlayerOverlay wires PiP button, active banner, webkitpresentationmodechanged, and MediaSession', () => {
+  const overlaySrc = fs.readFileSync(
+    path.join(srcDir, 'components/NetflixPlayerOverlay.jsx'),
+    'utf8'
+  );
+  assert.equal(overlaySrc.includes('nfx-pip-button'), true);
+  assert.equal(overlaySrc.includes('nfx-pip-active-banner'), true);
+  assert.equal(overlaySrc.includes('webkitpresentationmodechanged'), true);
+  assert.equal(overlaySrc.includes('navigator.mediaSession'), true);
+});
+
+test('REQ-IOS18-001..003: index.html uses viewport-fit=cover, index.css defines Dynamic Island/Home Indicator safe-areas, and player supports 19.5:9 Zoom-to-Fill', () => {
+  const htmlSrc = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(srcDir, 'index.css'), 'utf8');
+  const overlaySrc = fs.readFileSync(
+    path.join(srcDir, 'components/NetflixPlayerOverlay.jsx'),
+    'utf8'
+  );
+
+  assert.equal(htmlSrc.includes('viewport-fit=cover'), true, 'index.html must enable viewport-fit=cover');
+  assert.equal(cssSrc.includes('env(safe-area-inset-bottom'), true, 'index.css must pad safe-area-inset-bottom');
+  assert.equal(cssSrc.includes('env(safe-area-inset-left'), true, 'index.css must pad safe-area-inset-left for Dynamic Island');
+  assert.equal(cssSrc.includes('-webkit-touch-callout: none'), true, 'index.css must suppress iOS Safari long-press callout');
+  assert.equal(overlaySrc.includes('nfx-fit-toggle'), true, 'Overlay must expose 19.5:9 Vừa khung / Tràn viền toggle');
+  assert.equal(overlaySrc.includes('handleSurfaceTouchMove'), true, 'Overlay must support 2-finger pinch-to-zoom');
+});
+
+test('REQ-MOB-001..006: Mobile inputs prevent iOS auto-zoom (text-base), Room has tap-toggle members list, and WebView fullscreen fallback works', () => {
+  const chatSrc = fs.readFileSync(path.join(srcDir, 'components/ChatBox.jsx'), 'utf8');
+  const navSrc = fs.readFileSync(path.join(srcDir, 'components/Navbar.jsx'), 'utf8');
+  const roomSrc = fs.readFileSync(path.join(srcDir, 'pages/Room.jsx'), 'utf8');
+  const loginSrc = fs.readFileSync(path.join(srcDir, 'pages/Login.jsx'), 'utf8');
+  const overlaySrc = fs.readFileSync(
+    path.join(srcDir, 'components/NetflixPlayerOverlay.jsx'),
+    'utf8'
+  );
+
+  assert.equal(chatSrc.includes('text-base sm:text-sm'), true, 'ChatBox input uses 16px text-base on mobile');
+  assert.equal(navSrc.includes('text-base md:text-sm'), true, 'Navbar input/select uses 16px text-base on mobile');
+  assert.equal(navSrc.includes('max-h-[calc(100dvh-68px)] overflow-y-auto'), true, 'Navbar mobile menu scrolls cleanly in landscape');
+  assert.equal(roomSrc.includes('room-members-toggle'), true, 'Room eye icon supports touch tap toggle');
+  assert.equal(loginSrc.includes('px-6 py-9 sm:p-12 md:p-16'), true, 'Login card uses responsive mobile padding');
+  assert.equal(
+    overlaySrc.includes('const engaged = Boolean('),
+    true,
+    'Fullscreen checks document.fullscreenElement so WebViews fall back to Pseudo-Fullscreen'
+  );
 });

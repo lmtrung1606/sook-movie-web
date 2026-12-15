@@ -155,19 +155,19 @@ const Filter = () => {
       </nav>
 
       {/* Advanced Filter UI */}
-      <div className="max-w-[1400px] mx-auto px-4 md:px-6 mt-8">
-        <div className="bg-[#181818] border border-gray-800 rounded-xl p-6 mb-8 shadow-2xl">
-          <div className="flex items-center justify-between mb-6 border-b border-gray-700 pb-4 gap-2">
-             <h2 className="text-2xl md:text-3xl font-black tracking-tight text-white flex items-center gap-2 whitespace-nowrap min-w-0">
-               <svg className="w-6 h-6 text-[#E50914] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
+      <div className="max-w-[1400px] mx-auto px-4 md:px-6 mt-6 sm:mt-8 pb-safe">
+        <div className="bg-[#181818] border border-gray-800 rounded-xl p-4 sm:p-6 mb-8 shadow-2xl">
+          <div className="flex items-center justify-between mb-5 sm:mb-6 border-b border-gray-700 pb-4 gap-2">
+             <h2 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white flex items-center gap-2 whitespace-nowrap min-w-0">
+               <svg className="w-5 h-5 sm:w-6 sm:h-6 text-[#E50914] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
                <span className="truncate">Lọc phim nâng cao</span>
              </h2>
-             <button onClick={handleReset} className="text-sm font-bold text-gray-400 hover:text-white bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded transition flex-shrink-0">Đặt lại</button>
+             <button onClick={handleReset} className="text-xs sm:text-sm font-bold text-gray-300 hover:text-white bg-gray-800 hover:bg-gray-700 px-3.5 sm:px-4 py-2 rounded transition flex-shrink-0">Đặt lại</button>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5 sm:gap-4">
             <div>
               <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Ngôn Ngữ / Âm Thanh</label>
-              <select name="sort_lang" value={currentSortLang} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-sm">
+              <select name="sort_lang" value={currentSortLang} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-base sm:text-sm">
                 <option value="">Tất cả Âm Thanh</option>
                 <option value="thuyet-minh">🎙️ Thuyết Minh</option>
                 <option value="long-tieng">🔊 Lồng Tiếng</option>
@@ -176,28 +176,28 @@ const Filter = () => {
             </div>
             <div>
               <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Thể Loại</label>
-              <select name="category" value={currentCategory} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-sm">
+              <select name="category" value={currentCategory} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-base sm:text-sm">
                 <option value="">Tất cả Thể Loại</option>
                 {filteredCategories.map(c => <option key={c._id} value={c.slug}>{c.name}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Quốc Gia</label>
-              <select name="country" value={currentCountry} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-sm">
+              <select name="country" value={currentCountry} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-base sm:text-sm">
                 <option value="">Tất cả Quốc Gia</option>
                 {filteredCountries.map(c => <option key={c._id} value={c.slug}>{c.name}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Năm Phát Hành</label>
-              <select name="year" value={currentYear} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-sm">
+              <select name="year" value={currentYear} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-base sm:text-sm">
                 <option value="">Tất cả các Năm</option>
                 {years.map(y => <option key={y} value={y}>{y}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Tình Trạng</label>
-              <select name="status" value={currentStatus} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-sm">
+              <select name="status" value={currentStatus} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-base sm:text-sm">
                 <option value="">Tất cả</option>
                 <option value="ongoing">Đang tiến hành (Phim bộ)</option>
                 <option value="completed">Đã hoàn tất (Trọn bộ)</option>
@@ -206,7 +206,7 @@ const Filter = () => {
             </div>
             <div>
               <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Sắp xếp theo</label>
-              <select name="sortField" value={currentSortField} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-sm">
+              <select name="sortField" value={currentSortField} onChange={handleFilterChange} className="w-full bg-[#333] text-white p-2.5 rounded outline-none focus:ring-1 focus:ring-[#E50914] text-base sm:text-sm">
                 <option value="modified.time">Mới cập nhật</option>
                 <option value="view">Lượt xem nhiều nhất</option>
                 <option value="year">Năm sản xuất (Mới nhất)</option>

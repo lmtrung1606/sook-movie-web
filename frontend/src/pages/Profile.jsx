@@ -69,18 +69,18 @@ const Profile = () => {
         </Link>
       </nav>
 
-      <div className="max-w-5xl mx-auto px-6 md:px-12 py-10">
-        <h1 className="text-[48px] font-light mb-1">Chỉnh sửa hồ sơ</h1>
-        <p className="text-gray-500 mb-10 text-lg">Tùy chỉnh ảnh đại diện và tên hiển thị</p>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-12 py-6 sm:py-10 pb-safe">
+        <h1 className="text-2xl sm:text-4xl md:text-[48px] font-light mb-1 leading-tight">Chỉnh sửa hồ sơ</h1>
+        <p className="text-gray-500 mb-6 sm:mb-10 text-sm sm:text-lg">Tùy chỉnh ảnh đại diện và tên hiển thị</p>
         
         <form onSubmit={handleSave}>
-          <div className="flex flex-col md:flex-row gap-8 border-t border-b border-gray-700 py-8">
+          <div className="flex flex-col md:flex-row gap-6 sm:gap-8 border-t border-b border-gray-700 py-6 sm:py-8">
             {/* Current Avatar Preview */}
-            <div className="flex flex-col items-center gap-4 md:w-[200px] flex-shrink-0">
+            <div className="flex flex-col items-center gap-3 sm:gap-4 md:w-[200px] flex-shrink-0">
               <img 
                 src={selectedAvatar} 
                 alt="Avatar" 
-                className="w-[180px] h-[180px] rounded-md bg-[#333] shadow-lg"
+                className="w-32 h-32 sm:w-[180px] sm:h-[180px] rounded-md bg-[#333] shadow-lg"
               />
               <span className="text-gray-400 text-sm">Ảnh đại diện hiện tại</span>
             </div>
@@ -133,18 +133,18 @@ const Profile = () => {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex gap-3 mt-8 justify-end">
+          <div className="flex gap-3 mt-6 sm:mt-8 justify-end">
             <button 
               type="submit" 
               disabled={loading}
-              className="bg-white hover:bg-[#E50914] text-[#141414] hover:text-white font-bold py-2 px-10 rounded-[4px] transition-all duration-200 disabled:opacity-50 text-sm tracking-wide"
+              className="flex-1 sm:flex-initial bg-white hover:bg-[#E50914] text-[#141414] hover:text-white font-bold py-2.5 sm:py-2 px-6 sm:px-10 rounded-[4px] transition-all duration-200 disabled:opacity-50 text-sm tracking-wide cursor-pointer"
             >
               {loading ? 'Đang lưu...' : 'LƯU'}
             </button>
             <button 
               type="button" 
               onClick={() => navigate('/')}
-              className="bg-transparent border border-gray-500 hover:border-white text-gray-400 hover:text-white font-bold py-2 px-10 rounded-[4px] transition text-sm tracking-wide"
+              className="flex-1 sm:flex-initial bg-transparent border border-gray-500 hover:border-white text-gray-400 hover:text-white font-bold py-2.5 sm:py-2 px-6 sm:px-10 rounded-[4px] transition text-sm tracking-wide cursor-pointer"
             >
               HỦY
             </button>

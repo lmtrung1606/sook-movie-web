@@ -68,6 +68,119 @@ export const computeBufferedPercent = (buffered, currentTime = 0, duration = 0) 
 };
 
 /**
+ * Tính khoảng cách Euclid giữa 2 ngón tay phục vụ Pinch-to-Zoom màn 19.5:9 (REQ-IOS18-002)
+ */
+export const computeTouchDistance = (p1, p2) => {
+  if (!p1 || !p2) return 0;
+  const dx = (Number(p1.clientX) || 0) - (Number(p2.clientX) || 0);
+  const dy = (Number(p1.clientY) || 0) - (Number(p2.clientY) || 0);
+  return Math.hypot(dx, dy);
+};
+
+/**
+ * Kiểm tra trình duyệt có hỗ trợ Hình trong hình (PiP) qua chuẩn W3C hoặc chuẩn Apple WebKit iOS (REQ-PIP-001)
+ */
+export const isPipSupported = (
+  videoEl,
+  doc = typeof document !== 'undefined' ? document : null
+) => {
+  if (!videoEl) return false;
+  const w3cSupported = Boolean(
+    doc?.pictureInPictureEnabled &&
+      !videoEl.disablePictureInPicture &&
+      typeof videoEl.requestPictureInPicture === 'function'
+  );
+  if (w3cSupported) return true;
+
+  const webkitSupported = Boolean(
+    typeof videoEl.webkitSupportsPresentationMode === 'function' &&
+      videoEl.webkitSupportsPresentationMode('picture-in-picture') &&
+      typeof videoEl.webkitSetPresentationMode === 'function'
+  );
+  return webkitSupported;
+};
+
+/**
+ * Kiểm tra thẻ <video> có đang phát ở cửa sổ nổi Hình trong hình (PiP) không (REQ-PIP-001)
+ */
+export const isVideoInPip = (
+  videoEl,
+  doc = typeof document !== 'undefined' ? document : null
+) => {
+  if (!videoEl) return false;
+  if (doc?.pictureInPictureElement && doc.pictureInPictureElement === videoEl) {
+    return true;
+  }
+  if (videoEl.webkitPresentationMode === 'picture-in-picture') {
+    return true;
+  }
+  return false;
+};
+
+/**
+ * Bật / Tắt Hình trong hình (PiP) tự động tương thích cả iPhone Safari (WebKit) lẫn Chrome/Android/Desktop (W3C)
+ */
+export const toggleVideoPip = async (
+  videoEl,
+  doc = typeof document !== 'undefined' ? document : null
+) => {
+  if (!videoEl || !isPipSupported(videoEl, doc)) {
+    return { active: false, supported: false, reason: 'unsupported' };
+  }
+
+  if (isVideoInPip(videoEl, doc)) {
+    if (
+      doc?.pictureInPictureElement === videoEl &&
+      typeof doc.exitPictureInPicture === 'function'
+    ) {
+      await doc.exitPictureInPicture();
+    } else if (
+      videoEl.webkitPresentationMode === 'picture-in-picture' &&
+      typeof videoEl.webkitSetPresentationMode === 'function'
+    ) {
+      videoEl.webkitSetPresentationMode('inline');
+    }
+    return { active: false, supported: true };
+  }
+
+  if (typeof videoEl.readyState === 'number' && videoEl.readyState < 1) {
+    return { active: false, supported: true, reason: 'not-ready' };
+  }
+
+  if (
+    doc?.pictureInPictureEnabled &&
+    !videoEl.disablePictureInPicture &&
+    typeof videoEl.requestPictureInPicture === 'function'
+  ) {
+    try {
+      await videoEl.requestPictureInPicture();
+      return { active: true, supported: true, engine: 'w3c' };
+    } catch (w3cErr) {
+      if (
+        typeof videoEl.webkitSupportsPresentationMode === 'function' &&
+        videoEl.webkitSupportsPresentationMode('picture-in-picture') &&
+        typeof videoEl.webkitSetPresentationMode === 'function'
+      ) {
+        videoEl.webkitSetPresentationMode('picture-in-picture');
+        return { active: true, supported: true, engine: 'webkit' };
+      }
+      throw w3cErr;
+    }
+  }
+
+  if (
+    typeof videoEl.webkitSupportsPresentationMode === 'function' &&
+    videoEl.webkitSupportsPresentationMode('picture-in-picture') &&
+    typeof videoEl.webkitSetPresentationMode === 'function'
+  ) {
+    videoEl.webkitSetPresentationMode('picture-in-picture');
+    return { active: true, supported: true, engine: 'webkit' };
+  }
+
+  return { active: false, supported: false, reason: 'unsupported' };
+};
+
+/**
  * Tạo bộ điều phối Chạm đúp Tua ±10s + Cộng dồn Lũy kế (Cumulative Streak) chuẩn Netflix
  *
  * Đặc tả hành vi (REQ-PLAYER-001 & REQ-PLAYER-002):
