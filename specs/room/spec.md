@@ -64,3 +64,7 @@ Module Room chịu trách nhiệm quản lý các phiên xem chung (virtual watc
 *   **REQ-MOB-001..006 (Chuẩn Responsive Toàn Trang Mobile `360px–440px`):**
     *   Mọi ô `<input>` / `<select>` trên Mobile SHALL có cỡ chữ tối thiểu `16px` (`text-base md:text-sm` / `text-base sm:text-sm`) để ngăn iOS Safari tự động phóng to trang.
     *   Giao diện Mobile của `Watch`, `Room`, `ChatBox`, `Navbar`, `MovieDetail`, `Lobby`, `Profile`, `Filter`, `Login`, `Register` SHALL không tràn ngang (`scrollWidth <= innerWidth`), có nút quay về trang chủ trên header Phòng xem chung, hộp gợi ý chuyển tập nằm gọn trong khung `16:9`, và menu Mobile cuộn mượt khi xoay ngang.
+*   **REQ-EP-001..004 (Phân cụm & Tìm nhanh Danh sách Tập phim Dài tập):**
+    *   Cả trang Xem lẻ (`/watch/:slug`) và Phòng xem chung (`/room/:roomId`) SHALL dùng chung `EpisodeSelector` dạng lưới responsive (thay thế hàng vuốt ngang dài trên Mobile ở `Room.jsx`).
+    *   Khi phim có `> 50` tập, danh sách SHALL tự động phân thành các cụm `50` tập (`1–50`, `51–100`, ...) và tự mở đúng cụm chứa tập đang phát (`currentEpIndex`).
+    *   Khi phim có `> 24` tập, SHALL hiển thị ô tìm nhanh tập (`text-base md:text-sm` chống auto-zoom iOS) lọc toàn bộ danh sách và nút đảo chiều `Cũ nhất` ↔ `Mới nhất`.

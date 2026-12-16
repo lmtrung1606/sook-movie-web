@@ -3,6 +3,7 @@ import { useParams, useSearchParams, Navigate, useLocation, Link, useNavigate } 
 import axios from 'axios';
 import socket from '../services/socket';
 import VideoPlayer from '../components/VideoPlayer';
+import EpisodeSelector from '../components/EpisodeSelector';
 import ChatBox from '../components/ChatBox';
 import { AuthContext } from '../context/AuthContext';
 import { toast } from 'react-hot-toast';
@@ -774,27 +775,13 @@ const Room = () => {
         )}
 
         {/* Bảng Chọn Tập Phim */}
-        {episodes.length > 1 && (
-          <div className="bg-black/50 rounded-none md:rounded-xl border-y md:border border-gray-800 p-3 md:p-5 shadow-2xl mx-0 md:mx-0">
-            <h3 className="text-sm md:text-xl font-bold text-white mb-2 md:mb-4 flex items-center gap-2 px-4 md:px-0">
-              <span className="w-1 h-4 md:h-6 bg-[#E50914] rounded-full"></span> Chọn Tập Phim
-            </h3>
-            <div className="flex overflow-x-auto gap-2 pb-2 scrollbar-hide snap-x px-4 md:px-0 md:grid md:grid-cols-8 lg:grid-cols-10 md:overflow-visible md:pb-0">
-              {episodes.map((ep, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleChangeEpisode(idx)}
-                  className={`flex-none snap-start py-1.5 px-3 md:py-2 md:px-1 rounded font-bold text-xs md:text-sm transition-all duration-300 ${currentEpIndex === idx
-                    ? 'bg-[#E50914] text-white shadow-lg shadow-red-900/50 md:scale-105'
-                    : 'bg-gray-800 text-gray-400 hover:bg-gray-600 hover:text-white'
-                    }`}
-                >
-                  {ep.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        <EpisodeSelector
+          episodes={episodes}
+          currentEpIndex={currentEpIndex}
+          onSelectEpisode={handleChangeEpisode}
+          title="Chọn Tập Phim"
+          variant="room"
+        />
       </div>
 
       <div className="w-full xl:w-[400px] bg-black/60 rounded-none md:rounded-xl border-t md:border border-gray-800 p-3 md:p-4 pb-safe h-[55dvh] md:h-[600px] xl:h-[calc(100vh-48px)] flex flex-col shadow-2xl backdrop-blur-sm mt-2 md:mt-0">

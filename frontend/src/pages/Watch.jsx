@@ -14,6 +14,7 @@ import {
 } from '../utils/audioHelper';
 import { sanitizeMovieHtml } from '../utils/sanitizeHtml';
 import NetflixPlayerOverlay from '../components/NetflixPlayerOverlay';
+import EpisodeSelector from '../components/EpisodeSelector';
 import { fetchBlacklistWithCache } from '../utils/blacklistHelper';
 
 window.Hls = Hls;
@@ -778,25 +779,13 @@ const Watch = () => {
         )}
 
         {/* Episode selector */}
-        {episodes.length > 1 && (
-          <div className="border-t border-gray-800 pt-6">
-            <h3 className="text-white font-semibold mb-4">Danh sách tập</h3>
-            <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
-              {episodes.map((ep, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleChangeEpisode(idx)}
-                  className={`py-2 px-1 rounded text-sm font-semibold transition-all ${currentEpIndex === idx
-                      ? 'bg-[#E50914] text-white'
-                      : 'bg-[#1a1a1a] text-gray-400 hover:bg-[#333] hover:text-white'
-                    }`}
-                >
-                  {ep.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        <EpisodeSelector
+          episodes={episodes}
+          currentEpIndex={currentEpIndex}
+          onSelectEpisode={handleChangeEpisode}
+          title="Danh sách tập"
+          variant="watch"
+        />
       </div>
     </div>
   );
