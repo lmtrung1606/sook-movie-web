@@ -242,9 +242,10 @@ export const SEASONAL_THEME_META = {
     pillClass:
       'bg-gradient-to-r from-[#0F291E]/92 via-[#1A1418]/92 to-[#331016]/92 border-amber-200/45 text-amber-200 shadow-[0_8px_30px_rgba(229,9,20,0.32)]',
     showcaseClass:
-      'bg-gradient-to-br from-[#0D231A] via-[#151821] to-[#261116] border-emerald-400/25 shadow-[0_14px_40px_rgba(0,0,0,0.55)]',
+      'bg-[#F4F7FB] border-white/90 shadow-[0_18px_48px_rgba(224,242,254,0.18)]',
     showcaseBadgeClass:
-      'bg-emerald-500/15 border-emerald-400/35 text-emerald-200',
+      'bg-[#E50914] border-[#E50914] text-white shadow-sm',
+    showcaseIsLight: true,
     accentHex: '#7DD3FC',
     apiSearchQueries: [
       'home alone',

@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { getMovieImageUrl } from '../utils/imageHelper';
 import { getAudioBadgeInfo } from '../utils/audioHelper';
 
-const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
+const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem, lightSurface = false }) => {
   const scrollRef = useRef(null);
   const navigate = useNavigate();
   const { user, toggleFavorite } = useContext(AuthContext);
@@ -72,13 +72,21 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
 
   return (
     <div className="mb-6 md:mb-8 relative group select-none">
-      <h3 className="text-lg sm:text-xl md:text-2xl font-bold mb-2 md:mb-3 px-4 md:px-6 text-gray-100 relative z-10">{title}</h3>
+      <h3
+        className={`text-lg sm:text-xl md:text-2xl font-bold mb-2 md:mb-3 px-4 md:px-6 relative z-10 ${
+          lightSurface ? 'text-slate-900' : 'text-gray-100'
+        }`}
+      >
+        {title}
+      </h3>
       
       <div className="relative">
         {/* Left Scroll Button */}
         <button 
           onClick={() => scroll('left')}
-          className="absolute left-0 top-0 bottom-4 z-40 w-10 md:w-12 text-white hover:text-[#E50914] opacity-0 group-hover:opacity-100 transition-all duration-300 hidden md:flex items-center justify-center cursor-pointer"
+          className={`absolute left-0 top-0 bottom-4 z-40 w-10 md:w-12 opacity-0 group-hover:opacity-100 transition-all duration-300 hidden md:flex items-center justify-center cursor-pointer ${
+            lightSurface ? 'text-slate-800 hover:text-[#E50914]' : 'text-white hover:text-[#E50914]'
+          }`}
         >
           <svg className="w-10 h-10 transition-transform hover:scale-125 drop-shadow-2xl" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
@@ -108,7 +116,13 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
                 }}
               >
                 {/* Normal Card View */}
-                <div className="aspect-[2/3] w-full bg-gray-800 relative rounded-xl overflow-hidden shadow-md group-hover/item:shadow-2xl transition-shadow">
+                <div
+                  className={`aspect-[2/3] w-full relative rounded-xl overflow-hidden transition-shadow ${
+                    lightSurface
+                      ? 'bg-slate-200 shadow-md ring-1 ring-black/10 group-hover/item:shadow-xl'
+                      : 'bg-gray-800 shadow-md group-hover/item:shadow-2xl'
+                  }`}
+                >
                   {onRemoveItem && (
                     <button
                       onClick={(e) => {
@@ -160,11 +174,19 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
                 <div className="mt-2.5 flex flex-col px-0.5 min-w-0">
                   <span 
                     title={movie.name}
-                    className="font-bold text-sm sm:text-base text-white truncate block leading-snug group-hover/item:text-[#ffcc4d] transition-colors"
+                    className={`font-bold text-sm sm:text-base truncate block leading-snug transition-colors ${
+                      lightSurface
+                        ? 'text-slate-900 group-hover/item:text-[#E50914]'
+                        : 'text-white group-hover/item:text-[#ffcc4d]'
+                    }`}
                   >
                     {movie.name}
                   </span>
-                  <span className="text-xs sm:text-sm text-gray-400 truncate block mt-0.5 font-normal">
+                  <span
+                    className={`text-xs sm:text-sm truncate block mt-0.5 font-normal ${
+                      lightSurface ? 'text-slate-500' : 'text-gray-400'
+                    }`}
+                  >
                     {movie.origin_name || movie.year || ''}
                   </span>
                 </div>
@@ -178,7 +200,9 @@ const MovieCarousel = ({ title, movies, isContinueWatching, onRemoveItem }) => {
         {/* Right Scroll Button */}
         <button 
           onClick={() => scroll('right')}
-          className="absolute right-0 top-0 bottom-6 z-40 w-10 md:w-12 text-white hover:text-[#E50914] opacity-0 group-hover:opacity-100 transition-all duration-300 hidden md:flex items-center justify-center cursor-pointer"
+          className={`absolute right-0 top-0 bottom-6 z-40 w-10 md:w-12 opacity-0 group-hover:opacity-100 transition-all duration-300 hidden md:flex items-center justify-center cursor-pointer ${
+            lightSurface ? 'text-slate-800 hover:text-[#E50914]' : 'text-white hover:text-[#E50914]'
+          }`}
         >
           <svg className="w-10 h-10 transition-transform hover:scale-125 drop-shadow-2xl" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
