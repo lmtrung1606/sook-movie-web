@@ -4,10 +4,10 @@
 export function SookSeasonalWordmark({ theme = 'none', size = 'md', className = '' }) {
   const sizeStyles =
     size === 'sm'
-      ? 'text-xl sm:text-2xl tracking-wider'
+      ? 'text-2xl sm:text-[26px] md:text-3xl tracking-wider'
       : size === 'lg'
         ? 'text-3xl sm:text-4xl tracking-wider'
-        : 'text-2xl sm:text-3xl tracking-wider';
+        : 'text-[28px] sm:text-3xl md:text-[34px] tracking-wider';
 
   const hasLeftHat = theme === 'christmas';
 

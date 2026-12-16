@@ -284,12 +284,12 @@ const Navbar = ({
         {/* Hamburger Icon for Mobile */}
         <button
           type="button"
-          className="md:hidden min-w-[40px] min-h-[40px] flex items-center justify-center text-white focus:outline-none"
+          className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center text-white focus:outline-none"
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           aria-label="Mở menu điều hướng"
         >
           <svg
-            className="w-8 h-8"
+            className="w-9 h-9 sm:w-10 sm:h-10"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -297,7 +297,7 @@ const Navbar = ({
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
-              strokeWidth={2}
+              strokeWidth={2.2}
               d={
                 isMobileMenuOpen
                   ? 'M6 18L18 6M6 6l12 12'

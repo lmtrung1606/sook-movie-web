@@ -145,8 +145,8 @@ const Filter = () => {
           <Link to="/" className="font-black text-[#E50914] tracking-wider cursor-pointer hover:opacity-80 transition flex items-center">
             <SookSeasonalWordmark theme={effectiveTheme} />
           </Link>
-          <button className="md:hidden text-white" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={isMobileMenuOpen ? "M6 18L18 6M6 6l12 12" : "M4 6h16M4 12h16M4 18h16"} /></svg>
+          <button className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center text-white" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
+            <svg className="w-9 h-9 sm:w-10 sm:h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d={isMobileMenuOpen ? "M6 18L18 6M6 6l12 12" : "M4 6h16M4 12h16M4 18h16"} /></svg>
           </button>
         </div>
         <div className={`w-full md:w-auto md:flex items-center gap-4 mt-4 md:mt-0 ${isMobileMenuOpen ? 'block' : 'hidden'}`}>
