@@ -37,7 +37,7 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
 *   **`leave-lobby`**: Hủy đăng ký nhận thông báo Sảnh chờ khi rời trang `/lobby`.
 *   **`join-room`** (Payload, Callback): Request tạo hoặc tham gia phòng *(Bắt buộc handshake có cookie `token` JWT hợp lệ HOẶC vé ngắn hạn `socket.handshake.auth.ticket` từ `GET /api/auth/socket-ticket`; server gắn cứng `username` từ JWT để chống mạo danh)*.
     *   *Payload:* `{ roomId, password, displayName, avatarUrl, movieName, movieSlug, moviePoster, movieCategories, movieCountry, isPrivate, roomPassword }`
-    *   *Callback:* `{ success: boolean, isHost?: boolean, message: string, currentEpIndex?: number, currentServerIndex?: number, currentTime?: number, isPlaying?: boolean, movie?: { slug: string, name: string, poster: string, categories: string[], country: string[] }, chatHistory?: Array<object>, needPassword?: boolean }`
+    *   *Callback:* `{ success: boolean, isHost?: boolean, message: string, currentEpIndex?: number, currentServerIndex?: number, currentTime?: number, isPlaying?: boolean, aiDubbing?: { enabled: boolean, offset: number } | null, movie?: { slug: string, name: string, poster: string, categories: string[], country: string[] }, chatHistory?: Array<object>, needPassword?: boolean }`
 *   **`sync-playback-state`** (Payload): Host gửi mốc thời gian và trạng thái phát chính xác từ thẻ `<video>` cho thành viên vừa vào phòng.
     *   *Payload:* `{ targetSocketId: string, currentTime: number, isPlaying: boolean }`
 *   **`join-solo-watch`** (Payload): Báo cáo đang xem một mình.
@@ -52,6 +52,8 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
     *   *Payload:* `epIndex` (Number)
 *   **`change-server`** (Payload): Đổi server nguồn âm thanh (`Vietsub` / `Thuyết Minh` / `Lồng Tiếng`).
     *   *Payload:* `{ serverIndex: number, epIndex: number, currentTime: number }` (giữ nguyên tập và mốc thời gian đang phát; vẫn tương thích ngược nếu gửi `serverIndex` kiểu `Number`).
+*   **`sync-ai-dubbing`** (Payload): Đồng bộ bật/tắt và độ lệch nhịp thoại của AI Thuyết Minh trong phòng.
+    *   *Payload:* `{ enabled: boolean, offset: number }`
 *   **`buffering`**: Thông báo mình đang bị xoay (load) video.
 *   **`buffering-complete`**: Thông báo đã load video xong.
 *   **`chat-message`** (Payload): Gửi tin nhắn chat.
@@ -82,6 +84,8 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
     *   *Payload:* `epIndex` (Number)
 *   **`change-server`**: Lệnh đổi server nguồn âm thanh.
     *   *Payload:* `{ serverIndex: number, epIndex: number, currentTime: number } | number`
+*   **`sync-ai-dubbing`**: Lệnh đồng bộ trạng thái AI Thuyết Minh.
+    *   *Payload:* `{ enabled: boolean, offset: number, updatedBy: string }`
 *   **`partner-buffering`**: Một người khác đang bị load video.
 *   **`partner-buffering-complete`**: Người đó đã load xong.
 *   **`sync-playback-state`**: Lệnh chốt mốc thời gian & trạng thái phát chuẩn xác gửi tới thành viên vừa tham gia.

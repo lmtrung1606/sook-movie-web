@@ -334,6 +334,7 @@ export default (io) => {
             createdAt: new Date(),
             currentEpIndex: 0,
             currentServerIndex: 0,
+            aiDubbing: null,
             playbackState: {
               currentTime: 0,
               isPlaying: false,
@@ -358,6 +359,7 @@ export default (io) => {
               currentServerIndex: 0,
               currentTime: 0,
               isPlaying: false,
+              aiDubbing: null,
               movie: getRoomMoviePayload(activeRooms[roomId]),
               chatHistory: [],
             });
@@ -419,6 +421,7 @@ export default (io) => {
               currentServerIndex: room.currentServerIndex || 0,
               currentTime: effectivePlayback.currentTime,
               isPlaying: effectivePlayback.isPlaying,
+              aiDubbing: room.aiDubbing || null,
               movie: roomMovie,
               chatHistory: roomChatHistory,
             });
@@ -437,6 +440,7 @@ export default (io) => {
             currentServerIndex: room.currentServerIndex || 0,
             currentTime: effectivePlayback.currentTime,
             isPlaying: effectivePlayback.isPlaying,
+            aiDubbing: room.aiDubbing || null,
             movie: roomMovie,
             chatHistory: roomChatHistory,
           });
@@ -629,6 +633,23 @@ export default (io) => {
         };
       }
       socket.to(socket.roomId).emit('change-server', payload);
+    });
+
+    // === SYNC AI DUBBING (REQ-DUB-009, REQ-DUB-010: Đồng bộ cài đặt AI Thuyết Minh trong phòng) ===
+    socket.on('sync-ai-dubbing', (dubState) => {
+      if (!socket.roomId || !dubState || typeof dubState !== 'object') return;
+      if (!allowSocketAction(socket.id, 'dub-sync', 10, 1000)) return;
+      if (activeRooms[socket.roomId]) {
+        activeRooms[socket.roomId].aiDubbing = {
+          enabled: Boolean(dubState.enabled),
+          offset: Number(dubState.offset) || 0,
+        };
+      }
+      socket.to(socket.roomId).emit('sync-ai-dubbing', {
+        enabled: Boolean(dubState.enabled),
+        offset: Number(dubState.offset) || 0,
+        updatedBy: socket.displayName || 'Thành viên',
+      });
     });
 
     // === BUFFERING ===

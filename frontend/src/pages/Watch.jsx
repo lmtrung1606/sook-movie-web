@@ -9,10 +9,13 @@ import { saveOmdbRatingToCache } from '../utils/ratingHelper';
 import { getMovieImageUrl } from '../utils/imageHelper';
 import {
   PREFERRED_AUDIO_STORAGE_KEY,
+  classifyServerAudioType,
   findPreferredServerIndex,
   findMatchingEpisodeIndex,
 } from '../utils/audioHelper';
+import { extractEpisodeNumber } from '../utils/srtParser';
 import { sanitizeMovieHtml } from '../utils/sanitizeHtml';
+import AIVoiceoverPanel from '../components/AIVoiceoverPanel';
 import NetflixPlayerOverlay from '../components/NetflixPlayerOverlay';
 import { fetchBlacklistWithCache } from '../utils/blacklistHelper';
 
@@ -526,6 +529,17 @@ const Watch = () => {
     );
   }
 
+  const resolvedImdbId =
+    (movie?.imdb?.id && /^tt\d+$/i.test(movie.imdb.id) ? movie.imdb.id : '') ||
+    (omdbData?.imdbID && /^tt\d+$/i.test(omdbData.imdbID) ? omdbData.imdbID : '');
+  const isSeriesMovie =
+    movie?.type === 'series' || movie?.tmdb?.type === 'tv' || episodes.length > 1;
+  const resolvedSeason = Number(movie?.tmdb?.season) || 1;
+  const resolvedEpisodeNum = extractEpisodeNumber(episodes[currentEpIndex], currentEpIndex);
+  const currentAudioType = classifyServerAudioType(servers[currentServerIndex]?.server_name);
+  const isNativeDubActive =
+    currentAudioType === 'thuyet-minh' || currentAudioType === 'long-tieng';
+
   return (
     <div className="min-h-screen bg-black text-white flex flex-col">
       {/* Top bar — Netflix watch style (hiển thị gọn cả tên phim trên Mobile) */}
@@ -670,6 +684,17 @@ const Watch = () => {
             </div>
           </div>
         )}
+
+        {/* AI Thuyết Minh Tự Động (Beta) (REQ-DUB-007..010) */}
+        <AIVoiceoverPanel
+          videoRef={videoRef}
+          imdbId={resolvedImdbId}
+          movieQuality={movie?.quality || 'FHD'}
+          isSeries={isSeriesMovie}
+          seasonNumber={resolvedSeason}
+          episodeNumber={resolvedEpisodeNum}
+          isNativeDubActive={isNativeDubActive}
+        />
 
         {/* Nguồn Phát & Ưu Tiên Âm Thanh — Chuẩn Netflix Obsidian (REQ-DUB-004, REQ-DUB-006, REQ-UI-NFX-003) */}
         {servers.length >= 1 && (

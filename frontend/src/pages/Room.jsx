@@ -6,8 +6,10 @@ import VideoPlayer from '../components/VideoPlayer';
 import ChatBox from '../components/ChatBox';
 import { AuthContext } from '../context/AuthContext';
 import { toast } from 'react-hot-toast';
-import { findMatchingEpisodeIndex } from '../utils/audioHelper';
+import { classifyServerAudioType, findMatchingEpisodeIndex } from '../utils/audioHelper';
 import { getMovieImageUrl } from '../utils/imageHelper';
+import { extractEpisodeNumber } from '../utils/srtParser';
+import AIVoiceoverPanel from '../components/AIVoiceoverPanel';
 import { saveLocalWatchHistoryItem } from '../utils/watchHistoryHelper';
 
 const Room = () => {
@@ -28,6 +30,8 @@ const Room = () => {
   const [resolvedSlug, setResolvedSlug] = useState(slug);
   const [videoUrl, setVideoUrl] = useState('');
   const [movieData, setMovieData] = useState(null);
+  const [omdbImdbId, setOmdbImdbId] = useState('');
+  const [remoteDubSyncEvent, setRemoteDubSyncEvent] = useState(null);
   const [remotePlaybackSync, setRemotePlaybackSync] = useState(null);
   const [initialChatMessages, setInitialChatMessages] = useState([]);
   const [servers, setServers] = useState([]);
@@ -118,6 +122,14 @@ const Room = () => {
 
       if (Array.isArray(response.chatHistory)) {
         setInitialChatMessages(response.chatHistory);
+      }
+
+      if (response.aiDubbing) {
+        setRemoteDubSyncEvent({
+          enabled: Boolean(response.aiDubbing.enabled),
+          offset: Number(response.aiDubbing.offset) || 0,
+          seq: Date.now(),
+        });
       }
 
       const effectiveSlug = slug || response.movie?.slug || '';
@@ -292,6 +304,25 @@ const Room = () => {
     };
     socket.on('change-server', onChangeServer);
 
+    const onSyncAiDubbing = (dubState) => {
+      if (!dubState || typeof dubState !== 'object') return;
+      const offsetVal = Number(dubState.offset) || 0;
+      setRemoteDubSyncEvent({
+        enabled: Boolean(dubState.enabled),
+        offset: offsetVal,
+        seq: Date.now(),
+      });
+      if (dubState.updatedBy) {
+        toast(
+          `${dubState.updatedBy} đã ${dubState.enabled ? 'bật' : 'tắt'} AI Thuyết Minh (${
+            offsetVal > 0 ? `+${offsetVal.toFixed(1)}` : offsetVal.toFixed(1)
+          }s)`,
+          { id: 'ai-dub-sync-toast', duration: 2500, style: netflixStyle }
+        );
+      }
+    };
+    socket.on('sync-ai-dubbing', onSyncAiDubbing);
+
     // Xử lý khi Admin force close phòng
     const onRoomClosed = (data) => {
       toast(data.message || 'Phòng đã bị đóng', { duration: 4000, style: netflixStyle });
@@ -314,6 +345,7 @@ const Room = () => {
       socket.off('sync-playback-state', onSyncPlaybackState);
       socket.off('change-episode', onChangeEpisode);
       socket.off('change-server', onChangeServer);
+      socket.off('sync-ai-dubbing', onSyncAiDubbing);
       socket.off('room-closed', onRoomClosed);
       socket.off('notification', onNotification);
       socket.off('host-changed', onHostChanged);
@@ -379,6 +411,25 @@ const Room = () => {
       cancelled = true;
     };
   }, [resolvedSlug]);
+
+  // Tra cứu IMDb ID dự phòng từ OMDB nếu KKPhim chưa gắn sẵn imdb.id
+  useEffect(() => {
+    if (!movieData) return;
+    if (movieData.imdb?.id && /^tt\d+$/i.test(movieData.imdb.id)) {
+      setOmdbImdbId(movieData.imdb.id);
+      return;
+    }
+    const query = movieData.origin_name || movieData.name;
+    if (!query) return;
+    axios
+      .get(`https://www.omdbapi.com/?apikey=b6003d8a&t=${encodeURIComponent(query)}`)
+      .then((res) => {
+        if (res.data?.Response === 'True' && /^tt\d+$/i.test(res.data.imdbID || '')) {
+          setOmdbImdbId(res.data.imdbID);
+        }
+      })
+      .catch(() => {});
+  }, [movieData]);
 
   // Update videoUrl when episodes or currentEpIndex changes
   useEffect(() => {
@@ -737,6 +788,32 @@ const Room = () => {
             }
             hasNextEpisode={currentEpIndex < episodes.length - 1}
             onNextEpisode={() => handleChangeEpisode(currentEpIndex + 1)}
+          />
+        </div>
+
+        {/* AI Thuyết Minh Tự Động (Beta) đồng bộ phòng xem chung (REQ-DUB-007..010) */}
+        <div className="px-4 md:px-0">
+          <AIVoiceoverPanel
+            videoRef={roomVideoRef}
+            imdbId={
+              (movieData?.imdb?.id && /^tt\d+$/i.test(movieData.imdb.id)
+                ? movieData.imdb.id
+                : '') || omdbImdbId
+            }
+            movieQuality={movieData?.quality || 'FHD'}
+            isSeries={
+              movieData?.type === 'series' ||
+              movieData?.tmdb?.type === 'tv' ||
+              episodes.length > 1
+            }
+            seasonNumber={Number(movieData?.tmdb?.season) || 1}
+            episodeNumber={extractEpisodeNumber(episodes[currentEpIndex], currentEpIndex)}
+            isNativeDubActive={
+              classifyServerAudioType(servers[currentServerIndex]?.server_name) === 'thuyet-minh' ||
+              classifyServerAudioType(servers[currentServerIndex]?.server_name) === 'long-tieng'
+            }
+            onSyncBroadcast={(dubState) => socket.emit('sync-ai-dubbing', dubState)}
+            remoteSyncEvent={remoteDubSyncEvent}
           />
         </div>
 
