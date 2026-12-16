@@ -56,4 +56,24 @@ describe('Shared Netflix Navbar Routing & Filter Helpers (REQ-UI-NFX-004)', () =
     assert.ok(lobbySrc.includes("socket.on('lobby-updated'"), 'Must preserve realtime lobby-updated handler');
     assert.ok(lobbySrc.includes('handleClearSearch'), 'Must support 1-click search filter reset');
   });
+
+  it('[REQ-UI-NFX-004 & REQ-MOB-001] Navbar search auto-suggest flows in-drawer on mobile (relative md:absolute) without overflow clipping or premature onPointerDown navigation', () => {
+    const navSrc = fs.readFileSync(
+      path.join(__dirname, '../src/components/Navbar.jsx'),
+      'utf8'
+    );
+    assert.ok(
+      navSrc.includes('relative md:absolute md:top-full'),
+      'Mobile suggestions must stay in normal flow inside mobile drawer and float absolute on md+'
+    );
+    assert.ok(
+      navSrc.includes('searchContainerRef'),
+      'Must dismiss suggestions via outside-click ref instead of premature 200ms onBlur'
+    );
+    assert.equal(
+      navSrc.includes('onPointerDown={(e) => {'),
+      false,
+      'Must use standard onClick on suggestion items so mobile touch scrolling does not accidentally navigate'
+    );
+  });
 });

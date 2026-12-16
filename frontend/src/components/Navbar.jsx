@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useContext, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useContext, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
@@ -75,6 +75,28 @@ const Navbar = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const searchContainerRef = useRef(null);
+
+  // Đóng danh sách gợi ý khi chạm/click ra ngoài vùng tìm kiếm hoặc nhấn phím Escape (hỗ trợ vuốt cuộn mượt trên Mobile)
+  useEffect(() => {
+    if (!showSuggestions) return undefined;
+    const handleOutsidePointer = (e) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
+        setShowSuggestions(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setShowSuggestions(false);
+    };
+    document.addEventListener('mousedown', handleOutsidePointer);
+    document.addEventListener('touchstart', handleOutsidePointer, { passive: true });
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsidePointer);
+      document.removeEventListener('touchstart', handleOutsidePointer);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showSuggestions]);
 
   // Tải Blacklist nếu trang cha chưa truyền xuống (tái sử dụng cache 5 phút theo userId — REQ-OPT-007)
   useEffect(() => {
@@ -406,25 +428,40 @@ const Navbar = ({
         </Link>
 
         {/* Ô Tìm kiếm phim + Auto-Suggest */}
-        <div className="relative w-full md:w-auto">
+        <div ref={searchContainerRef} className="relative w-full md:w-auto">
           <form
             onSubmit={handleSearchSubmit}
-            className="flex bg-black/55 border border-white/20 rounded overflow-hidden hover:border-white/50 transition focus-within:border-white"
+            className="flex items-center bg-black/55 border border-white/20 rounded overflow-hidden hover:border-white/50 transition focus-within:border-white"
           >
             <input
               type="text"
               placeholder="Tìm kiếm phim..."
-              className="flex-1 bg-transparent px-3 py-2 text-base md:text-sm text-white focus:outline-none w-full md:w-48 placeholder-gray-400"
+              className="flex-1 bg-transparent px-3 py-2 text-base md:text-sm text-white focus:outline-none w-full md:w-48 placeholder-gray-400 min-w-0"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               onFocus={() => {
-                if (suggestions.length > 0) setShowSuggestions(true);
+                if (suggestions.length > 0 || isSuggesting) setShowSuggestions(true);
               }}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
             />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setSuggestions([]);
+                  setShowSuggestions(false);
+                }}
+                aria-label="Xóa từ khóa tìm kiếm"
+                className="p-1.5 text-gray-400 hover:text-white transition-colors cursor-pointer shrink-0"
+              >
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            )}
             <button
               type="submit"
-              className="px-3 text-gray-400 hover:text-white transition-colors duration-200 cursor-pointer"
+              className="px-3 py-2 text-gray-400 hover:text-white transition-colors duration-200 cursor-pointer shrink-0"
               aria-label="Tìm kiếm"
             >
               <svg
@@ -443,20 +480,18 @@ const Navbar = ({
             </button>
           </form>
 
-          {/* Auto-suggest Dropdown */}
+          {/* Auto-suggest Dropdown: relative trên Mobile để giãn khung menu không bị cắt ngang; md:absolute nổi trên Desktop */}
           {showSuggestions && (
-            <div className="absolute top-full left-0 right-0 mt-2 bg-[#181818] border border-white/15 rounded-md shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto scrollbar-thin">
+            <div className="relative md:absolute md:top-full md:right-0 md:w-80 lg:w-96 w-full mt-2 bg-[#181818] border border-white/15 rounded-md shadow-2xl overflow-hidden z-50 max-h-64 md:max-h-80 overflow-y-auto scrollbar-thin">
               {isSuggesting ? (
                 <div className="p-4 text-center text-gray-400 text-sm">Đang tìm...</div>
               ) : suggestions.length > 0 ? (
                 suggestions.map((item) => (
-                  <div
+                  <button
                     key={item._id || item.slug}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      handleSelectSuggestion(item.slug);
-                    }}
-                    className="flex items-center gap-3 p-3 hover:bg-white/[0.08] cursor-pointer border-b border-white/[0.07] last:border-0 transition-colors"
+                    type="button"
+                    onClick={() => handleSelectSuggestion(item.slug)}
+                    className="w-full text-left flex items-center gap-3 p-3 hover:bg-white/[0.08] active:bg-white/[0.12] cursor-pointer border-b border-white/[0.07] last:border-0 transition-colors"
                   >
                     <img
                       src={getMovieImageUrl(item.thumb_url)}
@@ -474,7 +509,7 @@ const Navbar = ({
                         {item.origin_name || ''} ({item.year || 'N/A'})
                       </span>
                     </div>
-                  </div>
+                  </button>
                 ))
               ) : (
                 <div className="p-4 text-center text-gray-400 text-sm">
