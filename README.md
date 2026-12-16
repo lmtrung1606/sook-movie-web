@@ -1,6 +1,6 @@
 # Sook Movie Web 🍿
 
-**Sook Movie Web** là nền tảng xem phim trực tuyến thời gian thực (**Real-time Co-watching**) phong cách Netflix, cho phép người dùng tạo phòng xem chung cùng bạn bè với độ đồng bộ cao qua **Socket.IO**, tích hợp lịch sử xem đa thiết bị, chat thời gian thực, hỗ trợ thuyết minh/dịch nhanh và bảng điều khiển quản trị (**Admin Dashboard**).
+**Sook Movie Web** là nền tảng xem phim trực tuyến thời gian thực (**Real-time Co-watching**) phong cách Netflix, cho phép người dùng tạo phòng xem chung cùng bạn bè với độ đồng bộ cao qua **Socket.IO**, tích hợp lịch sử xem đa thiết bị, chat thời gian thực, chuyển đổi mượt nguồn âm thanh (`Vietsub / Thuyết Minh / Lồng Tiếng`) và bảng điều khiển quản trị (**Admin Dashboard**).
 
 * **Live Demo:** https://sookk-web.vercel.app *(Frontend trên Vercel · Backend trên Render)*
   > 💡 *Lưu ý: Do Backend chạy trên gói miễn phí của Render, lần đầu truy cập có thể mất khoảng 30–50 giây để server khởi động lại (cold start). Sau khi lên là các thao tác tiếp theo chạy mượt bình thường.*
@@ -18,7 +18,7 @@
 ### 2. Trải nghiệm xem & Tương tác
 * **Nguồn phim & Metadata:** Tích hợp **OPhim API** (luồng `.m3u8` qua `Hls.js`) và **OMDB / IMDB** (điểm số, diễn viên, đạo diễn) cùng tính năng tìm kiếm gợi ý (*Auto-suggest*).
 * **Lịch sử xem đa thiết bị (Cross-device Watch History):** Tự động lưu tiến trình xem (tập phim, mốc giây) đồng bộ theo tài khoản để tiếp tục xem trên nhiều thiết bị.
-* **Hỗ trợ dịch & lồng tiếng (AI Dubbing / Translation):** Tích hợp pipeline dịch nhanh 2 bước và đồng bộ seek theo khung hình HLS.
+* **Chuyển đổi nguồn âm thanh mượt mà:** Hỗ trợ chuyển giữa các nguồn `Vietsub`, `Thuyết Minh` và `Lồng Tiếng` mà vẫn giữ nguyên tập phim và mốc thời gian đang xem.
 * **Tương tác trực tiếp:** Sảnh chờ (Lobby), Live Chat tích hợp ảnh động **Giphy API**, thả reaction và tối ưu thao tác vuốt ngang trên thiết bị di động.
 
 ### 3. Bảo mật & Độ ổn định kết nối

@@ -25,17 +25,7 @@ export const registerLimiter = rateLimit({
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 phút
   max: isDev ? 1000 : 300,  // 300 requests / 15 phút trên production (tránh chặn nhầm Wi-Fi gia đình/quán cafe)
-  skip: (req) => req.originalUrl.startsWith('/api/dubbing'),
   message: { message: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-// Rate limit riêng cho luồng AI Thuyết Minh (phụ đề + câu thoại TTS liên tục theo thời gian thực)
-export const dubbingLimiter = rateLimit({
-  windowMs: 5 * 60 * 1000, // 5 phút
-  max: isDev ? 5000 : 600, // Đủ cho ~600 câu thoại / 5 phút mà vẫn chống lạm dụng DoS
-  message: { message: 'Quá nhiều yêu cầu thuyết minh. Vui lòng chờ giây lát.' },
   standardHeaders: true,
   legacyHeaders: false,
 });
