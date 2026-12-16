@@ -56,4 +56,18 @@ describe('Mobile Carousel Horizontal Touch Scroll (REQ-SCROLL-001..002)', () => 
       'MovieDetail Related Movies wrapper inside flex-col must include w-full so mx-auto does not expand past mobile viewport'
     );
   });
+
+  it('[REQ-SCROLL-003] hides global vertical/horizontal scrollbars on mobile and coarse-pointer touch screens while preserving desktop scrollbars', () => {
+    const css = fs.readFileSync(indexCssPath, 'utf8');
+    assert.equal(
+      css.includes('@media (max-width: 767px), (pointer: coarse)'),
+      true,
+      'index.css must target mobile viewports and touch devices to hide scrollbars'
+    );
+    assert.equal(
+      css.includes('@media (min-width: 768px) and (pointer: fine)'),
+      true,
+      'index.css must scope 10px custom scrollbar strictly to desktop fine-pointer devices'
+    );
+  });
 });

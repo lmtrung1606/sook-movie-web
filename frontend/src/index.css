@@ -29,21 +29,57 @@ body {
   background-color: #141414;
 }
 
-/* Global Custom Scrollbar for Premium Netflix-like UI */
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+/* Global Custom Scrollbar: ONLY on Desktop mouse devices; completely hidden on Mobile & Touch (REQ-SCROLL-003) */
+@media (max-width: 767px), (pointer: coarse) {
+  html,
+  body,
+  * {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
 }
-::-webkit-scrollbar-track {
-  background: #141414;
-}
-::-webkit-scrollbar-thumb {
-  background-color: #333;
-  border-radius: 5px;
-  border: 2px solid #141414; /* creates padding effect */
-}
-::-webkit-scrollbar-thumb:hover {
-  background-color: #666;
+
+@media (min-width: 768px) and (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #141414;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: #333;
+    border-radius: 5px;
+    border: 2px solid #141414; /* creates padding effect */
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: #666;
+  }
+
+  /* Specific thin scrollbar on Desktop */
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: #4b5563;
+    border-radius: 10px;
+    border: none;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background-color: #666;
+  }
 }
 
 /* Hide native scrollbar cleanly across WebKit, Firefox, and Edge (REQ-SCROLL-002) */
@@ -53,23 +89,6 @@ body {
 }
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
-}
-
-/* Specific thin scrollbar */
-.scrollbar-thin::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-.scrollbar-thin::-webkit-scrollbar-track {
-  background: transparent;
-}
-.scrollbar-thin::-webkit-scrollbar-thumb {
-  background-color: #4b5563;
-  border-radius: 10px;
-  border: none;
-}
-.scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background-color: #666;
 }
 
 @keyframes floatUp {
