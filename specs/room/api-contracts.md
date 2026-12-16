@@ -56,13 +56,16 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
 *   **`buffering-complete`**: Thông báo đã load video xong.
 *   **`chat-message`** (Payload): Gửi tin nhắn chat.
     *   *Payload:* `{ displayName, username, avatarUrl, text, gifUrl }`
-*   **`reaction`**: Thả tim vào phòng.
+*   **`reaction`** (Payload tùy chọn): Gửi biểu tượng cảm xúc Vector vào phòng xem chung.
+    *   *Payload:* `undefined | string | { kind?: 'heart' | 'crystal' | 'star' | 'firework' | 'envelope' | 'blossom' }` (mặc định chuẩn hóa về `'heart'` nếu bỏ trống hoặc nằm ngoài whitelist).
 
 ## Socket.io Events (Từ Server gửi xuống Client)
 
 *   **`lobby-updated`**: Tín hiệu thông báo danh sách phòng công khai vừa thay đổi (được throttle tối đa 1 lần / 500ms) để client ở kênh `lobby` tải lại dữ liệu mới.
 *   **`maintenance-mode`**: Thông báo server đang bảo trì.
     *   *Payload:* `{ enabled: boolean, message: string }`
+*   **`seasonal-theme-updated`**: Phát sóng toàn cục khi Admin đổi chủ đề lễ hội.
+    *   *Payload:* `{ mode: string, effectiveTheme: string, updatedBy: string, updatedAt: string | null }`
 *   **`room-closed`**: Thông báo bị kick khỏi phòng (do admin ép đóng hoặc do trùng tab).
     *   *Payload:* `{ message: string }`
 *   **`notification`**: Thông báo hệ thống cho toast/alert UI.
@@ -88,4 +91,5 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
     *   *Payload:* `{ targetSocketId: string, currentTime: number, isPlaying: boolean }`
 *   **`chat-message`**: Có tin nhắn chat mới.
     *   *Payload:* `{ id: string, senderUsername: string, senderId: string, avatarUrl: string, text: string, gifUrl: string | null, timestamp: Date }`
-*   **`reaction`**: Có người vừa thả tim.
+*   **`reaction`**: Có người vừa thả cảm xúc Vector trong phòng.
+    *   *Payload:* `{ kind: 'heart' | 'crystal' | 'star' | 'firework' | 'envelope' | 'blossom' }`

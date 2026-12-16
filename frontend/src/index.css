@@ -192,3 +192,38 @@ body {
 .pt-safe-nav {
   padding-top: max(0.85rem, env(safe-area-inset-top, 0px));
 }
+
+/* Seasonal Holiday GPU-Only Compositor Animations (ONLY opacity & transform -> 0ms CPU layout/repaint) */
+@keyframes seasonalTwinkle {
+  0%, 100% {
+    opacity: 0.96;
+  }
+  50% {
+    opacity: 0.38;
+  }
+}
+
+@keyframes seasonalLanternSway {
+  0%, 100% {
+    transform: rotate(-2.2deg);
+  }
+  50% {
+    transform: rotate(2.2deg);
+  }
+}
+
+.seasonal-twinkle-a {
+  animation: seasonalTwinkle 3.2s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.seasonal-twinkle-b {
+  animation: seasonalTwinkle 3.2s ease-in-out 1.6s infinite;
+  will-change: opacity;
+}
+
+.seasonal-lantern-sway {
+  transform-origin: 50% 0%;
+  animation: seasonalLanternSway 5.4s ease-in-out infinite;
+  will-change: transform;
+}

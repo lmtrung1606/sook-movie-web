@@ -1,0 +1,191 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  SEASONAL_THEME_META,
+  buildSeasonalCuratedMovies,
+  computeNewYearCountdown,
+  normalizeReactionKind,
+  resolveEffectiveSeasonalTheme,
+  shouldRenderSeasonalCanvas,
+} from '../src/utils/seasonalThemeCore.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const srcDir = path.resolve(__dirname, '../src');
+
+test('REQ-THEME-002: resolveEffectiveSeasonalTheme maps Vietnam (UTC+7) holiday windows accurately', () => {
+  assert.equal(
+    resolveEffectiveSeasonalTheme('auto', new Date('2026-12-16T10:00:00+07:00')),
+    'christmas'
+  );
+  assert.equal(
+    resolveEffectiveSeasonalTheme('auto', new Date('2026-12-27T10:00:00+07:00')),
+    'none'
+  );
+  assert.equal(
+    resolveEffectiveSeasonalTheme('auto', new Date('2026-12-31T22:30:00+07:00')),
+    'new-year'
+  );
+  assert.equal(
+    resolveEffectiveSeasonalTheme('auto', new Date('2027-01-02T09:00:00+07:00')),
+    'new-year'
+  );
+  assert.equal(
+    resolveEffectiveSeasonalTheme('auto', new Date('2026-02-17T08:00:00+07:00')),
+    'lunar-tet'
+  );
+  assert.equal(
+    resolveEffectiveSeasonalTheme('auto', new Date('2027-02-06T08:00:00+07:00')),
+    'lunar-tet'
+  );
+  assert.equal(
+    resolveEffectiveSeasonalTheme('auto', new Date('2026-08-10T12:00:00+07:00')),
+    'none'
+  );
+
+  // Manual override modes
+  assert.equal(
+    resolveEffectiveSeasonalTheme('christmas', new Date('2026-08-10T12:00:00+07:00')),
+    'christmas'
+  );
+  assert.equal(
+    resolveEffectiveSeasonalTheme('none', new Date('2026-12-24T20:00:00+07:00')),
+    'none'
+  );
+});
+
+test('REQ-THEME-003: shouldRenderSeasonalCanvas strictly disables canvas on /watch, /room, /admin, and none theme', () => {
+  assert.equal(shouldRenderSeasonalCanvas('/', 'christmas'), true);
+  assert.equal(shouldRenderSeasonalCanvas('/lobby', 'new-year'), true);
+  assert.equal(shouldRenderSeasonalCanvas('/movie/mai', 'lunar-tet'), true);
+  assert.equal(shouldRenderSeasonalCanvas('/filter', 'christmas'), true);
+
+  // Zero-lag playback & admin exclusions
+  assert.equal(shouldRenderSeasonalCanvas('/watch/mai', 'christmas'), false);
+  assert.equal(shouldRenderSeasonalCanvas('/room/abc123', 'new-year'), false);
+  assert.equal(shouldRenderSeasonalCanvas('/admin', 'lunar-tet'), false);
+  assert.equal(shouldRenderSeasonalCanvas('/admin/login', 'christmas'), false);
+  assert.equal(shouldRenderSeasonalCanvas('/', 'none'), false);
+});
+
+test('REQ-THEME-002: computeNewYearCountdown computes exact time remaining to 00:00 Jan 1 (UTC+7)', () => {
+  // 23:58:30 on Dec 31, 2026 (VN time) -> 90 seconds left to 2027
+  const eve = computeNewYearCountdown(new Date('2026-12-31T23:58:30+07:00'));
+  assert.equal(eve.isNewYearArrived, false);
+  assert.equal(eve.targetYear, 2027);
+  assert.equal(eve.totalSeconds, 90);
+  assert.equal(eve.days, 0);
+  assert.equal(eve.hours, 0);
+  assert.equal(eve.minutes, 1);
+  assert.equal(eve.seconds, 30);
+
+  // 00:05:00 on Jan 1, 2027 (VN time) -> New Year arrived!
+  const jan1 = computeNewYearCountdown(new Date('2027-01-01T00:05:00+07:00'));
+  assert.equal(jan1.isNewYearArrived, true);
+  assert.equal(jan1.targetYear, 2027);
+});
+
+test('REQ-THEME-004 & REQ-THEME-005: Zero OS/Unicode holiday emojis anywhere in seasonal UI, ChatBox, or Navbar, and NO toggle button on Navbar', () => {
+  const bannedEmojiRegex = /[\u{2744}\u{1F384}\u{1F381}\u{2764}\u{1F386}\u{1F338}\u{1F9E7}\u{2728}]/u;
+
+  const filesToAudit = [
+    'utils/seasonalThemeCore.js',
+    'context/SeasonalThemeContext.jsx',
+    'components/seasonal/SeasonalIcons.jsx',
+    'components/seasonal/SeasonalCanvasOverlay.jsx',
+    'components/seasonal/SeasonalEditorialPill.jsx',
+    'components/seasonal/SeasonalHeaderGarland.jsx',
+    'components/seasonal/SeasonalShowcaseSection.jsx',
+    'components/admin/SeasonalThemeTab.jsx',
+    'components/ChatBox.jsx',
+    'components/Navbar.jsx',
+  ];
+
+  for (const rel of filesToAudit) {
+    const content = fs.readFileSync(path.join(srcDir, rel), 'utf8');
+    assert.equal(
+      bannedEmojiRegex.test(content),
+      false,
+      `File ${rel} must NOT contain cheap Unicode emojis (❄️ 🎄 🎁 ❤️ 🎆 🌸 🧧 ✨)`
+    );
+  }
+
+  // Verify Navbar has SookSeasonalWordmark + SeasonalHeaderGarland and NO user-facing seasonal toggle button
+  const navSrc = fs.readFileSync(path.join(srcDir, 'components/Navbar.jsx'), 'utf8');
+  assert.equal(navSrc.includes('<SookSeasonalWordmark'), true, 'Navbar renders SookSeasonalWordmark');
+  assert.equal(navSrc.includes('<SeasonalHeaderGarland'), true, 'Navbar renders SeasonalHeaderGarland');
+  assert.equal(navSrc.includes('applyThemePayload'), false, 'Navbar must not expose a theme toggle button');
+
+  // Verify ChatBox uses ReactionVectorIcon instead of ❤️
+  const chatSrc = fs.readFileSync(path.join(srcDir, 'components/ChatBox.jsx'), 'utf8');
+  assert.equal(chatSrc.includes('<ReactionVectorIcon'), true, 'ChatBox renders custom ReactionVectorIcon');
+});
+
+test('REQ-THEME-004 & REQ-THEME-005: buildSeasonalCuratedMovies prioritizes holiday-matching movies without duplicates and normalizeReactionKind sanitizes inputs', () => {
+  const sampleRows = [
+    {
+      items: [
+        { slug: 'action-1', name: 'Điệp Viên Bóng Đêm', category: [{ slug: 'hanh-dong' }] },
+        { slug: 'xmas-1', name: 'Đêm Giáng Sinh Diệu Kỳ', category: [{ slug: 'gia-dinh' }] },
+      ],
+    },
+    {
+      items: [
+        { slug: 'xmas-1', name: 'Đêm Giáng Sinh Diệu Kỳ', category: [{ slug: 'gia-dinh' }] },
+        { slug: 'family-1', name: 'Ngôi Nhà Hạnh Phúc', category: [{ slug: 'gia-dinh' }, { slug: 'hai-huoc' }] },
+      ],
+    },
+  ];
+
+  const curated = buildSeasonalCuratedMovies(sampleRows, 'christmas', 10);
+  assert.equal(curated.length, 3);
+  assert.equal(curated[0].slug, 'xmas-1', 'Holiday keyword + category match ranks first');
+  assert.equal(curated[1].slug, 'family-1', 'Family + comedy match ranks second');
+
+  assert.equal(normalizeReactionKind({ kind: 'blossom' }), 'blossom');
+  assert.equal(normalizeReactionKind('unknown_payload'), 'heart');
+  assert.equal(SEASONAL_THEME_META.christmas.reactions.length, 3);
+  assert.equal(SEASONAL_THEME_META['lunar-tet'].reactions.length, 3);
+});
+
+test('REQ-THEME-004 (Responsive): Garland preserves 1:1 bulb aspect ratio on mobile, SOOK uses em scaling, and Showcase avoids double padding', () => {
+  const garlandSrc = fs.readFileSync(
+    path.join(srcDir, 'components/seasonal/SeasonalHeaderGarland.jsx'),
+    'utf8'
+  );
+  const iconsSrc = fs.readFileSync(
+    path.join(srcDir, 'components/seasonal/SeasonalIcons.jsx'),
+    'utf8'
+  );
+  const pillSrc = fs.readFileSync(
+    path.join(srcDir, 'components/seasonal/SeasonalEditorialPill.jsx'),
+    'utf8'
+  );
+  const showcaseSrc = fs.readFileSync(
+    path.join(srcDir, 'components/seasonal/SeasonalShowcaseSection.jsx'),
+    'utf8'
+  );
+  const adminTabsSrc = fs.readFileSync(
+    path.join(srcDir, 'components/admin/AdminTabs.jsx'),
+    'utf8'
+  );
+
+  // Never squish 1440px string lights with preserveAspectRatio="none" on 375px phones
+  assert.equal(garlandSrc.includes('preserveAspectRatio="none"'), false);
+  assert.equal(garlandSrc.includes('preserveAspectRatio="xMidYMin slice"'), true);
+
+  // SOOK wordmark accessories use font-relative 'em' units
+  assert.equal(iconsSrc.includes('w-[0.94em]'), true);
+
+  // Mobile Hero pill hides secondary English badge & '|' pipe below sm breakpoint
+  assert.equal(pillSrc.includes('hidden sm:inline'), true);
+
+  // Showcase aligns header to MovieCarousel's internal px-4 md:px-6 without outer horizontal p-4
+  assert.equal(showcaseSrc.includes('px-4 md:px-6'), true);
+
+  // AdminTabs supports horizontal swipe on narrow mobile viewports
+  assert.equal(adminTabsSrc.includes('overflow-x-auto'), true);
+});

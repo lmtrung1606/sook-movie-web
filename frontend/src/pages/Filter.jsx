@@ -7,9 +7,13 @@ import { getMovieRating } from '../utils/ratingHelper';
 import { getMovieImageUrl } from '../utils/imageHelper';
 import { getAudioBadgeInfo } from '../utils/audioHelper';
 import { loadBlacklistCache, fetchBlacklistWithCache } from '../utils/blacklistHelper';
+import { useSeasonalTheme } from '../context/SeasonalThemeContext';
+import { SookSeasonalWordmark } from '../components/seasonal/SeasonalIcons';
+import SeasonalHeaderGarland from '../components/seasonal/SeasonalHeaderGarland';
 
 const Filter = () => {
   const { user, logout, toggleFavorite } = useContext(AuthContext);
+  const { effectiveTheme, themeMeta } = useSeasonalTheme();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -129,9 +133,18 @@ const Filter = () => {
   return (
     <div className="min-h-screen bg-[#141414] text-white font-sans pb-12 overflow-x-hidden">
       {/* Navbar Simple */}
-      <nav className="w-full z-50 bg-[#141414] shadow-lg px-4 md:px-6 py-4 flex flex-wrap items-center justify-between border-b border-gray-800">
+      <nav className="relative w-full z-50 bg-[#141414] shadow-lg px-4 md:px-6 py-4 flex flex-wrap items-center justify-between border-b border-gray-800">
+        {effectiveTheme !== 'none' && themeMeta.hairlineClass && (
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r ${themeMeta.hairlineClass}`}
+          />
+        )}
+        <SeasonalHeaderGarland hidden={isMobileMenuOpen} />
         <div className="flex items-center justify-between w-full md:w-auto">
-          <Link to="/" className="text-3xl font-black text-[#E50914] tracking-wider cursor-pointer hover:opacity-80 transition">SOOK</Link>
+          <Link to="/" className="font-black text-[#E50914] tracking-wider cursor-pointer hover:opacity-80 transition flex items-center">
+            <SookSeasonalWordmark theme={effectiveTheme} />
+          </Link>
           <button className="md:hidden text-white" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
             <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={isMobileMenuOpen ? "M6 18L18 6M6 6l12 12" : "M4 6h16M4 12h16M4 18h16"} /></svg>
           </button>

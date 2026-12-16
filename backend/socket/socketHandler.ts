@@ -1,6 +1,7 @@
 import { isEnabled, getState } from '../middleware/maintenanceState';
 import { isBlacklistedGlobally, isBlacklistedPersonally } from '../services/blacklistService';
 import { verifySocketJwtCookie, verifySocketAuthTicket } from '../utils/securityHelpers';
+import { normalizeReactionKind } from '../services/seasonalThemeService';
 
 const GIPHY_URL_REGEX = /^https:\/\/(?:[a-z0-9-]+\.)?giphy\.com\//i;
 const SAFE_HTTPS_URL_REGEX = /^https:\/\/[^\s"'<>]+$/i;
@@ -196,6 +197,14 @@ export default (io) => {
       message: message || state.message,
     });
     console.log(`🔧 [ADMIN] Broadcast maintenance-mode (enabled=${enabled}) tới tất cả kết nối`);
+  };
+
+  // Broadcast chủ đề lễ hội mới đến TẤT CẢ socket đang kết nối (REQ-THEME-001)
+  io.broadcastSeasonalTheme = (themeState: any) => {
+    io.emit('seasonal-theme-updated', themeState);
+    console.log(
+      `🎨 [ADMIN] Broadcast seasonal-theme-updated (mode=${themeState?.mode}, effective=${themeState?.effectiveTheme})`
+    );
   };
 
   io.on('connection', (socket) => {
@@ -698,11 +707,12 @@ export default (io) => {
       }
     });
 
-    // === REACTION (REQ-SEC-006 & REQ-OPT-002: Giới hạn chống spam thả tim gây giật UI) ===
-    socket.on('reaction', () => {
+    // === REACTION (REQ-SEC-006, REQ-OPT-002 & REQ-THEME-005: Giới hạn chống spam + chuẩn hóa Vector Reaction Kind) ===
+    socket.on('reaction', (payload?: unknown) => {
       if (!socket.roomId) return;
       if (!allowSocketAction(socket.id, 'reaction', 5, 1000)) return;
-      socket.to(socket.roomId).emit('reaction');
+      const kind = normalizeReactionKind(payload);
+      socket.to(socket.roomId).emit('reaction', { kind });
     });
 
     // === DISCONNECT ===

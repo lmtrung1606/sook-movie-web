@@ -9,6 +9,11 @@ import {
   extractOptionalUserId,
 } from '../utils/securityHelpers';
 import { getGlobalBlacklist, invalidateGlobalBlacklistCache } from '../services/blacklistService';
+import {
+  getSeasonalThemeState,
+  isValidThemeMode,
+  updateSeasonalThemeMode,
+} from '../services/seasonalThemeService';
 
 const getClientIp = (req: any): string => {
   const forwarded = req.headers?.['x-forwarded-for'];
@@ -400,4 +405,45 @@ export const disableMaintenance = (req, res) => {
   }
 
   res.json({ enabled: false, message: '' });
+};
+
+// GET /api/admin/theme — PUBLIC (lấy chủ đề lễ hội đang áp dụng, đọc từ RAM cache O(1))
+export const getSeasonalTheme = async (_req, res) => {
+  try {
+    const state = await getSeasonalThemeState();
+    res.json(state);
+  } catch (error) {
+    console.error('Get seasonal theme error:', error);
+    res.status(500).json({ message: 'Lỗi tải chủ đề lễ hội.' });
+  }
+};
+
+// PUT /api/admin/theme — PROTECTED (Admin chuyển chế độ chủ đề lễ hội + broadcast Socket.IO)
+export const updateSeasonalTheme = async (req, res) => {
+  try {
+    const rawMode = req.body?.mode;
+    if (!isValidThemeMode(rawMode)) {
+      return res.status(400).json({
+        message: 'Chế độ chủ đề lễ hội không hợp lệ. Chỉ chấp nhận: auto, none, christmas, new-year, lunar-tet.',
+      });
+    }
+
+    const actor = req.admin?.username || 'admin';
+    const nextState = await updateSeasonalThemeMode(rawMode, actor);
+    console.log(
+      `🎨 [ADMIN] ${actor} đổi chủ đề lễ hội -> mode="${nextState.mode}" (effective="${nextState.effectiveTheme}")`
+    );
+
+    const io = req.app.get('io');
+    if (io?.broadcastSeasonalTheme) {
+      io.broadcastSeasonalTheme(nextState);
+    } else if (io?.emit) {
+      io.emit('seasonal-theme-updated', nextState);
+    }
+
+    res.json(nextState);
+  } catch (error) {
+    console.error('Update seasonal theme error:', error);
+    res.status(500).json({ message: 'Lỗi cập nhật chủ đề lễ hội.' });
+  }
 };

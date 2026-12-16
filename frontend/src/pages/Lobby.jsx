@@ -4,6 +4,10 @@ import apiClient from '../utils/apiClient';
 import socket from '../services/socket';
 import { AuthContext } from '../context/AuthContext';
 import { getMovieImageUrl } from '../utils/imageHelper';
+import { useSeasonalTheme } from '../context/SeasonalThemeContext';
+import { SookSeasonalWordmark } from '../components/seasonal/SeasonalIcons';
+import SeasonalEditorialPill from '../components/seasonal/SeasonalEditorialPill';
+import SeasonalHeaderGarland from '../components/seasonal/SeasonalHeaderGarland';
 
 const HOW_IT_WORKS_STEPS = [
   {
@@ -26,6 +30,7 @@ const HOW_IT_WORKS_STEPS = [
 const Lobby = () => {
   const navigate = useNavigate();
   const { user } = useContext(AuthContext);
+  const { effectiveTheme, themeMeta } = useSeasonalTheme();
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -110,10 +115,17 @@ const Lobby = () => {
   return (
     <div className="min-h-screen bg-[#141414] text-white font-sans flex flex-col">
       {/* Sticky Netflix Glass Header */}
-      <header className="bg-[#141414]/95 backdrop-blur-md border-b border-white/[0.08] px-4 md:px-8 py-4 flex items-center justify-between sticky top-0 z-50">
+      <header className="relative bg-[#141414]/95 backdrop-blur-md border-b border-white/[0.08] px-4 md:px-8 py-4 flex items-center justify-between sticky top-0 z-50">
+        {effectiveTheme !== 'none' && themeMeta.hairlineClass && (
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r ${themeMeta.hairlineClass}`}
+          />
+        )}
+        <SeasonalHeaderGarland />
         <div className="flex items-center gap-3.5">
-          <Link to="/" className="text-2xl md:text-3xl font-black text-[#E50914] tracking-wider hover:opacity-90 transition">
-            SOOK
+          <Link to="/" className="font-black text-[#E50914] tracking-wider hover:opacity-90 transition flex items-center">
+            <SookSeasonalWordmark theme={effectiveTheme} />
           </Link>
           <span className="h-4 w-[1px] bg-white/15 hidden sm:inline-block" />
           <h1 className="text-sm md:text-base font-bold text-neutral-200 tracking-tight hidden sm:inline">
@@ -151,7 +163,7 @@ const Lobby = () => {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-8 py-8 md:py-10 flex flex-col">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-8 pt-9 pb-8 md:py-10 flex flex-col">
         {/* Cinema Command Bar: Title + Live Badge + Integrated Search & Refresh */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-7 mb-8 border-b border-white/[0.07]">
           <div>
@@ -168,6 +180,11 @@ const Lobby = () => {
             <p className="text-neutral-400 text-xs md:text-sm mt-1.5 pl-4">
               Tham gia phòng chiếu công khai hoặc nhập đúng mã phòng riêng tư để vào xem cùng bạn bè.
             </p>
+            {effectiveTheme !== 'none' && (
+              <div className="mt-2.5 pl-4">
+                <SeasonalEditorialPill variant="lobby" />
+              </div>
+            )}
           </div>
 
           {/* Integrated Search & Refresh Bar */}

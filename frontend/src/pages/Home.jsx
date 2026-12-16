@@ -12,6 +12,10 @@ import { getMovieImageUrl } from '../utils/imageHelper';
 import { getAudioBadgeInfo } from '../utils/audioHelper';
 import { loadBlacklistCache, fetchBlacklistWithCache } from '../utils/blacklistHelper';
 import { mergeWatchHistory, removeLocalWatchHistoryItem } from '../utils/watchHistoryHelper';
+import { useSeasonalTheme } from '../context/SeasonalThemeContext';
+import { buildSeasonalCuratedMovies } from '../utils/seasonalThemeCore';
+import SeasonalEditorialPill from '../components/seasonal/SeasonalEditorialPill';
+import SeasonalShowcaseSection from '../components/seasonal/SeasonalShowcaseSection';
 // import AIChatWidget from '../components/AIChatWidget'; // Tạm ẩn chờ nạp tiền API
 
 const HOME_SESSION_CACHE_KEY = 'sook_home_data_cache';
@@ -39,6 +43,7 @@ const saveSessionCache = (key, data) => {
 
 const Home = () => {
   const { user, removeFavorite, toggleFavorite, removeWatchHistoryItem } = useContext(AuthContext);
+  const { effectiveTheme, themeMeta } = useSeasonalTheme();
 
   const handleToggleFavorite = async (e, movie) => {
     e.stopPropagation();
@@ -60,6 +65,7 @@ const Home = () => {
   };
   const [movies, setMovies] = useState([]); // for grid view
   const [homeData, setHomeData] = useState({ trending: [], movies: [], series: [], anime: [], upcoming: [], tvshows: [], theater: [], dubbed: [], voiced: [] });
+  const [seasonalApiMovies, setSeasonalApiMovies] = useState([]);
   const [watchHistory, setWatchHistory] = useState([]);
 
   // Blacklist state — ưu tiên cache localStorage 5 phút theo userId (REQ-OPT-007)
@@ -105,6 +111,79 @@ const Home = () => {
   }), [homeData, isMovieAllowed]);
 
   const filteredMovies = useMemo(() => movies.filter(isMovieAllowed), [movies, isMovieAllowed]);
+
+  // Tải ngầm (non-blocking) phim đúng chủ đề lễ hội (Giáng Sinh / Năm Mới / Tết) với cache 15 phút (0ms chậm FCP)
+  useEffect(() => {
+    if (effectiveTheme === 'none' || filterType !== 'home') {
+      setSeasonalApiMovies([]);
+      return undefined;
+    }
+
+    const queries = themeMeta?.apiSearchQueries || [];
+    if (queries.length === 0) return undefined;
+
+    const cacheKey = `sook_seasonal_movies_${effectiveTheme}`;
+    try {
+      const raw = sessionStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Date.now() < parsed.expiry && Array.isArray(parsed.data)) {
+          setSeasonalApiMovies(parsed.data);
+          return undefined;
+        }
+      }
+    } catch {
+      // Ignore sessionStorage parse error
+    }
+
+    let cancelled = false;
+    Promise.allSettled(
+      queries.map((q) =>
+        axios.get(
+          `https://phimapi.com/v1/api/tim-kiem?keyword=${encodeURIComponent(q)}&limit=10`
+        )
+      )
+    ).then((results) => {
+      if (cancelled) return;
+      const merged = [];
+      for (const r of results) {
+        if (r.status === 'fulfilled') {
+          const items = r.value?.data?.data?.items || [];
+          merged.push(...items);
+        }
+      }
+      setSeasonalApiMovies(merged);
+      try {
+        sessionStorage.setItem(
+          cacheKey,
+          JSON.stringify({ data: merged, expiry: Date.now() + 15 * 60 * 1000 })
+        );
+      } catch {
+        // Ignore quota errors
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveTheme, filterType, themeMeta?.apiSearchQueries]);
+
+  const seasonalCuratedMovies = useMemo(() => {
+    if (effectiveTheme === 'none') return [];
+    const allowedDedicated = seasonalApiMovies.filter(isMovieAllowed);
+    return buildSeasonalCuratedMovies(
+      [
+        { items: allowedDedicated, isDedicatedSeasonal: true },
+        { items: filteredHomeData.theater },
+        { items: filteredHomeData.trending },
+        { items: filteredHomeData.movies },
+        { items: filteredHomeData.dubbed },
+        { items: filteredHomeData.anime },
+      ],
+      effectiveTheme,
+      14
+    );
+  }, [effectiveTheme, seasonalApiMovies, isMovieAllowed, filteredHomeData]);
 
   // Fetch & normalize watch history giữa MongoDB và localStorage (REQ-AUTH-013)
   useEffect(() => {
@@ -239,7 +318,7 @@ const Home = () => {
 
       {/* Hero Section (Featured Movie) */}
       {!loading && featuredMovie && currentPage === 1 && (
-        <div className="relative w-full h-[70vh] md:h-[85vh] mb-12">
+        <div className="relative w-full min-h-[440px] h-[72svh] md:h-[85vh] mb-10 md:mb-12">
           <div className="absolute inset-0">
             <img
               src={getMovieImageUrl(featuredMovie.poster_url || featuredMovie.thumb_url)}
@@ -255,6 +334,7 @@ const Home = () => {
           </div>
 
           <div className="absolute bottom-12 md:bottom-1/4 left-0 right-0 px-4 md:px-0 md:left-16 md:right-auto max-w-2xl z-10 text-center md:text-left">
+            <SeasonalEditorialPill variant="hero" />
             <h2 className="text-4xl md:text-6xl font-black mb-2 md:mb-4 leading-tight shadow-black drop-shadow-2xl">{featuredMovie.name}</h2>
             <p className="text-gray-300 mb-4 md:mb-6 text-sm md:text-lg line-clamp-3 mx-auto md:mx-0 max-w-lg md:max-w-none">
               Cùng rủ bạn bè hoặc nửa kia của bạn vào phòng để thưởng thức siêu phẩm này ngay lập tức. Tính năng đồng bộ thời gian thực siêu mượt mà!
@@ -300,6 +380,9 @@ const Home = () => {
             )}
             {user?.favorites?.length > 0 && (
               <MovieCarousel title="Danh Sách Của Tôi" movies={user.favorites} onRemoveItem={handleRemoveFavorite} />
+            )}
+            {effectiveTheme !== 'none' && seasonalCuratedMovies.length > 0 && (
+              <SeasonalShowcaseSection movies={seasonalCuratedMovies} />
             )}
             <MovieCarousel title="Top Thịnh Hành" movies={filteredHomeData.trending} />
             <MovieCarousel title="Phim Thuyết Minh Mới" movies={filteredHomeData.dubbed} />

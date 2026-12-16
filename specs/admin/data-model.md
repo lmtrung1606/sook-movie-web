@@ -16,6 +16,13 @@ Lưu trữ nội dung bị cấm riêng cho từng cá nhân.
 *   `categorySlugs` (Mảng String)
 *   `countrySlugs` (Mảng String)
 
+### 3. Collection `SystemSetting`
+Lưu trữ các cấu hình vận hành toàn cục cần bền vững qua các lần Render cold-start (ví dụ: `key = 'seasonal_theme'`).
+*   `key` (String, unique, required): Khóa định danh cấu hình (`'seasonal_theme'`).
+*   `value` (String, required): Giá trị cấu hình (`'auto' | 'none' | 'christmas' | 'new-year' | 'lunar-tet'`).
+*   `updatedBy` (String): Username của Admin cập nhật lần cuối (hoặc `'system'`).
+*   `timestamps`: `createdAt`, `updatedAt`.
+
 ## Cấu trúc In-Memory (Trên RAM)
 
 ### 1. Trạng thái Bảo trì (Maintenance State)
@@ -26,6 +33,12 @@ Lưu trữ nội dung bị cấm riêng cho từng cá nhân.
 *   `enabledBy` (String): Username của admin đã bật.
 
 ### 2. Cache Blacklist Công khai (Public Blacklist Cache)
-Được lưu tại `controllers/adminController.ts`.
+Được lưu tại `services/blacklistService.ts`.
 *   `data`: `{ movieSlugs: [], categorySlugs: [], countrySlugs: [] }`
 *   `expiry`: Timestamp (hết hạn sau 5 phút TTL).
+
+### 3. Cache Chủ đề Lễ hội (Seasonal Theme State Cache)
+Được lưu tại `services/seasonalThemeService.ts`.
+*   `mode`: `'auto' | 'none' | 'christmas' | 'new-year' | 'lunar-tet'` (nạp 1 lần từ `SystemSetting` khi khởi chạy, cập nhật tức thời khi Admin gọi `PUT /api/admin/theme` để `GET /api/admin/theme` đạt 0 query DB ở trạng thái ổn định).
+*   `updatedBy`: Username của Admin hoặc `'system'`.
+*   `updatedAt`: ISO timestamp hoặc `null`.

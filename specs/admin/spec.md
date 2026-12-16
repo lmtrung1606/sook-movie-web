@@ -34,3 +34,6 @@ Module Admin cung cấp công cụ kiểm duyệt và phân tích thống kê ch
 ### Danh sách chặn (Blacklisting)
 *   **REQ-ADMIN-007:** GIVEN admin đã xác thực WHEN họ thêm một phim vào Blacklist toàn cục THEN hệ thống SHALL lưu vào database VÀ xóa bộ nhớ cache của public blacklist.
 *   **REQ-ADMIN-008:** GIVEN admin đã xác thực WHEN họ thêm một slug vào Blacklist cá nhân của một user THEN hệ thống SHALL cập nhật trường `personalBlacklist` của user đó.
+
+### Chủ đề Lễ hội Theo mùa (Seasonal Holiday Themes)
+*   **REQ-ADMIN-009 (`REQ-THEME-001`, `REQ-THEME-002`):** GIVEN admin đã xác thực WHEN họ chuyển chế độ chủ đề lễ hội (`'auto'`, `'none'`, `'christmas'`, `'new-year'`, `'lunar-tet'`) THEN hệ thống SHALL lưu bền vững vào collection `SystemSetting`, cập nhật RAM cache, trả về `{ mode, effectiveTheme, updatedBy, updatedAt }` VÀ phát sóng tức thời sự kiện `seasonal-theme-updated` qua Socket.IO cho mọi client đang kết nối. Khi `mode === 'auto'`, hệ thống SHALL tự động kích hoạt chủ đề theo múi giờ Việt Nam (`UTC+7`): Giáng Sinh (`15/12 – 26/12`), Giao Thừa & Năm Mới (`28/12 – 03/01`), và Tết Nguyên Đán (`[-7 ngày, +6 ngày]` quanh Mùng 1 Tết Âm lịch `2025–2036`).

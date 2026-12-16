@@ -22,6 +22,9 @@ router.get('/blacklist/public', adminController.getPublicBlacklist);
 // PUBLIC — frontend check trạng thái maintenance mode
 router.get('/maintenance', adminController.getMaintenanceStatus);
 
+// PUBLIC — frontend đọc cấu hình chủ đề lễ hội hiện hành (REQ-THEME-001, REQ-THEME-002)
+router.get('/theme', adminController.getSeasonalTheme);
+
 // === PROTECTED (phải có admin token) ===
 router.get('/verify', adminAuth, adminController.verify);
 router.get('/stats', adminAuth, adminController.getStats);
@@ -33,6 +36,9 @@ router.delete('/rooms/:roomId', adminAuth, adminController.forceCloseRoom);
 // Maintenance mode toggle (PROTECTED)
 router.post('/maintenance', adminAuth, adminController.enableMaintenance);
 router.delete('/maintenance', adminAuth, adminController.disableMaintenance);
+
+// Seasonal holiday theme mode control (PROTECTED — REQ-THEME-001)
+router.put('/theme', adminAuth, adminController.updateSeasonalTheme);
 
 // Global Blacklist routes (PROTECTED)
 router.get('/blacklist', adminAuth, adminController.getBlacklist);

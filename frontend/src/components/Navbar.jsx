@@ -2,6 +2,9 @@ import React, { useEffect, useState, useContext, useMemo, useCallback } from 're
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
+import { useSeasonalTheme } from '../context/SeasonalThemeContext';
+import { SookSeasonalWordmark } from './seasonal/SeasonalIcons';
+import SeasonalHeaderGarland from './seasonal/SeasonalHeaderGarland';
 import { getMovieImageUrl } from '../utils/imageHelper';
 import { loadBlacklistCache, fetchBlacklistWithCache } from '../utils/blacklistHelper';
 import {
@@ -52,6 +55,7 @@ const Navbar = ({
   externalBlacklist = null,
 }) => {
   const { user, logout } = useContext(AuthContext);
+  const { effectiveTheme, themeMeta } = useSeasonalTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const isHomePage = location.pathname === '/';
@@ -239,13 +243,20 @@ const Navbar = ({
           : 'bg-gradient-to-b from-black/85 via-black/45 to-transparent'
       }`}
     >
+      {effectiveTheme !== 'none' && themeMeta.hairlineClass && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r ${themeMeta.hairlineClass}`}
+        />
+      )}
+      <SeasonalHeaderGarland hidden={isMobileMenuOpen} />
       <div className="flex items-center justify-between w-full md:w-auto">
         <button
           type="button"
           onClick={handleLogoClick}
-          className="text-3xl font-black text-[#E50914] tracking-wider cursor-pointer focus:outline-none hover:opacity-90 transition"
+          className="font-black text-[#E50914] tracking-wider cursor-pointer focus:outline-none hover:opacity-90 transition flex items-center"
         >
-          SOOK
+          <SookSeasonalWordmark theme={effectiveTheme} />
         </button>
 
         {/* Hamburger Icon for Mobile */}

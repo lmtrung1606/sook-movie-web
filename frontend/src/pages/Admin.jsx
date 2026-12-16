@@ -10,6 +10,7 @@ import DashboardTab from '../components/admin/DashboardTab';
 import UsersTab from '../components/admin/UsersTab';
 import RoomsTab from '../components/admin/RoomsTab';
 import BlacklistTab from '../components/admin/BlacklistTab';
+import SeasonalThemeTab from '../components/admin/SeasonalThemeTab';
 
 const Admin = () => {
   const navigate = useNavigate();
@@ -153,7 +154,7 @@ const Admin = () => {
         onToggleMaintenance={toggleMaintenance}
       />
 
-      <div className="max-w-7xl mx-auto px-6 md:px-10 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 py-5 sm:py-8">
         <AdminTabs activeTab={activeTab} setActiveTab={setActiveTab} />
 
         {activeTab === 'dashboard' && <DashboardTab stats={stats} />}
@@ -179,6 +180,10 @@ const Admin = () => {
             handleAuthError={handleAuthError}
             refreshTrigger={refreshTrigger}
           />
+        )}
+
+        {activeTab === 'seasonal' && (
+          <SeasonalThemeTab handleAuthError={handleAuthError} />
         )}
       </div>
     </div>

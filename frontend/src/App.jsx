@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import Home from './pages/Home';
 import { AuthProvider } from './context/AuthContext';
+import { SeasonalThemeProvider } from './context/SeasonalThemeContext';
+import SeasonalCanvasOverlay from './components/seasonal/SeasonalCanvasOverlay';
 import { Toaster } from 'react-hot-toast';
 import apiClient from './utils/apiClient';
 import socket from './services/socket';
@@ -155,16 +157,19 @@ function App() {
 
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <Toaster position="top-right" />
-        <VietnamBadge />
-        <DisclaimerPopup />
-        <AppRoutes
-          maintenance={maintenance}
-          maintenanceLoading={maintenanceLoading}
-          onRetry={checkMaintenance}
-        />
-      </BrowserRouter>
+      <SeasonalThemeProvider>
+        <BrowserRouter>
+          <Toaster position="top-right" />
+          <SeasonalCanvasOverlay disabled={maintenance.enabled || maintenanceLoading} />
+          <VietnamBadge />
+          <DisclaimerPopup />
+          <AppRoutes
+            maintenance={maintenance}
+            maintenanceLoading={maintenanceLoading}
+            onRetry={checkMaintenance}
+          />
+        </BrowserRouter>
+      </SeasonalThemeProvider>
     </AuthProvider>
   );
 }

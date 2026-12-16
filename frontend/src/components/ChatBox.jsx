@@ -1,11 +1,15 @@
 import React, { useState, useEffect, useRef, useCallback, useContext } from 'react';
 import socket from '../services/socket';
 import { AuthContext } from '../context/AuthContext';
+import { useSeasonalTheme } from '../context/SeasonalThemeContext';
+import { normalizeReactionKind } from '../utils/seasonalThemeCore';
+import { ReactionVectorIcon } from './seasonal/SeasonalIcons';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 
 const ChatBox = ({ roomId, initialMessages = [] }) => {
   const { user } = useContext(AuthContext);
+  const { themeMeta } = useSeasonalTheme();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [hearts, setHearts] = useState([]);
@@ -17,14 +21,15 @@ const ChatBox = ({ roomId, initialMessages = [] }) => {
   const chatContainerRef = useRef(null);
   const heartIdCounter = useRef(0);
 
-  const spawnHeart = useCallback(() => {
+  const spawnReaction = useCallback((rawKind = 'heart') => {
     const id = heartIdCounter.current++;
-    const left = Math.random() * 80 + 10; // 10% to 90%
-    setHearts(prev => [...prev, { id, left }]);
-    
+    const left = Math.random() * 76 + 12; // 12% to 88%
+    const kind = normalizeReactionKind(rawKind);
+    setHearts((prev) => [...prev, { id, left, kind }]);
+
     setTimeout(() => {
-      setHearts(prev => prev.filter(h => h.id !== id));
-    }, 1000);
+      setHearts((prev) => prev.filter((h) => h.id !== id));
+    }, 1100);
   }, []);
 
   useEffect(() => {
@@ -55,8 +60,8 @@ const ChatBox = ({ roomId, initialMessages = [] }) => {
       ]);
     };
 
-    const onReaction = () => {
-      spawnHeart();
+    const onReaction = (payload) => {
+      spawnReaction(payload);
     };
 
     socket.on('chat-message', onChatMessage);
@@ -66,7 +71,7 @@ const ChatBox = ({ roomId, initialMessages = [] }) => {
       socket.off('chat-message', onChatMessage);
       socket.off('reaction', onReaction);
     };
-  }, [spawnHeart, user?.username]);
+  }, [spawnReaction, user?.username]);
 
   useEffect(() => {
     if (chatContainerRef.current) {
@@ -132,22 +137,27 @@ const ChatBox = ({ roomId, initialMessages = [] }) => {
     setShowGifMenu(false);
   };
 
-  const sendReaction = () => {
-    spawnHeart();
-    socket.emit('reaction');
+  const sendReaction = (kind = 'heart') => {
+    const safeKind = normalizeReactionKind(kind);
+    spawnReaction(safeKind);
+    socket.emit('reaction', { kind: safeKind });
   };
+
+  const activeReactions = themeMeta?.reactions?.length
+    ? themeMeta.reactions
+    : [{ kind: 'heart', label: 'Thả tim' }];
 
   return (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden relative">
-      {/* Floating Hearts Container */}
+      {/* Floating Vector Reactions Container (0% Unicode Emoji — REQ-THEME-004 & REQ-THEME-005) */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-50">
-        {hearts.map(h => (
-          <div 
-            key={h.id} 
-            className="absolute bottom-12 text-3xl animate-float-up"
+        {hearts.map((h) => (
+          <div
+            key={h.id}
+            className="absolute bottom-12 animate-float-up drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]"
             style={{ left: `${h.left}%` }}
           >
-            ❤️
+            <ReactionVectorIcon kind={h.kind} className="w-7 h-7" />
           </div>
         ))}
       </div>
@@ -235,14 +245,22 @@ const ChatBox = ({ roomId, initialMessages = [] }) => {
           GIF
         </button>
 
-        <button
-          type="button"
-          onClick={sendReaction}
-          className="text-xl hover:bg-[#333] p-1.5 rounded-full transition-colors flex-shrink-0"
-          title="Thả tim"
-        >
-          ❤️
-        </button>
+        <div className="flex items-center gap-0.5 bg-[#202020] border border-white/[0.08] rounded-full px-1 py-0.5 flex-shrink-0 transition-all">
+          {(input.trim().length > 0 ? activeReactions.slice(0, 1) : activeReactions).map(
+            (item) => (
+              <button
+                key={item.kind}
+                type="button"
+                onClick={() => sendReaction(item.kind)}
+                className="hover:bg-white/[0.1] active:scale-90 p-1 sm:p-1.5 rounded-full transition-all flex-shrink-0 cursor-pointer"
+                title={item.label}
+                aria-label={item.label}
+              >
+                <ReactionVectorIcon kind={item.kind} className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              </button>
+            )
+          )}
+        </div>
         <input
           type="text"
           value={input}
