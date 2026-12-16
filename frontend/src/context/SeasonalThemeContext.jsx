@@ -25,6 +25,8 @@ const SeasonalThemeContext = createContext({
   themeMeta: SEASONAL_THEME_META.none,
   updatedBy: 'system',
   updatedAt: null,
+  pinnedMovies: [],
+  pinnedMoviesByTheme: {},
   refreshTheme: async () => {},
   applyThemePayload: () => {},
 });
@@ -37,6 +39,8 @@ export function SeasonalThemeProvider({ children }) {
       effectiveTheme: resolveEffectiveSeasonalTheme(initialMode),
       updatedBy: 'system',
       updatedAt: null,
+      pinnedMovies: [],
+      pinnedMoviesByTheme: {},
     };
   });
 
@@ -53,24 +57,38 @@ export function SeasonalThemeProvider({ children }) {
       // Ignore private storage quota errors
     }
 
-    const nextState = {
-      mode: payload.mode,
-      effectiveTheme: resolved,
-      updatedBy: payload.updatedBy || 'system',
-      updatedAt: payload.updatedAt || null,
-    };
+    setThemeState((prev) => {
+      const nextMap =
+        payload.pinnedMoviesByTheme && typeof payload.pinnedMoviesByTheme === 'object'
+          ? payload.pinnedMoviesByTheme
+          : prev.pinnedMoviesByTheme;
+      const nextPins = Array.isArray(payload.pinnedMovies)
+        ? payload.pinnedMovies
+        : resolved !== 'none' && Array.isArray(nextMap?.[resolved])
+          ? nextMap[resolved]
+          : [];
 
-    setThemeState(nextState);
+      const nextState = {
+        mode: payload.mode,
+        effectiveTheme: resolved,
+        updatedBy: payload.updatedBy || prev.updatedBy || 'system',
+        updatedAt: payload.updatedAt ?? prev.updatedAt ?? null,
+        pinnedMovies: nextPins,
+        pinnedMoviesByTheme: nextMap || {},
+      };
 
-    if (broadcastCrossTab && typeof BroadcastChannel !== 'undefined') {
-      try {
-        const ch = new BroadcastChannel(CHANNEL_NAME);
-        ch.postMessage(nextState);
-        ch.close();
-      } catch {
-        // Ignore unsupported BroadcastChannel environments
+      if (broadcastCrossTab && typeof BroadcastChannel !== 'undefined') {
+        try {
+          const ch = new BroadcastChannel(CHANNEL_NAME);
+          ch.postMessage(nextState);
+          ch.close();
+        } catch {
+          // Ignore unsupported BroadcastChannel environments
+        }
       }
-    }
+
+      return nextState;
+    });
   }, []);
 
   const refreshTheme = useCallback(async () => {
@@ -87,13 +105,11 @@ export function SeasonalThemeProvider({ children }) {
   useEffect(() => {
     refreshTheme();
 
-    // Lắng nghe realtime từ Backend qua Socket.IO (khi đang ở Lobby / Room / Watch / Admin)
     const handleSocketUpdate = (payload) => {
       applyThemePayload(payload, false);
     };
     socket.on('seasonal-theme-updated', handleSocketUpdate);
 
-    // Lắng nghe đồng bộ tức thời giữa các Tab cùng trình duyệt (ví dụ Admin đổi ở Tab 1 -> Tab 2 cập nhật 0ms)
     let channel = null;
     if (typeof BroadcastChannel !== 'undefined') {
       try {
@@ -113,7 +129,6 @@ export function SeasonalThemeProvider({ children }) {
     };
     window.addEventListener('storage', handleStorage);
 
-    // Khi user quay lại tab đang mở Trang Chủ (nơi socket chưa autoConnect), đồng bộ nhẹ nhàng
     const handleVisibility = () => {
       if (!document.hidden && !socket.connected) {
         refreshTheme();
@@ -121,13 +136,16 @@ export function SeasonalThemeProvider({ children }) {
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
-    // Tự động tính lại effectiveTheme mỗi 60s nếu đang để mode = 'auto' và vừa bước qua mốc 00:00
     const clockTimer = setInterval(() => {
       setThemeState((prev) => {
         if (prev.mode !== 'auto') return prev;
         const recalculated = resolveEffectiveSeasonalTheme('auto');
         if (recalculated === prev.effectiveTheme) return prev;
-        return { ...prev, effectiveTheme: recalculated };
+        const nextPins =
+          recalculated !== 'none' && Array.isArray(prev.pinnedMoviesByTheme?.[recalculated])
+            ? prev.pinnedMoviesByTheme[recalculated]
+            : [];
+        return { ...prev, effectiveTheme: recalculated, pinnedMovies: nextPins };
       });
     }, 60000);
 
@@ -140,7 +158,6 @@ export function SeasonalThemeProvider({ children }) {
     };
   }, [applyThemePayload, refreshTheme]);
 
-  // Gắn data-seasonal-theme lên thẻ <html> để CSS toàn cục có thể tinh chỉnh viền sáng tinh tế nếu cần
   useEffect(() => {
     document.documentElement.setAttribute('data-seasonal-theme', themeState.effectiveTheme);
   }, [themeState.effectiveTheme]);
@@ -152,6 +169,8 @@ export function SeasonalThemeProvider({ children }) {
       themeMeta: SEASONAL_THEME_META[themeState.effectiveTheme] || SEASONAL_THEME_META.none,
       updatedBy: themeState.updatedBy,
       updatedAt: themeState.updatedAt,
+      pinnedMovies: themeState.pinnedMovies,
+      pinnedMoviesByTheme: themeState.pinnedMoviesByTheme,
       refreshTheme,
       applyThemePayload,
     }),

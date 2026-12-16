@@ -37,8 +37,9 @@ router.delete('/rooms/:roomId', adminAuth, adminController.forceCloseRoom);
 router.post('/maintenance', adminAuth, adminController.enableMaintenance);
 router.delete('/maintenance', adminAuth, adminController.disableMaintenance);
 
-// Seasonal holiday theme mode control (PROTECTED — REQ-THEME-001)
+// Seasonal holiday theme mode & editorial pinned movies control (PROTECTED — REQ-THEME-001, REQ-THEME-008)
 router.put('/theme', adminAuth, adminController.updateSeasonalTheme);
+router.put('/theme/pins', adminAuth, adminController.updateSeasonalPins);
 
 // Global Blacklist routes (PROTECTED)
 router.get('/blacklist', adminAuth, adminController.getBlacklist);

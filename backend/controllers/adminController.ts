@@ -11,7 +11,9 @@ import {
 import { getGlobalBlacklist, invalidateGlobalBlacklistCache } from '../services/blacklistService';
 import {
   getSeasonalThemeState,
+  isPinnableTheme,
   isValidThemeMode,
+  updateSeasonalPinnedMovies,
   updateSeasonalThemeMode,
 } from '../services/seasonalThemeService';
 
@@ -424,7 +426,8 @@ export const updateSeasonalTheme = async (req, res) => {
     const rawMode = req.body?.mode;
     if (!isValidThemeMode(rawMode)) {
       return res.status(400).json({
-        message: 'Chế độ chủ đề lễ hội không hợp lệ. Chỉ chấp nhận: auto, none, christmas, new-year, lunar-tet.',
+        message:
+          'Chế độ chủ đề lễ hội không hợp lệ. Chỉ chấp nhận: auto, none, christmas, new-year, lunar-tet, valentine, vn-national, mid-autumn, halloween.',
       });
     }
 
@@ -445,5 +448,41 @@ export const updateSeasonalTheme = async (req, res) => {
   } catch (error) {
     console.error('Update seasonal theme error:', error);
     res.status(500).json({ message: 'Lỗi cập nhật chủ đề lễ hội.' });
+  }
+};
+
+// PUT /api/admin/theme/pins — PROTECTED (Admin ghim / gỡ ghim phim ưu tiên lên đầu Kệ Phim Lễ Hội)
+export const updateSeasonalPins = async (req, res) => {
+  try {
+    const rawTheme = req.body?.theme;
+    if (!isPinnableTheme(rawTheme)) {
+      return res.status(400).json({
+        message: 'Chủ đề lễ hội cần ghim phim không hợp lệ.',
+      });
+    }
+
+    if (!Array.isArray(req.body?.movies)) {
+      return res.status(400).json({
+        message: 'Danh sách movies phải là một mảng.',
+      });
+    }
+
+    const actor = req.admin?.username || 'admin';
+    const nextState = await updateSeasonalPinnedMovies(rawTheme, req.body.movies, actor);
+    console.log(
+      `📌 [ADMIN] ${actor} cập nhật phim ghim cho mùa "${rawTheme}" (${nextState.pinnedMoviesByTheme[rawTheme]?.length || 0} phim)`
+    );
+
+    const io = req.app.get('io');
+    if (io?.broadcastSeasonalTheme) {
+      io.broadcastSeasonalTheme(nextState);
+    } else if (io?.emit) {
+      io.emit('seasonal-theme-updated', nextState);
+    }
+
+    res.json(nextState);
+  } catch (error) {
+    console.error('Update seasonal pinned movies error:', error);
+    res.status(500).json({ message: 'Lỗi cập nhật danh sách phim ghim.' });
   }
 };

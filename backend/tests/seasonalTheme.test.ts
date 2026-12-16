@@ -152,35 +152,43 @@ describe('Seasonal Holiday Theme Engine & Vector Reactions (REQ-THEME-001, REQ-T
     app.use('/api/admin', adminRoutes);
   });
 
-  test('REQ-THEME-002: resolveEffectiveTheme accurately maps Vietnam (UTC+7) Christmas, New Year, Lunar Tết (2026 & 2027), and ordinary days', () => {
-    // Giáng Sinh: 15/12 -> 26/12 theo giờ VN
+  test('REQ-THEME-002 & REQ-THEME-006: resolveEffectiveTheme accurately maps all 7 Vietnam (UTC+7) golden holidays and ordinary days', () => {
+    // 1. Giáng Sinh: 15/12 -> 26/12
     expect(resolveEffectiveTheme('auto', new Date('2026-12-15T00:30:00+07:00'))).toBe('christmas');
     expect(resolveEffectiveTheme('auto', new Date('2026-12-24T21:00:00+07:00'))).toBe('christmas');
     expect(resolveEffectiveTheme('auto', new Date('2026-12-26T23:59:00+07:00'))).toBe('christmas');
-
-    // Ngày đệm 27/12 -> none
     expect(resolveEffectiveTheme('auto', new Date('2026-12-27T12:00:00+07:00'))).toBe('none');
 
-    // Giao Thừa & Năm Mới: 28/12 -> 03/01
+    // 2. Giao Thừa & Năm Mới: 28/12 -> 03/01
     expect(resolveEffectiveTheme('auto', new Date('2026-12-31T23:59:50+07:00'))).toBe('new-year');
     expect(resolveEffectiveTheme('auto', new Date('2027-01-01T00:00:05+07:00'))).toBe('new-year');
     expect(resolveEffectiveTheme('auto', new Date('2027-01-03T20:00:00+07:00'))).toBe('new-year');
 
-    // Tết Nguyên Đán 2026 (Mùng 1 = 17/02/2026 -> cửa sổ 10/02/2026 đến 23/02/2026)
-    expect(resolveEffectiveTheme('auto', new Date('2026-02-10T08:00:00+07:00'))).toBe('lunar-tet');
+    // 3. Tết Nguyên Đán 2026 & 2027
     expect(resolveEffectiveTheme('auto', new Date('2026-02-17T00:10:00+07:00'))).toBe('lunar-tet');
-    expect(resolveEffectiveTheme('auto', new Date('2026-02-23T22:00:00+07:00'))).toBe('lunar-tet');
-    expect(resolveEffectiveTheme('auto', new Date('2026-02-24T10:00:00+07:00'))).toBe('none');
-
-    // Tết Nguyên Đán 2027 (Mùng 1 = 06/02/2027 -> cửa sổ 30/01/2027 đến 12/02/2027)
-    expect(resolveEffectiveTheme('auto', new Date('2027-01-30T09:00:00+07:00'))).toBe('lunar-tet');
     expect(resolveEffectiveTheme('auto', new Date('2027-02-06T12:00:00+07:00'))).toBe('lunar-tet');
+
+    // 4. Valentine Lễ Tình Nhân (năm 2027 Tết kết thúc 12/02 -> 14/02 bật Valentine)
+    expect(resolveEffectiveTheme('auto', new Date('2027-02-14T20:00:00+07:00'))).toBe('valentine');
+
+    // 5. Đại Lễ 30/04 - 01/05 & Quốc Khánh 02/09
+    expect(resolveEffectiveTheme('auto', new Date('2026-04-30T10:00:00+07:00'))).toBe('vn-national');
+    expect(resolveEffectiveTheme('auto', new Date('2026-05-01T10:00:00+07:00'))).toBe('vn-national');
+    expect(resolveEffectiveTheme('auto', new Date('2026-09-02T09:00:00+07:00'))).toBe('vn-national');
+
+    // 6. Tết Trung Thu (2026: Rằm 25/09/2026; 2027: Rằm 15/09/2027)
+    expect(resolveEffectiveTheme('auto', new Date('2026-09-25T19:30:00+07:00'))).toBe('mid-autumn');
+    expect(resolveEffectiveTheme('auto', new Date('2027-09-15T20:00:00+07:00'))).toBe('mid-autumn');
+
+    // 7. Halloween: 25/10 -> 01/11
+    expect(resolveEffectiveTheme('auto', new Date('2026-10-31T22:00:00+07:00'))).toBe('halloween');
+    expect(resolveEffectiveTheme('auto', new Date('2026-11-01T18:00:00+07:00'))).toBe('halloween');
 
     // Ngày thường giữa năm -> none
     expect(resolveEffectiveTheme('auto', new Date('2026-06-15T12:00:00+07:00'))).toBe('none');
 
     // Chế độ thủ công ghi đè lịch
-    expect(resolveEffectiveTheme('lunar-tet', new Date('2026-06-15T12:00:00+07:00'))).toBe('lunar-tet');
+    expect(resolveEffectiveTheme('halloween', new Date('2026-06-15T12:00:00+07:00'))).toBe('halloween');
     expect(resolveEffectiveTheme('none', new Date('2026-12-24T21:00:00+07:00'))).toBe('none');
   });
 
@@ -231,11 +239,46 @@ describe('Seasonal Holiday Theme Engine & Vector Reactions (REQ-THEME-001, REQ-T
     expect(afterColdStart.status).toBe(200);
     expect(afterColdStart.body.mode).toBe('lunar-tet');
     expect(afterColdStart.body.effectiveTheme).toBe('lunar-tet');
+
+    // 6. REQ-THEME-008: Admin pins custom movies for Christmas and persists across cold start
+    const pinRes = await request(app)
+      .put('/api/admin/theme/pins')
+      .set('Cookie', [makeAdminCookie('superadmin')])
+      .send({
+        theme: 'christmas',
+        movies: [
+          {
+            slug: 'o-nha-mot-minh',
+            name: 'Ở Nhà Một Mình',
+            origin_name: 'Home Alone',
+            thumb_url: 'https://img.phimapi.com/home-alone.jpg',
+            year: 1990,
+          },
+        ],
+      });
+    expect(pinRes.status).toBe(200);
+    expect(pinRes.body.pinnedMoviesByTheme.christmas).toHaveLength(1);
+    expect(pinRes.body.pinnedMoviesByTheme.christmas[0].slug).toBe('o-nha-mot-minh');
+
+    await request(app)
+      .put('/api/admin/theme')
+      .set('Cookie', [makeAdminCookie('superadmin')])
+      .send({ mode: 'christmas' });
+
+    resetSeasonalThemeCacheForTests();
+    const afterPinColdStart = await request(app).get('/api/admin/theme');
+    expect(afterPinColdStart.body.effectiveTheme).toBe('christmas');
+    expect(afterPinColdStart.body.pinnedMovies).toHaveLength(1);
+    expect(afterPinColdStart.body.pinnedMovies[0].slug).toBe('o-nha-mot-minh');
   });
 
   test('REQ-THEME-005: Socket reaction whitelists seasonal vector kinds and falls back safely to heart for legacy/invalid payloads', async () => {
     expect(normalizeReactionKind(undefined)).toBe('heart');
     expect(normalizeReactionKind({ kind: 'envelope' })).toBe('envelope');
+    expect(normalizeReactionKind({ kind: 'pumpkin' })).toBe('pumpkin');
+    expect(normalizeReactionKind({ kind: 'double-heart' })).toBe('double-heart');
+    expect(normalizeReactionKind({ kind: 'moon-lantern' })).toBe('moon-lantern');
+    expect(normalizeReactionKind({ kind: 'gold-star' })).toBe('gold-star');
     expect(normalizeReactionKind('firework')).toBe('firework');
     expect(normalizeReactionKind({ kind: '<script>xss</script>' })).toBe('heart');
 

@@ -1,5 +1,5 @@
-// Bộ Vector SVG kiến trúc tối giản theo phong cách Netflix / Apple TV (REQ-THEME-004)
-// TUYỆT ĐỐI 0% Unicode / OS Emoji — mọi phụ kiện trên SOOK đều dùng đơn vị 'em' để co giãn tỷ lệ 1:1 hoàn hảo trên cả Mobile lẫn Desktop.
+// Bộ Vector SVG kiến trúc tối giản theo phong cách Netflix / Apple TV cho cả 7 Mùa Lễ Hội (REQ-THEME-004)
+// TUYỆT ĐỐI 0% Unicode / OS Emoji — mọi phụ kiện trên SOOK đều dùng đơn vị 'em' co giãn tỷ lệ 1:1 hoàn hảo.
 
 export function SookSeasonalWordmark({ theme = 'none', size = 'md', className = '' }) {
   const sizeStyles =
@@ -17,7 +17,7 @@ export function SookSeasonalWordmark({ theme = 'none', size = 'md', className = 
         hasLeftHat ? 'pl-1.5 pt-1' : ''
       } ${sizeStyles} ${className}`}
     >
-      {/* Giáng Sinh: Mũ Noel Vector co giãn theo đơn vị em ôm khít đỉnh chữ S trên mọi cỡ màn hình */}
+      {/* 1. Giáng Sinh: Mũ Noel Vector tỷ lệ em trên đỉnh chữ S */}
       {theme === 'christmas' && (
         <svg
           aria-hidden="true"
@@ -53,7 +53,7 @@ export function SookSeasonalWordmark({ theme = 'none', size = 'md', className = 
 
       <span>SOOK</span>
 
-      {/* Giáng Sinh: Nhánh lá Holly xanh thông & quả đỏ tỷ lệ em ở vai phải chữ K */}
+      {/* Giáng Sinh: Nhánh lá Holly xanh thông & quả đỏ ở vai phải chữ K */}
       {theme === 'christmas' && (
         <svg
           aria-hidden="true"
@@ -68,7 +68,7 @@ export function SookSeasonalWordmark({ theme = 'none', size = 'md', className = 
         </svg>
       )}
 
-      {/* Giao Thừa & Năm Mới: Cụm Sao Bắc Đẩu Champagne Gold kép theo đơn vị em */}
+      {/* 2. Giao Thừa & Năm Mới: Cụm Sao Bắc Đẩu Champagne Gold kép */}
       {theme === 'new-year' && (
         <svg
           aria-hidden="true"
@@ -88,7 +88,7 @@ export function SookSeasonalWordmark({ theme = 'none', size = 'md', className = 
         </svg>
       )}
 
-      {/* Tết Nguyên Đán: Nhánh Hoa Mai Vàng 5 cánh + nụ xuân tỷ lệ em */}
+      {/* 3. Tết Nguyên Đán: Nhánh Hoa Mai Vàng 5 cánh + nụ xuân */}
       {theme === 'lunar-tet' && (
         <svg
           aria-hidden="true"
@@ -108,6 +108,85 @@ export function SookSeasonalWordmark({ theme = 'none', size = 'md', className = 
           </g>
           <circle cx="21.5" cy="5.5" r="2.2" fill="#FDE047" />
           <circle cx="18.5" cy="3.8" r="1.5" fill="#EF4444" />
+        </svg>
+      )}
+
+      {/* 4. Valentine: Đôi Tim Ruby & Rose-Gold đan vào nhau ở vai chữ K */}
+      {theme === 'valentine' && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 26 22"
+          className="pointer-events-none -mt-[0.44em] ml-[0.04em] w-[0.62em] h-[0.54em] drop-shadow-[0_2px_8px_rgba(244,63,94,0.65)]"
+          fill="none"
+        >
+          <path
+            d="M9.5 17.8C5.4 14.3 2.8 11.7 2.8 8.3C2.8 5.8 4.8 3.9 7.2 3.9C8.6 3.9 9.9 4.6 9.5 5.6C9.9 4.6 11.2 3.9 12.6 3.9C15 3.9 17 5.8 17 8.3C17 11.7 14.4 14.3 10.3 17.8H9.5Z"
+            fill="#FB7185"
+          />
+          <path
+            d="M16.5 19.2C13.2 16.3 11 14.1 11 11.2C11 9.1 12.7 7.5 14.7 7.5C15.9 7.5 16.9 8.1 16.8 9C17.1 8.1 18.1 7.5 19.3 7.5C21.3 7.5 23 9.1 23 11.2C23 14.1 20.8 16.3 17.5 19.2H16.5Z"
+            fill="#E11D48"
+            stroke="#FFE4E6"
+            strokeWidth="0.8"
+          />
+        </svg>
+      )}
+
+      {/* 5. Đại Lễ Việt Nam (30/4 & 2/9): Huy hiệu Sao Vàng 5 cánh chuẩn sắc nét */}
+      {theme === 'vn-national' && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="pointer-events-none -mt-[0.46em] ml-[0.04em] w-[0.56em] h-[0.56em] drop-shadow-[0_0_8px_rgba(250,204,21,0.75)]"
+          fill="none"
+        >
+          <path
+            d="M12 2.2L14.9 8.6L21.9 9.4L16.7 14.1L18.1 21L12 17.5L5.9 21L7.3 14.1L2.1 9.4L9.1 8.6L12 2.2Z"
+            fill="#FACC15"
+            stroke="#FEF9C3"
+            strokeWidth="0.7"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
+
+      {/* 6. Tết Trung Thu: Trăng Rằm Vàng Thu kèm áng mây bạc nhẹ */}
+      {theme === 'mid-autumn' && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 26 24"
+          className="pointer-events-none -mt-[0.44em] ml-[0.05em] w-[0.62em] h-[0.58em] drop-shadow-[0_0_9px_rgba(251,191,36,0.75)]"
+          fill="none"
+        >
+          <circle cx="13" cy="11" r="7.6" fill="#FDE047" />
+          <circle cx="11" cy="9.5" r="6.2" fill="#FEF08A" opacity="0.7" />
+          <path
+            d="M4.5 16.8C6.8 15.2 10.2 15.4 12.6 16.6C15.1 17.8 18.6 17.7 21.5 16.2"
+            stroke="#F8FAFC"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            opacity="0.85"
+          />
+        </svg>
+      )}
+
+      {/* 7. Halloween: Cánh Dơi Gothic Cinema viền hổ phách sắc cạnh */}
+      {theme === 'halloween' && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 28 20"
+          className="pointer-events-none -mt-[0.46em] ml-[0.02em] w-[0.68em] h-[0.5em] -rotate-6 drop-shadow-[0_2px_7px_rgba(249,115,22,0.7)]"
+          fill="none"
+        >
+          <path
+            d="M14 6.5L11.8 3.6L10.8 6.8C7.2 4.2 3.2 4.6 1.4 7.8C4.4 7.8 6.4 9.4 7.2 12.2C9.2 10.8 11.4 11.4 14 14.4C16.6 11.4 18.8 10.8 20.8 12.2C21.6 9.4 23.6 7.8 26.6 7.8C24.8 4.6 20.8 4.2 17.2 6.8L16.2 3.6L14 6.5Z"
+            fill="#18181B"
+            stroke="#FB923C"
+            strokeWidth="1.25"
+            strokeLinejoin="round"
+          />
+          <circle cx="12.8" cy="8.4" r="0.85" fill="#FDBA74" />
+          <circle cx="15.2" cy="8.4" r="0.85" fill="#FDBA74" />
         </svg>
       )}
     </span>
@@ -160,6 +239,54 @@ export function SeasonalEmblemIcon({ theme = 'none', className = 'w-4 h-4' }) {
           <ellipse cx="12" cy="5.4" rx="2.7" ry="4" transform="rotate(288 12 12)" />
         </g>
         <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+      </svg>
+    );
+  }
+
+  if (theme === 'valentine') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <path
+          d="M12 20.4C7.2 16.2 3.5 13 3.5 8.8C3.5 6 5.7 3.8 8.5 3.8C10.2 3.8 11.6 4.6 12 5.9C12.4 4.6 13.8 3.8 15.5 3.8C18.3 3.8 20.5 6 20.5 8.8C20.5 13 16.8 16.2 12 20.4Z"
+          fill="currentColor"
+          fillOpacity="0.22"
+        />
+      </svg>
+    );
+  }
+
+  if (theme === 'vn-national') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none">
+        <path
+          d="M12 2.4L14.85 8.65L21.7 9.45L16.6 14.05L17.95 20.8L12 17.4L6.05 20.8L7.4 14.05L2.3 9.45L9.15 8.65L12 2.4Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  if (theme === 'mid-autumn') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="8.5" fill="currentColor" fillOpacity="0.16" />
+        <path
+          d="M12 5.2L13.7 9.5L18.3 10L14.9 13.1L15.8 17.6L12 15.3L8.2 17.6L9.1 13.1L5.7 10L10.3 9.5L12 5.2Z"
+          fill="currentColor"
+          stroke="none"
+        />
+      </svg>
+    );
+  }
+
+  if (theme === 'halloween') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 6.5C12 4.6 13.2 3.3 14.6 3" />
+        <ellipse cx="12" cy="13.5" rx="8.5" ry="6.8" fill="currentColor" fillOpacity="0.16" />
+        <path d="M9.2 11.8L10.4 13.2L8.4 13.4Z" fill="currentColor" />
+        <path d="M14.8 11.8L15.6 13.4L13.6 13.2Z" fill="currentColor" />
+        <path d="M8.5 16.2C10.2 17.4 13.8 17.4 15.5 16.2" />
       </svg>
     );
   }
@@ -275,6 +402,93 @@ export function ReactionVectorIcon({ kind = 'heart', className = 'w-5 h-5' }) {
           </g>
           <circle cx="12" cy="12" r="2.4" fill="#E50914" />
           <circle cx="12" cy="12" r="1" fill="#FEF9C3" />
+        </svg>
+      );
+
+    case 'double-heart':
+      return (
+        <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none">
+          <path
+            d="M9 17.6C5.1 14.2 2.5 11.7 2.5 8.4C2.5 6 4.4 4.2 6.8 4.2C8.1 4.2 9.4 4.9 9 5.9C9.4 4.9 10.7 4.2 12 4.2C14.4 4.2 16.3 6 16.3 8.4C16.3 11.7 13.7 14.2 9.8 17.6H9Z"
+            fill="#FDA4AF"
+          />
+          <path
+            d="M15.4 20.2C12 17.2 9.8 15 9.8 12C9.8 9.9 11.5 8.2 13.6 8.2C14.8 8.2 15.8 8.8 15.8 9.7C16 8.8 17 8.2 18.2 8.2C20.3 8.2 22 9.9 22 12C22 15 19.8 17.2 16.4 20.2H15.4Z"
+            fill="#E11D48"
+            stroke="#FFF1F2"
+            strokeWidth="0.9"
+          />
+        </svg>
+      );
+
+    case 'rose':
+      return (
+        <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none">
+          <path d="M12 13.5V21" stroke="#22C55E" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M12 17.5C14.2 16.2 15.8 16.2 16.8 17.4C15.5 18.8 13.8 18.8 12 17.5Z" fill="#22C55E" />
+          <path
+            d="M12 3.5C8.5 3.5 6.5 6.2 6.8 9.5C7.1 12.4 9.3 14.2 12 14.2C14.7 14.2 16.9 12.4 17.2 9.5C17.5 6.2 15.5 3.5 12 3.5Z"
+            fill="#E11D48"
+          />
+          <path
+            d="M9.2 7.2C10.5 5.8 13.5 5.8 14.8 7.4C13.6 9.1 10.4 9.1 9.2 7.2Z"
+            fill="#FDA4AF"
+          />
+        </svg>
+      );
+
+    case 'gold-star':
+      return (
+        <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none">
+          <path
+            d="M12 2.2L14.9 8.6L21.9 9.4L16.7 14.1L18.1 21L12 17.5L5.9 21L7.3 14.1L2.1 9.4L9.1 8.6L12 2.2Z"
+            fill="#FACC15"
+            stroke="#FEF9C3"
+            strokeWidth="0.9"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'moon-lantern':
+      return (
+        <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none">
+          <circle cx="12" cy="11.5" r="8.2" fill="#DC2626" stroke="#FACC15" strokeWidth="1.3" />
+          <path
+            d="M12 4.8L13.7 9.1L18.3 9.6L14.9 12.6L15.8 17.1L12 14.8L8.2 17.1L9.1 12.6L5.7 9.6L10.3 9.1L12 4.8Z"
+            fill="#FEF08A"
+          />
+          <line x1="12" y1="19.8" x2="12" y2="22.5" stroke="#FACC15" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'pumpkin':
+      return (
+        <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none">
+          <path d="M12 6.2C12 4.5 13.2 3.2 14.5 2.8" stroke="#22C55E" strokeWidth="1.8" strokeLinecap="round" />
+          <ellipse cx="12" cy="13.6" rx="8.8" ry="6.8" fill="#EA580C" stroke="#FDBA74" strokeWidth="0.9" />
+          <path d="M8.5 11.4L10.3 13.2L7.7 13.4Z" fill="#FEF08A" />
+          <path d="M15.5 11.4L16.3 13.4L13.7 13.2Z" fill="#FEF08A" />
+          <path
+            d="M8.2 15.8L9.8 16.9L11.1 15.9L12.9 16.9L14.2 15.9L15.8 15.8"
+            stroke="#FEF08A"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'bat':
+      return (
+        <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none">
+          <path
+            d="M12 8.2L10.2 5.5L9.4 8.4C6.2 6.1 2.8 6.5 1.2 9.4C3.8 9.4 5.5 10.8 6.2 13.3C7.9 12.1 9.8 12.6 12 15.3C14.2 12.6 16.1 12.1 17.8 13.3C18.5 10.8 20.2 9.4 22.8 9.4C21.2 6.5 17.8 6.1 14.6 8.4L13.8 5.5L12 8.2Z"
+            fill="#18181B"
+            stroke="#FB923C"
+            strokeWidth="1.35"
+            strokeLinejoin="round"
+          />
         </svg>
       );
 

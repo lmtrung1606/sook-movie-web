@@ -15,8 +15,8 @@ Lấy trạng thái bảo trì hiện tại.
 *   **Response (200):** `{ "enabled": boolean, "message": string, "enabledAt": Date }`
 
 ### `GET /api/admin/theme`
-Lấy cấu hình chủ đề lễ hội hiện hành và chủ đề hiệu lực đã được tính toán theo lịch Việt Nam (`UTC+7`).
-*   **Response (200):** `{ "mode": "auto" | "none" | "christmas" | "new-year" | "lunar-tet", "effectiveTheme": "none" | "christmas" | "new-year" | "lunar-tet", "updatedBy": string, "updatedAt": string | null }`
+Lấy cấu hình chủ đề lễ hội hiện hành, chủ đề hiệu lực theo lịch Việt Nam (`UTC+7`) và danh sách phim được Admin ghim cho mùa đó.
+*   **Response (200):** `{ "mode": "auto" | "none" | "christmas" | "new-year" | "lunar-tet" | "valentine" | "vn-national" | "mid-autumn" | "halloween", "effectiveTheme": string, "updatedBy": string, "updatedAt": string | null, "pinnedMovies": Array<PinnedMovie>, "pinnedMoviesByTheme": Record<string, Array<PinnedMovie>> }`
 
 ### `GET /api/admin/blacklist/public`
 Lấy blacklist toàn cục (đã được trộn thêm blacklist cá nhân nếu người dùng có phiên đăng nhập hợp lệ qua JWT Cookie `token`).
@@ -55,9 +55,14 @@ Tắt chế độ bảo trì và phát sóng lại cho socket.
 
 ### `PUT /api/admin/theme`
 Cập nhật chế độ chủ đề lễ hội toàn hệ thống, lưu vào MongoDB (`SystemSetting`), làm mới RAM cache, và phát sóng sự kiện `seasonal-theme-updated` qua Socket.IO tới toàn bộ client.
-*   **Request:** `{ "mode": "auto" | "none" | "christmas" | "new-year" | "lunar-tet" }`
-*   **Response (200):** `{ "mode": string, "effectiveTheme": string, "updatedBy": string, "updatedAt": string }`
+*   **Request:** `{ "mode": "auto" | "none" | "christmas" | "new-year" | "lunar-tet" | "valentine" | "vn-national" | "mid-autumn" | "halloween" }`
+*   **Response (200):** `{ "mode": string, "effectiveTheme": string, "updatedBy": string, "updatedAt": string, "pinnedMovies": Array<PinnedMovie>, "pinnedMoviesByTheme": Record<string, Array<PinnedMovie>> }`
 *   **Response (400):** `{ "message": "Chế độ chủ đề lễ hội không hợp lệ." }`
+
+### `PUT /api/admin/theme/pins`
+Cập nhật danh sách phim được Admin ghim ưu tiên lên đầu Kệ Phim Lễ Hội cho một mùa cụ thể (tối đa 12 phim / mùa), lưu vào `SystemSetting` (`key = 'seasonal_pinned_movies'`) và phát sóng `seasonal-theme-updated`.
+*   **Request:** `{ "theme": "christmas" | "new-year" | "lunar-tet" | "valentine" | "vn-national" | "mid-autumn" | "halloween", "movies": Array<{ slug: string, name: string, origin_name?: string, thumb_url?: string, year?: number | string, lang?: string, quality?: string }> }`
+*   **Response (200):** `{ "mode": string, "effectiveTheme": string, "updatedBy": string, "updatedAt": string | null, "pinnedMovies": Array<PinnedMovie>, "pinnedMoviesByTheme": Record<string, Array<PinnedMovie>> }`
 
 ### Các Endpoints cho Blacklist Toàn cục
 *   `GET /api/admin/blacklist?type=...`: Lấy danh sách blacklist.

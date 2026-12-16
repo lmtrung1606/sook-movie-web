@@ -57,7 +57,7 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
 *   **`chat-message`** (Payload): Gửi tin nhắn chat.
     *   *Payload:* `{ displayName, username, avatarUrl, text, gifUrl }`
 *   **`reaction`** (Payload tùy chọn): Gửi biểu tượng cảm xúc Vector vào phòng xem chung.
-    *   *Payload:* `undefined | string | { kind?: 'heart' | 'crystal' | 'star' | 'firework' | 'envelope' | 'blossom' }` (mặc định chuẩn hóa về `'heart'` nếu bỏ trống hoặc nằm ngoài whitelist).
+    *   *Payload:* `undefined | string | { kind?: 'heart' | 'crystal' | 'star' | 'firework' | 'envelope' | 'blossom' | 'double-heart' | 'rose' | 'gold-star' | 'moon-lantern' | 'pumpkin' | 'bat' }` (mặc định chuẩn hóa về `'heart'` nếu bỏ trống hoặc nằm ngoài whitelist).
 
 ## Socket.io Events (Từ Server gửi xuống Client)
 
@@ -92,4 +92,4 @@ Lấy danh sách các phòng công khai đang hoạt động, đã được lọ
 *   **`chat-message`**: Có tin nhắn chat mới.
     *   *Payload:* `{ id: string, senderUsername: string, senderId: string, avatarUrl: string, text: string, gifUrl: string | null, timestamp: Date }`
 *   **`reaction`**: Có người vừa thả cảm xúc Vector trong phòng.
-    *   *Payload:* `{ kind: 'heart' | 'crystal' | 'star' | 'firework' | 'envelope' | 'blossom' }`
+    *   *Payload:* `{ kind: 'heart' | 'crystal' | 'star' | 'firework' | 'envelope' | 'blossom' | 'double-heart' | 'rose' | 'gold-star' | 'moon-lantern' | 'pumpkin' | 'bat' }`

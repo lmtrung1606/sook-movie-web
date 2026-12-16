@@ -3,8 +3,9 @@ import { useLocation } from 'react-router-dom';
 import { useSeasonalTheme } from '../../context/SeasonalThemeContext';
 import { shouldRenderSeasonalCanvas } from '../../utils/seasonalThemeCore';
 
-// Tạo các bitmap sprite nhỏ 48x48 MỘT LẦN DUY NHẤT trên RAM để vòng lặp rAF chỉ gọi ctx.drawImage()
-// -> Giảm 95% chi phí CPU/GPU (< 0.25ms/frame), mượt 60fps ngay cả trên Máy ảo (VM/RDP) không có GPU rời.
+const RISING_THEMES = new Set(['new-year', 'vn-national', 'mid-autumn', 'halloween']);
+
+// Tạo bitmap sprite 48x48 MỘT LẦN DUY NHẤT trên RAM cho cả 7 Mùa Lễ Hội (< 0.25ms/frame)
 function buildThemeSprites(theme) {
   const size = 48;
   const half = size / 2;
@@ -19,7 +20,6 @@ function buildThemeSprites(theme) {
   };
 
   if (theme === 'christmas') {
-    // 1. Tinh thể tuyết 6 nhánh hình học sắc nét
     const crystal = makeCanvas((g) => {
       g.translate(half, half);
       g.strokeStyle = 'rgba(240, 249, 255, 0.96)';
@@ -31,7 +31,6 @@ function buildThemeSprites(theme) {
         g.moveTo(0, 0);
         g.lineTo(0, -19);
         g.stroke();
-
         g.lineWidth = 1.5;
         g.beginPath();
         g.moveTo(0, -11);
@@ -43,7 +42,6 @@ function buildThemeSprites(theme) {
         g.moveTo(0, -6.5);
         g.lineTo(3.2, -9.4);
         g.stroke();
-
         g.rotate(Math.PI / 3);
       }
       g.beginPath();
@@ -52,7 +50,6 @@ function buildThemeSprites(theme) {
       g.fill();
     });
 
-    // 2. Hạt tuyết trắng bokeh có nhân sáng rõ
     const snowOrb = makeCanvas((g) => {
       const grad = g.createRadialGradient(half, half, 1.5, half, half, 20);
       grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
@@ -69,7 +66,6 @@ function buildThemeSprites(theme) {
   }
 
   if (theme === 'new-year') {
-    // 1. Ngôi sao 4 cánh Champagne Gold phát sáng
     const goldStar = makeCanvas((g) => {
       g.translate(half, half);
       const glow = g.createRadialGradient(0, 0, 1, 0, 0, 20);
@@ -97,7 +93,6 @@ function buildThemeSprites(theme) {
       g.fill();
     });
 
-    // 2. Hạt pháo sáng ánh hồng ngọc / hổ phách
     const roseSpark = makeCanvas((g) => {
       const grad = g.createRadialGradient(half, half, 1, half, half, 18);
       grad.addColorStop(0, 'rgba(255, 251, 235, 1)');
@@ -112,8 +107,144 @@ function buildThemeSprites(theme) {
     return { primary: goldStar, secondary: roseSpark };
   }
 
+  if (theme === 'valentine') {
+    const rosePetal = makeCanvas((g) => {
+      g.translate(half, half);
+      g.beginPath();
+      g.moveTo(0, -15);
+      g.bezierCurveTo(14, -10, 13, 9, 0, 16);
+      g.bezierCurveTo(-13, 9, -14, -10, 0, -15);
+      g.closePath();
+      const grad = g.createLinearGradient(0, -15, 0, 16);
+      grad.addColorStop(0, '#FDA4AF');
+      grad.addColorStop(0.55, '#F43F5E');
+      grad.addColorStop(1, '#BE123C');
+      g.fillStyle = grad;
+      g.fill();
+    });
+
+    const rubyBokeh = makeCanvas((g) => {
+      const grad = g.createRadialGradient(half, half, 1, half, half, 18);
+      grad.addColorStop(0, 'rgba(255, 228, 230, 0.95)');
+      grad.addColorStop(0.45, 'rgba(251, 113, 133, 0.55)');
+      grad.addColorStop(1, 'rgba(225, 29, 72, 0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(half, half, 18, 0, Math.PI * 2);
+      g.fill();
+    });
+
+    return { primary: rosePetal, secondary: rubyBokeh };
+  }
+
+  if (theme === 'vn-national') {
+    const fivePointStar = makeCanvas((g) => {
+      g.translate(half, half);
+      g.beginPath();
+      const spikes = 5;
+      const outerR = 16;
+      const innerR = 6.8;
+      let rot = (Math.PI / 2) * 3;
+      const step = Math.PI / spikes;
+      g.moveTo(0, -outerR);
+      for (let i = 0; i < spikes; i += 1) {
+        g.lineTo(Math.cos(rot) * outerR, Math.sin(rot) * outerR);
+        rot += step;
+        g.lineTo(Math.cos(rot) * innerR, Math.sin(rot) * innerR);
+        rot += step;
+      }
+      g.closePath();
+      g.fillStyle = '#FACC15';
+      g.fill();
+    });
+
+    const goldGlow = makeCanvas((g) => {
+      const grad = g.createRadialGradient(half, half, 1, half, half, 18);
+      grad.addColorStop(0, 'rgba(254, 249, 195, 1)');
+      grad.addColorStop(0.45, 'rgba(250, 204, 21, 0.55)');
+      grad.addColorStop(1, 'rgba(229, 9, 20, 0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(half, half, 18, 0, Math.PI * 2);
+      g.fill();
+    });
+
+    return { primary: fivePointStar, secondary: goldGlow };
+  }
+
+  if (theme === 'mid-autumn') {
+    const skyLantern = makeCanvas((g) => {
+      const grad = g.createRadialGradient(half, half, 2, half, half, 20);
+      grad.addColorStop(0, 'rgba(254, 249, 195, 1)');
+      grad.addColorStop(0.42, 'rgba(251, 191, 36, 0.72)');
+      grad.addColorStop(0.75, 'rgba(234, 88, 12, 0.25)');
+      grad.addColorStop(1, 'rgba(234, 88, 12, 0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(half, half, 20, 0, Math.PI * 2);
+      g.fill();
+    });
+
+    const moonSpark = makeCanvas((g) => {
+      g.translate(half, half);
+      g.beginPath();
+      const r = 13;
+      const inner = 3.5;
+      g.moveTo(0, -r);
+      g.lineTo(inner, -inner);
+      g.lineTo(r, 0);
+      g.lineTo(inner, inner);
+      g.lineTo(0, r);
+      g.lineTo(-inner, inner);
+      g.lineTo(-r, 0);
+      g.lineTo(-inner, -inner);
+      g.closePath();
+      g.fillStyle = '#FEF08A';
+      g.fill();
+    });
+
+    return { primary: skyLantern, secondary: moonSpark };
+  }
+
+  if (theme === 'halloween') {
+    const gothicBat = makeCanvas((g) => {
+      g.translate(half, half);
+      g.scale(1.45, 1.45);
+      g.beginPath();
+      g.moveTo(0, -4);
+      g.lineTo(-2.2, -7.2);
+      g.lineTo(-3.2, -3.8);
+      g.bezierCurveTo(-7.5, -6.5, -12, -5.8, -14, -2);
+      g.bezierCurveTo(-10.5, -2, -8.5, -0.2, -7.6, 2.8);
+      g.bezierCurveTo(-5.2, 1.2, -2.8, 1.8, 0, 5.2);
+      g.bezierCurveTo(2.8, 1.8, 5.2, 1.2, 7.6, 2.8);
+      g.bezierCurveTo(8.5, -0.2, 10.5, -2, 14, -2);
+      g.bezierCurveTo(12, -5.8, 7.5, -6.5, 3.2, -3.8);
+      g.lineTo(2.2, -7.2);
+      g.closePath();
+      g.fillStyle = 'rgba(24, 24, 27, 0.92)';
+      g.fill();
+      g.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+      g.lineWidth = 1.1;
+      g.stroke();
+    });
+
+    const mysticEmber = makeCanvas((g) => {
+      const grad = g.createRadialGradient(half, half, 1, half, half, 18);
+      grad.addColorStop(0, 'rgba(254, 215, 170, 1)');
+      grad.addColorStop(0.45, 'rgba(249, 115, 22, 0.65)');
+      grad.addColorStop(0.78, 'rgba(168, 85, 247, 0.25)');
+      grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(half, half, 18, 0, Math.PI * 2);
+      g.fill();
+    });
+
+    return { primary: gothicBat, secondary: mysticEmber };
+  }
+
   // 'lunar-tet'
-  // 1. Bông Mai Vàng 5 cánh nhụy đỏ son
   const apricotFlower = makeCanvas((g) => {
     g.translate(half, half);
     for (let i = 0; i < 5; i += 1) {
@@ -133,7 +264,6 @@ function buildThemeSprites(theme) {
     g.fill();
   });
 
-  // 2. Cánh Hoa Đào Hồng lụa Bezier
   const peachPetal = makeCanvas((g) => {
     g.translate(half, half);
     g.beginPath();
@@ -157,7 +287,6 @@ export default function SeasonalCanvasOverlay({ disabled = false }) {
   const { effectiveTheme } = useSeasonalTheme();
   const canvasRef = useRef(null);
 
-  // Mở khóa hiển thị trên cả Windows VM/RDP; vẫn tắt 100% ở /watch, /room, /admin và khi bảo trì
   const canRender =
     !disabled && shouldRenderSeasonalCanvas(location.pathname, effectiveTheme);
 
@@ -170,7 +299,6 @@ export default function SeasonalCanvasOverlay({ disabled = false }) {
 
     let width = window.innerWidth;
     let height = window.innerHeight;
-    // Giữ DPR <= 1.25 để giảm 40% số pixel fill trên màn hình Retina/4K mà vẫn sắc nét
     const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
 
     const resize = () => {
@@ -184,51 +312,63 @@ export default function SeasonalCanvasOverlay({ disabled = false }) {
 
     const sprites = buildThemeSprites(effectiveTheme);
     const isMobile = width < 768;
-    // 52 hạt chia 3 lớp chiều sâu trên Desktop (26 trên Mobile): nhìn dày dặn không khí lễ hội nhưng vẽ < 0.25ms
-    const count = isMobile ? 26 : 52;
+    const count = isMobile ? 24 : 48;
+    const isRising = RISING_THEMES.has(effectiveTheme);
 
     const createParticle = (initial = false) => {
-      // 3 tầng chiều sâu: 0 = xa (nhỏ, chậm), 1 = trung (vừa), 2 = gần (tinh thể lớn rõ nét)
       const roll = Math.random();
       const layer = roll > 0.76 ? 2 : roll > 0.3 ? 1 : 0;
 
-      if (effectiveTheme === 'new-year') {
-        const sizeByLayer = [7, 12, 18][layer] + Math.random() * 4;
+      if (isRising) {
+        const sizeByLayer =
+          effectiveTheme === 'halloween'
+            ? [8, 13, 21][layer]
+            : [7, 12, 18][layer];
+        const usePrimary =
+          effectiveTheme === 'halloween'
+            ? layer === 2 && Math.random() > 0.45
+            : layer >= 1 && Math.random() > 0.4;
+
         return {
           layer,
           x: Math.random() * width,
-          y: initial ? Math.random() * height : height + 24,
-          size: sizeByLayer,
-          vy: -(0.35 + layer * 0.24 + Math.random() * 0.35),
-          vx: (Math.random() - 0.5) * 0.3,
+          y: initial ? Math.random() * height : height + 26,
+          size: sizeByLayer + Math.random() * 4,
+          vy: -(0.34 + layer * 0.22 + Math.random() * 0.34),
+          vx: (Math.random() - 0.5) * (effectiveTheme === 'halloween' ? 0.55 : 0.3),
           phase: Math.random() * Math.PI * 2,
-          twinkleSpeed: 0.02 + Math.random() * 0.025,
-          alpha: [0.38, 0.62, 0.88][layer],
-          usePrimary: layer >= 1 || Math.random() > 0.45,
+          twinkleSpeed: 0.018 + Math.random() * 0.022,
+          alpha: [0.36, 0.62, 0.88][layer],
+          usePrimary,
           angle: 0,
-          spin: (Math.random() - 0.5) * 0.01,
+          spin: effectiveTheme === 'halloween' ? 0 : (Math.random() - 0.5) * 0.01,
         };
       }
 
-      if (effectiveTheme === 'lunar-tet') {
-        const sizeByLayer = [9, 14, 20][layer] + Math.random() * 4;
+      if (effectiveTheme === 'lunar-tet' || effectiveTheme === 'valentine') {
+        const sizeByLayer = [9, 14, 19][layer] + Math.random() * 4;
         return {
           layer,
           x: Math.random() * width,
           y: initial ? Math.random() * height : -26,
           size: sizeByLayer,
-          vy: 0.48 + layer * 0.25 + Math.random() * 0.42,
-          vx: 0.2 + Math.random() * 0.35,
+          vy: 0.45 + layer * 0.24 + Math.random() * 0.4,
+          vx: 0.16 + Math.random() * 0.32,
           phase: Math.random() * Math.PI * 2,
           twinkleSpeed: 0.018 + Math.random() * 0.015,
-          alpha: [0.42, 0.68, 0.9][layer],
-          usePrimary: layer === 2 ? Math.random() > 0.35 : Math.random() > 0.65,
+          alpha: [0.4, 0.66, 0.88][layer],
+          usePrimary:
+            effectiveTheme === 'valentine'
+              ? Math.random() > 0.35
+              : layer === 2
+                ? Math.random() > 0.35
+                : Math.random() > 0.65,
           angle: Math.random() * Math.PI * 2,
-          spin: (Math.random() - 0.5) * 0.022,
+          spin: (Math.random() - 0.5) * 0.02,
         };
       }
 
-      // 'christmas' — 3 lớp tuyết điện ảnh (tinh thể băng 6 nhánh + tuyết bokeh trắng sáng)
+      // 'christmas'
       const sizeByLayer = [6.5, 11, 18][layer] + Math.random() * 4.5;
       return {
         layer,
@@ -256,7 +396,6 @@ export default function SeasonalCanvasOverlay({ disabled = false }) {
         return;
       }
 
-      // Chuẩn hóa delta-time để tốc độ rơi mượt đồng nhất dù màn hình 60Hz, 120Hz hay VM 30Hz
       const dt = Math.min((nowTs - lastTs) / 16.667, 2.2);
       lastTs = nowTs;
 
@@ -271,30 +410,33 @@ export default function SeasonalCanvasOverlay({ disabled = false }) {
 
         const img = p.usePrimary ? sprites.primary : sprites.secondary;
         const halfSize = p.size * 0.5;
-
-        const dynamicAlpha =
-          effectiveTheme === 'new-year'
-            ? p.alpha * (0.55 + 0.45 * Math.sin(p.phase))
-            : p.alpha;
+        const dynamicAlpha = isRising
+          ? p.alpha * (0.58 + 0.42 * Math.sin(p.phase))
+          : p.alpha;
 
         ctx.globalAlpha = dynamicAlpha;
 
-        if (p.usePrimary || effectiveTheme === 'lunar-tet') {
+        if (p.usePrimary || effectiveTheme === 'lunar-tet' || effectiveTheme === 'valentine') {
           ctx.save();
           ctx.translate(p.x, p.y);
-          ctx.rotate(p.angle);
-          // Hiệu ứng lật cánh hoa 3D nhẹ cho Tết Nguyên Đán
-          if (effectiveTheme === 'lunar-tet' && !p.usePrimary) {
+          ctx.rotate(
+            effectiveTheme === 'halloween' && p.usePrimary
+              ? Math.sin(p.phase) * 0.18
+              : p.angle
+          );
+          if (
+            (effectiveTheme === 'lunar-tet' && !p.usePrimary) ||
+            (effectiveTheme === 'valentine' && p.usePrimary)
+          ) {
             ctx.scale(1, 0.62 + 0.38 * Math.cos(p.phase));
           }
           ctx.drawImage(img, -halfSize, -halfSize, p.size, p.size);
           ctx.restore();
         } else {
-          // Vẽ thẳng không xoay cho hạt tuyết bokeh tròn -> siêu nhanh 0 matrix transform
           ctx.drawImage(img, p.x - halfSize, p.y - halfSize, p.size, p.size);
         }
 
-        if (effectiveTheme === 'new-year') {
+        if (isRising) {
           if (p.y < -28 || p.x < -28 || p.x > width + 28) {
             particles[i] = createParticle(false);
           }

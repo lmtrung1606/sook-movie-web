@@ -7,6 +7,7 @@ import {
   SEASONAL_THEME_META,
   buildSeasonalCuratedMovies,
   computeNewYearCountdown,
+  interleaveMovieBuckets,
   normalizeReactionKind,
   resolveEffectiveSeasonalTheme,
   shouldRenderSeasonalCanvas,
@@ -40,6 +41,26 @@ test('REQ-THEME-002: resolveEffectiveSeasonalTheme maps Vietnam (UTC+7) holiday 
   assert.equal(
     resolveEffectiveSeasonalTheme('auto', new Date('2027-02-06T08:00:00+07:00')),
     'lunar-tet'
+  );
+  assert.equal(
+    resolveEffectiveSeasonalTheme('auto', new Date('2027-02-14T20:00:00+07:00')),
+    'valentine'
+  );
+  assert.equal(
+    resolveEffectiveSeasonalTheme('auto', new Date('2026-04-30T09:00:00+07:00')),
+    'vn-national'
+  );
+  assert.equal(
+    resolveEffectiveSeasonalTheme('auto', new Date('2026-09-02T09:00:00+07:00')),
+    'vn-national'
+  );
+  assert.equal(
+    resolveEffectiveSeasonalTheme('auto', new Date('2026-09-25T19:00:00+07:00')),
+    'mid-autumn'
+  );
+  assert.equal(
+    resolveEffectiveSeasonalTheme('auto', new Date('2026-10-31T21:00:00+07:00')),
+    'halloween'
   );
   assert.equal(
     resolveEffectiveSeasonalTheme('auto', new Date('2026-08-10T12:00:00+07:00')),
@@ -89,7 +110,8 @@ test('REQ-THEME-002: computeNewYearCountdown computes exact time remaining to 00
 });
 
 test('REQ-THEME-004 & REQ-THEME-005: Zero OS/Unicode holiday emojis anywhere in seasonal UI, ChatBox, or Navbar, and NO toggle button on Navbar', () => {
-  const bannedEmojiRegex = /[\u{2744}\u{1F384}\u{1F381}\u{2764}\u{1F386}\u{1F338}\u{1F9E7}\u{2728}]/u;
+  const bannedEmojiRegex =
+    /[\u{2744}\u{1F384}\u{1F381}\u{2764}\u{1F386}\u{1F338}\u{1F9E7}\u{2728}\u{1F383}\u{1F47B}\u{1F987}\u{1F498}\u{1F3EE}]/u;
 
   const filesToAudit = [
     'utils/seasonalThemeCore.js',
@@ -124,31 +146,52 @@ test('REQ-THEME-004 & REQ-THEME-005: Zero OS/Unicode holiday emojis anywhere in 
   assert.equal(chatSrc.includes('<ReactionVectorIcon'), true, 'ChatBox renders custom ReactionVectorIcon');
 });
 
-test('REQ-THEME-004 & REQ-THEME-005: buildSeasonalCuratedMovies prioritizes holiday-matching movies without duplicates and normalizeReactionKind sanitizes inputs', () => {
+test('REQ-THEME-004, REQ-THEME-005 & REQ-THEME-008: Evergreen Classics Pool includes Home Alone, interleaves diverse franchises, and puts Admin Pinned Movies #1', () => {
+  assert.equal(
+    SEASONAL_THEME_META.christmas.apiSearchQueries.includes('home alone'),
+    true,
+    'Christmas Evergreen Classics Pool must query Home Alone'
+  );
+
+  const interleaved = interleaveMovieBuckets([
+    [{ slug: 'home-alone-1' }, { slug: 'home-alone-2' }],
+    [{ slug: 'the-grinch' }],
+    [{ slug: 'klaus' }],
+  ]);
+  assert.deepEqual(
+    interleaved.map((m) => m.slug),
+    ['home-alone-1', 'the-grinch', 'klaus', 'home-alone-2'],
+    'Round-robin interleaving showcases diverse holiday franchises up front'
+  );
+
   const sampleRows = [
+    {
+      isAdminPinned: true,
+      items: [{ slug: 'admin-pinned-1', name: 'Phim Admin Ghim Số 1' }],
+    },
+    {
+      isDedicatedSeasonal: true,
+      items: [{ slug: 'home-alone-1', name: 'Ở Nhà Một Mình' }],
+    },
     {
       items: [
         { slug: 'action-1', name: 'Điệp Viên Bóng Đêm', category: [{ slug: 'hanh-dong' }] },
         { slug: 'xmas-1', name: 'Đêm Giáng Sinh Diệu Kỳ', category: [{ slug: 'gia-dinh' }] },
       ],
     },
-    {
-      items: [
-        { slug: 'xmas-1', name: 'Đêm Giáng Sinh Diệu Kỳ', category: [{ slug: 'gia-dinh' }] },
-        { slug: 'family-1', name: 'Ngôi Nhà Hạnh Phúc', category: [{ slug: 'gia-dinh' }, { slug: 'hai-huoc' }] },
-      ],
-    },
   ];
 
   const curated = buildSeasonalCuratedMovies(sampleRows, 'christmas', 10);
-  assert.equal(curated.length, 3);
-  assert.equal(curated[0].slug, 'xmas-1', 'Holiday keyword + category match ranks first');
-  assert.equal(curated[1].slug, 'family-1', 'Family + comedy match ranks second');
+  assert.equal(curated[0].slug, 'admin-pinned-1', 'Admin pinned movie ranks #1');
+  assert.equal(curated[1].slug, 'home-alone-1', 'Evergreen Classic ranks #2');
+  assert.equal(curated[2].slug, 'xmas-1', 'Keyword match ranks #3');
 
   assert.equal(normalizeReactionKind({ kind: 'blossom' }), 'blossom');
+  assert.equal(normalizeReactionKind({ kind: 'pumpkin' }), 'pumpkin');
+  assert.equal(normalizeReactionKind({ kind: 'double-heart' }), 'double-heart');
   assert.equal(normalizeReactionKind('unknown_payload'), 'heart');
   assert.equal(SEASONAL_THEME_META.christmas.reactions.length, 3);
-  assert.equal(SEASONAL_THEME_META['lunar-tet'].reactions.length, 3);
+  assert.equal(SEASONAL_THEME_META.halloween.reactions.length, 3);
 });
 
 test('REQ-THEME-004 (Responsive): Garland preserves 1:1 bulb aspect ratio on mobile, SOOK uses em scaling, and Showcase avoids double padding', () => {

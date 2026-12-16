@@ -13,7 +13,10 @@ import { getAudioBadgeInfo } from '../utils/audioHelper';
 import { loadBlacklistCache, fetchBlacklistWithCache } from '../utils/blacklistHelper';
 import { mergeWatchHistory, removeLocalWatchHistoryItem } from '../utils/watchHistoryHelper';
 import { useSeasonalTheme } from '../context/SeasonalThemeContext';
-import { buildSeasonalCuratedMovies } from '../utils/seasonalThemeCore';
+import {
+  buildSeasonalCuratedMovies,
+  interleaveMovieBuckets,
+} from '../utils/seasonalThemeCore';
 import SeasonalEditorialPill from '../components/seasonal/SeasonalEditorialPill';
 import SeasonalShowcaseSection from '../components/seasonal/SeasonalShowcaseSection';
 // import AIChatWidget from '../components/AIChatWidget'; // Tạm ẩn chờ nạp tiền API
@@ -43,7 +46,7 @@ const saveSessionCache = (key, data) => {
 
 const Home = () => {
   const { user, removeFavorite, toggleFavorite, removeWatchHistoryItem } = useContext(AuthContext);
-  const { effectiveTheme, themeMeta } = useSeasonalTheme();
+  const { effectiveTheme, themeMeta, pinnedMovies } = useSeasonalTheme();
 
   const handleToggleFavorite = async (e, movie) => {
     e.stopPropagation();
@@ -122,7 +125,7 @@ const Home = () => {
     const queries = themeMeta?.apiSearchQueries || [];
     if (queries.length === 0) return undefined;
 
-    const cacheKey = `sook_seasonal_movies_${effectiveTheme}`;
+    const cacheKey = `sook_seasonal_movies_v2_${effectiveTheme}`;
     try {
       const raw = sessionStorage.getItem(cacheKey);
       if (raw) {
@@ -140,23 +143,25 @@ const Home = () => {
     Promise.allSettled(
       queries.map((q) =>
         axios.get(
-          `https://phimapi.com/v1/api/tim-kiem?keyword=${encodeURIComponent(q)}&limit=10`
+          `https://phimapi.com/v1/api/tim-kiem?keyword=${encodeURIComponent(q)}&limit=6`
         )
       )
     ).then((results) => {
       if (cancelled) return;
-      const merged = [];
+      const buckets = [];
       for (const r of results) {
         if (r.status === 'fulfilled') {
           const items = r.value?.data?.data?.items || [];
-          merged.push(...items);
+          if (items.length > 0) buckets.push(items);
         }
       }
-      setSeasonalApiMovies(merged);
+      // Đan xen kết quả từng thương hiệu kinh điển (Home Alone, The Grinch, Klaus...) để kệ phim luôn đa dạng
+      const interleaved = interleaveMovieBuckets(buckets);
+      setSeasonalApiMovies(interleaved);
       try {
         sessionStorage.setItem(
           cacheKey,
-          JSON.stringify({ data: merged, expiry: Date.now() + 15 * 60 * 1000 })
+          JSON.stringify({ data: interleaved, expiry: Date.now() + 15 * 60 * 1000 })
         );
       } catch {
         // Ignore quota errors
@@ -170,9 +175,13 @@ const Home = () => {
 
   const seasonalCuratedMovies = useMemo(() => {
     if (effectiveTheme === 'none') return [];
+    const allowedPinned = Array.isArray(pinnedMovies)
+      ? pinnedMovies.filter(isMovieAllowed)
+      : [];
     const allowedDedicated = seasonalApiMovies.filter(isMovieAllowed);
     return buildSeasonalCuratedMovies(
       [
+        { items: allowedPinned, isAdminPinned: true },
         { items: allowedDedicated, isDedicatedSeasonal: true },
         { items: filteredHomeData.theater },
         { items: filteredHomeData.trending },
@@ -181,9 +190,9 @@ const Home = () => {
         { items: filteredHomeData.anime },
       ],
       effectiveTheme,
-      14
+      18
     );
-  }, [effectiveTheme, seasonalApiMovies, isMovieAllowed, filteredHomeData]);
+  }, [effectiveTheme, pinnedMovies, seasonalApiMovies, isMovieAllowed, filteredHomeData]);
 
   // Fetch & normalize watch history giữa MongoDB và localStorage (REQ-AUTH-013)
   useEffect(() => {
