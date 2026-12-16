@@ -157,7 +157,7 @@ const MovieDetail = () => {
       {/* Shared Netflix Navbar (REQ-UI-NFX-004) */}
       <Navbar />
 
-      <div className="relative w-full min-h-[68svh] md:h-[85vh] flex flex-col justify-end pt-24 pb-8 md:pb-0">
+      <div className="relative w-full min-h-[68svh] md:min-h-[580px] lg:min-h-[85vh] flex flex-col justify-end pt-28 md:pt-32 pb-8 md:pb-20 lg:pb-24">
         <div className="absolute inset-0">
           <img
             src={getMovieImageUrl(movie.poster_url || movie.thumb_url)}
@@ -169,8 +169,13 @@ const MovieDetail = () => {
           <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/80 to-transparent"></div>
         </div>
 
-        <div className="relative md:absolute md:bottom-1/4 left-0 right-0 px-4 md:px-0 md:left-16 md:right-auto max-w-3xl z-10 text-center md:text-left">
-          <h1 className="text-2xl sm:text-4xl md:text-6xl lg:text-7xl font-black mb-2 shadow-black drop-shadow-2xl mx-auto line-clamp-3 leading-tight">{movie.name}</h1>
+        <div className="relative z-10 w-full max-w-3xl px-4 md:px-0 md:ml-16 text-center md:text-left">
+          <h1
+            title={movie.name}
+            className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-black mb-2 shadow-black drop-shadow-2xl mx-auto md:mx-0 line-clamp-2 md:line-clamp-3 leading-tight"
+          >
+            {movie.name}
+          </h1>
           <h2 className="text-sm sm:text-lg md:text-2xl text-gray-300 font-semibold mb-4 md:mb-6">{movie.origin_name} ({movie.year})</h2>
 
           <div className="flex flex-wrap justify-center md:justify-start items-center gap-2 md:gap-4 mb-6">

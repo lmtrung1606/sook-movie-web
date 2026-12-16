@@ -188,4 +188,12 @@ test('REQ-THEME-004 (Responsive): Garland preserves 1:1 bulb aspect ratio on mob
 
   // AdminTabs supports horizontal swipe on narrow mobile viewports
   assert.equal(adminTabsSrc.includes('overflow-x-auto'), true);
+
+  // Hero sections on Home & MovieDetail must enforce flex top clearance (pt-28 md:pt-32) instead of unbounded upward absolute bottom-1/4
+  const homeSrc = fs.readFileSync(path.join(srcDir, 'pages/Home.jsx'), 'utf8');
+  const detailSrc = fs.readFileSync(path.join(srcDir, 'pages/MovieDetail.jsx'), 'utf8');
+  assert.equal(homeSrc.includes('pt-28 md:pt-32'), true, 'Home Hero enforces top ceiling below Navbar & Garland');
+  assert.equal(homeSrc.includes('md:bottom-1/4'), false, 'Home Hero must not grow upward into SOOK logo');
+  assert.equal(detailSrc.includes('pt-28 md:pt-32'), true, 'MovieDetail Hero enforces top ceiling below Navbar & Garland');
+  assert.equal(detailSrc.includes('md:bottom-1/4'), false, 'MovieDetail Hero must not grow upward into SOOK logo');
 });

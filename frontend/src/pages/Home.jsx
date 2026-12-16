@@ -318,7 +318,7 @@ const Home = () => {
 
       {/* Hero Section (Featured Movie) */}
       {!loading && featuredMovie && currentPage === 1 && (
-        <div className="relative w-full min-h-[440px] h-[72svh] md:h-[85vh] mb-10 md:mb-12">
+        <div className="relative w-full min-h-[460px] md:min-h-[560px] lg:min-h-[85vh] flex flex-col justify-end pt-28 md:pt-32 pb-12 md:pb-20 lg:pb-24 mb-10 md:mb-12">
           <div className="absolute inset-0">
             <img
               src={getMovieImageUrl(featuredMovie.poster_url || featuredMovie.thumb_url)}
@@ -333,9 +333,14 @@ const Home = () => {
             <div className="absolute inset-0 bg-gradient-to-r from-[#141414] via-[#141414]/50 to-transparent"></div>
           </div>
 
-          <div className="absolute bottom-12 md:bottom-1/4 left-0 right-0 px-4 md:px-0 md:left-16 md:right-auto max-w-2xl z-10 text-center md:text-left">
+          <div className="relative z-10 w-full max-w-2xl px-4 md:px-0 md:ml-16 text-center md:text-left">
             <SeasonalEditorialPill variant="hero" />
-            <h2 className="text-4xl md:text-6xl font-black mb-2 md:mb-4 leading-tight shadow-black drop-shadow-2xl">{featuredMovie.name}</h2>
+            <h2
+              title={featuredMovie.name}
+              className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black mb-2 md:mb-4 leading-tight shadow-black drop-shadow-2xl line-clamp-2 md:line-clamp-3"
+            >
+              {featuredMovie.name}
+            </h2>
             <p className="text-gray-300 mb-4 md:mb-6 text-sm md:text-lg line-clamp-3 mx-auto md:mx-0 max-w-lg md:max-w-none">
               Cùng rủ bạn bè hoặc nửa kia của bạn vào phòng để thưởng thức siêu phẩm này ngay lập tức. Tính năng đồng bộ thời gian thực siêu mượt mà!
             </p>
