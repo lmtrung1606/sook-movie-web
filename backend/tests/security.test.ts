@@ -267,10 +267,10 @@ describe('User Login API — No token in response body', () => {
 // TEST SUITE 5: Security Hardening Audit (REQ-SEC-001..006)
 // ============================================================
 describe('Full-Stack Security Hardening (REQ-SEC-001..006)', () => {
-  test('[REQ-SEC-001 & REQ-DOM-001] CORS strict whitelist allows sookk-web.vercel.app and rejects old/foreign *.vercel.app domains', () => {
-    expect(isAllowedCorsOrigin('https://sookk-web.vercel.app', { nodeEnv: 'production' })).toBe(true);
+  test('[REQ-SEC-001 & REQ-DOM-001] CORS strict whitelist allows sook-prv-9x4m7k.vercel.app and rejects old/foreign *.vercel.app domains', () => {
+    expect(isAllowedCorsOrigin('https://sook-prv-9x4m7k.vercel.app', { nodeEnv: 'production' })).toBe(true);
     expect(
-      isAllowedCorsOrigin('https://sookk-web-git-main-lmtrung1606s-projects.vercel.app', {
+      isAllowedCorsOrigin('https://sook-movie-web-git-main-lmtrung1606s-projects.vercel.app', {
         nodeEnv: 'production',
       })
     ).toBe(true);
@@ -280,10 +280,11 @@ describe('Full-Stack Security Hardening (REQ-SEC-001..006)', () => {
       })
     ).toBe(true);
 
-    // Chặn tuyệt đối domain cũ, các trang lạ trên Vercel và localhost khi đang ở môi trường production
+    // Chặn tuyệt đối các domain cũ (sookk-web, sook-movie-web), các trang lạ trên Vercel và localhost khi đang ở môi trường production
+    expect(isAllowedCorsOrigin('https://sookk-web.vercel.app', { nodeEnv: 'production' })).toBe(false);
     expect(isAllowedCorsOrigin('https://sook-movie-web.vercel.app', { nodeEnv: 'production' })).toBe(false);
     expect(isAllowedCorsOrigin('https://evil-attacker.vercel.app', { nodeEnv: 'production' })).toBe(false);
-    expect(isAllowedCorsOrigin('https://sookk-web.vercel.app.evil.com', { nodeEnv: 'production' })).toBe(false);
+    expect(isAllowedCorsOrigin('https://sook-prv-9x4m7k.vercel.app.evil.com', { nodeEnv: 'production' })).toBe(false);
     expect(isAllowedCorsOrigin('http://localhost:5173', { nodeEnv: 'production' })).toBe(false);
 
     // Vẫn cho phép localhost ở môi trường dev
@@ -293,7 +294,7 @@ describe('Full-Stack Security Hardening (REQ-SEC-001..006)', () => {
   test('[REQ-SEC-004] Cross-site HTTPS logout clears cookies with SameSite=None and Secure, and prevents username enumeration', async () => {
     const logoutUserRes = await request(app)
       .post('/api/auth/logout')
-      .set('Origin', 'https://sookk-web.vercel.app');
+      .set('Origin', 'https://sook-prv-9x4m7k.vercel.app');
     expect(logoutUserRes.status).toBe(200);
     const userSetCookie = String(logoutUserRes.headers['set-cookie'] || '');
     expect(userSetCookie).toMatch(/SameSite=None/i);
@@ -301,7 +302,7 @@ describe('Full-Stack Security Hardening (REQ-SEC-001..006)', () => {
 
     const logoutAdminRes = await request(app)
       .post('/api/admin/logout')
-      .set('Origin', 'https://sookk-web.vercel.app');
+      .set('Origin', 'https://sook-prv-9x4m7k.vercel.app');
     expect(logoutAdminRes.status).toBe(200);
     const adminSetCookie = String(logoutAdminRes.headers['set-cookie'] || '');
     expect(adminSetCookie).toMatch(/SameSite=None/i);
