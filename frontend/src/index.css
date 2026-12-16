@@ -246,3 +246,25 @@ body {
   animation: seasonalLanternSway 5.4s ease-in-out infinite;
   will-change: transform;
 }
+
+@keyframes seasonalIceSweep {
+  0% {
+    transform: translateX(-120%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.9;
+  }
+  70%, 100% {
+    transform: translateX(260%);
+    opacity: 0;
+  }
+}
+
+.seasonal-ice-sweep {
+  animation: seasonalIceSweep 6.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}

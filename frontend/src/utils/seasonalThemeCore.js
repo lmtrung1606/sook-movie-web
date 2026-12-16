@@ -238,14 +238,13 @@ export const SEASONAL_THEME_META = {
     curatedRowTitle: 'Tuyển Tập Đêm Giáng Sinh Kinh Điển',
     curatedSubtitle:
       'Ở Nhà Một Mình (Home Alone), The Grinch, Klaus & những thước phim phép màu mùa đông ấm áp nhất',
-    hairlineClass: 'from-emerald-400/80 via-[#E50914] to-amber-300/85',
+    hairlineClass: 'from-sky-200/60 via-white to-sky-200/60',
     pillClass:
-      'bg-gradient-to-r from-[#0F291E]/92 via-[#1A1418]/92 to-[#331016]/92 border-amber-200/45 text-amber-200 shadow-[0_8px_30px_rgba(229,9,20,0.32)]',
+      'bg-gradient-to-r from-[#0F291E]/92 via-[#1A1418]/92 to-[#331016]/92 border-sky-100/45 text-sky-100 shadow-[0_8px_30px_rgba(186,230,253,0.2)]',
     showcaseClass:
-      'bg-[#F4F7FB] border-white/90 shadow-[0_18px_48px_rgba(224,242,254,0.18)]',
+      'bg-gradient-to-br from-[#0D231A] via-[#151821] to-[#261116] border-2 border-sky-100/85 shadow-[0_14px_40px_rgba(0,0,0,0.62),0_0_28px_rgba(224,242,254,0.22)]',
     showcaseBadgeClass:
-      'bg-[#E50914] border-[#E50914] text-white shadow-sm',
-    showcaseIsLight: true,
+      'bg-sky-400/15 border-sky-200/40 text-sky-100',
     accentHex: '#7DD3FC',
     apiSearchQueries: [
       'home alone',
