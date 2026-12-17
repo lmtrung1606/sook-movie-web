@@ -1267,10 +1267,12 @@ const NetflixPlayerOverlay = ({
                       onNextEpisode();
                       revealControls();
                     }}
-                    className="bg-white/15 hover:bg-white/25 text-white text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 min-h-[34px] rounded flex items-center gap-1 transition cursor-pointer whitespace-nowrap mr-0.5"
+                    className="bg-white/12 hover:bg-white/22 border border-white/15 text-white text-[11px] sm:text-xs font-bold px-2.5 min-h-[34px] rounded-md flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap mr-0.5"
                     title="Tập tiếp theo"
                   >
-                    <span>⏭</span>
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M5.5 5.25a.75.75 0 0 1 1.18-.61l8.5 6a.75.75 0 0 1 0 1.22l-8.5 6a.75.75 0 0 1-1.18-.61V5.25Zm11.75-.5a.75.75 0 0 1 .75.75v13a.75.75 0 0 1-1.5 0v-13a.75.75 0 0 1 .75-.75Z" />
+                    </svg>
                     <span className="hidden sm:inline">Tập tiếp</span>
                   </button>
                 )}
