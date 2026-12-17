@@ -153,3 +153,38 @@ test('REQ-HLS-AD-003: stripHlsAds processes 3,000+ line playlist in < 15ms and i
   assert.equal(watchSrc.includes('new Hls(createAdFreeHlsConfig(Hls))'), true);
   assert.equal(playerSrc.includes('new Hls(createAdFreeHlsConfig(Hls))'), true);
 });
+
+test('REQ-HLS-AD-004 & REQ-HLS-AD-005: stripHlsAds restores inherited #EXT-X-KEY across dropped ad blocks and configures AV sync parameters', () => {
+  // Trường hợp segment 1 dùng AES-128, quảng cáo đặt METHOD=NONE, segment 2 không mã hóa nhưng không ghi lại METHOD=NONE
+  const encryptedThenClear = [
+    '#EXTM3U',
+    '#EXT-X-KEY:METHOD=AES-128,URI="https://cdn.example/key.bin"',
+    '#EXTINF:4.0,',
+    'part1.ts',
+    '#EXT-X-DISCONTINUITY',
+    '#EXT-X-KEY:METHOD=NONE',
+    '#EXTINF:5.0,',
+    'convertv9/ad_1.ts',
+    '#EXT-X-DISCONTINUITY',
+    '#EXTINF:4.0,',
+    'part2_clear.ts',
+    '#EXT-X-ENDLIST',
+  ].join('\n');
+
+  const keyRes = stripHlsAds(encryptedThenClear);
+  assert.equal(keyRes.removedSegments, 1);
+  assert.equal(keyRes.text.includes('convertv9/ad_1.ts'), false);
+  // Sau điểm nối DISCONTINUITY phải có #EXT-X-KEY:METHOD=NONE để không dùng nhầm key AES-128 của part1 cho part2_clear
+  const lines = keyRes.text.split('\n');
+  const discIdx = lines.indexOf('#EXT-X-DISCONTINUITY');
+  assert.equal(discIdx > 0, true);
+  assert.equal(lines[discIdx + 1], '#EXT-X-KEY:METHOD=NONE');
+
+  class FakeLoader {}
+  const cfg = createAdFreeHlsConfig({ DefaultConfig: { loader: FakeLoader } });
+  assert.equal(typeof cfg.pLoader, 'function');
+  assert.equal(cfg.maxAudioFramesDrift, 1);
+  assert.equal(cfg.maxBufferHole, 0.5);
+  assert.equal(cfg.nudgeOffset, 0.1);
+  assert.equal(cfg.nudgeMaxRetry, 5);
+});

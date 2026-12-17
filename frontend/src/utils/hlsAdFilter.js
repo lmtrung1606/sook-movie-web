@@ -42,15 +42,20 @@ export function stripHlsAds(playlistText) {
     adSegmentCount: 0,
     durationSec: 0,
     hasEndlist: false,
+    incomingKeyLine: null,
+    keyBeforeFirstSegment: null,
+    outgoingKeyLine: null,
   };
 
   let pendingDuration = 0;
+  let runningOriginalKey = null;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const trimmed = line.trim();
 
     if (trimmed === '#EXT-X-DISCONTINUITY') {
+      current.outgoingKeyLine = runningOriginalKey;
       sections.push(current);
       current = {
         lines: [],
@@ -58,6 +63,9 @@ export function stripHlsAds(playlistText) {
         adSegmentCount: 0,
         durationSec: 0,
         hasEndlist: false,
+        incomingKeyLine: runningOriginalKey,
+        keyBeforeFirstSegment: null,
+        outgoingKeyLine: runningOriginalKey,
       };
       pendingDuration = 0;
       continue;
@@ -65,6 +73,13 @@ export function stripHlsAds(playlistText) {
 
     if (trimmed === '#EXT-X-ENDLIST') {
       current.hasEndlist = true;
+    }
+
+    if (trimmed.startsWith('#EXT-X-KEY:')) {
+      runningOriginalKey = trimmed.includes('METHOD=NONE') ? null : trimmed;
+      if (current.segmentCount === 0 && current.keyBeforeFirstSegment === null) {
+        current.keyBeforeFirstSegment = trimmed;
+      }
     }
 
     if (trimmed.startsWith('#EXTINF:')) {
@@ -84,6 +99,7 @@ export function stripHlsAds(playlistText) {
 
     current.lines.push(line);
   }
+  current.outgoingKeyLine = runningOriginalKey;
   sections.push(current);
 
   let removedSegments = 0;
@@ -118,6 +134,7 @@ export function stripHlsAds(playlistText) {
   let hadKeptMediaSection = false;
   let originalHadEndlist = false;
   let keptHasEndlist = false;
+  let effectiveOutputKey = null;
 
   for (let i = 0; i < sections.length; i++) {
     const sec = sections[i];
@@ -133,10 +150,18 @@ export function stripHlsAds(playlistText) {
       outputLines.push('#EXT-X-DISCONTINUITY');
     }
 
+    // Bảo toàn #EXT-X-KEY hợp lệ nếu section giữ lại dựa vào key kế thừa từ playlist gốc (REQ-HLS-AD-004)
+    if (sec.segmentCount > 0 && sec.keyBeforeFirstSegment === null) {
+      if (sec.incomingKeyLine !== effectiveOutputKey) {
+        outputLines.push(sec.incomingKeyLine || '#EXT-X-KEY:METHOD=NONE');
+      }
+    }
+
     for (let j = 0; j < sec.lines.length; j++) {
       outputLines.push(sec.lines[j]);
     }
 
+    effectiveOutputKey = sec.outgoingKeyLine;
     if (sec.hasEndlist) keptHasEndlist = true;
     if (sec.segmentCount > 0) {
       hadKeptMediaSection = true;
@@ -194,5 +219,10 @@ export function createAdFreeHlsConfig(HlsClass) {
 
   return {
     pLoader: AdFreePlaylistLoader,
+    // Tinh chỉnh AV Sync & vượt micro-gap tại ranh giới #EXT-X-DISCONTINUITY (REQ-HLS-AD-005)
+    maxAudioFramesDrift: 1,
+    maxBufferHole: 0.5,
+    nudgeOffset: 0.1,
+    nudgeMaxRetry: 5,
   };
 }
