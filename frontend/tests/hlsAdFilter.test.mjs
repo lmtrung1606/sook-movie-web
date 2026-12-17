@@ -55,12 +55,31 @@ test('REQ-HLS-AD-001: stripHlsAds removes both pre-roll convertv9 and mid-roll /
   assert.equal(result.text.includes('convertv9/'), false);
   assert.equal(result.text.includes('/v9/d3b54219ece57fa7c8af6d2076384ce0/'), false);
   assert.equal(result.text.includes('#EXT-X-KEY:METHOD=NONE'), false);
-  assert.equal(result.text.includes('#EXT-X-DISCONTINUITY'), false);
+  // Giữ lại đúng 1 #EXT-X-DISCONTINUITY tại mỗi điểm nối giữa các đoạn phim (tránh lệch Audio/Video PTS sau ad)
+  const discMatches = result.text.match(/#EXT-X-DISCONTINUITY/g) || [];
+  assert.equal(discMatches.length, 2);
   assert.equal(result.text.includes('IwRVVDyV.ts'), true);
   assert.equal(result.text.includes('jKmnTNSo.ts'), true);
   assert.equal(result.text.includes('UrmcNWVf.ts'), true);
   assert.equal(result.text.includes('rKmeFcKf.ts'), true);
   assert.equal(result.text.endsWith('#EXT-X-ENDLIST'), true);
+
+  // Pre-roll thuần ở đầu playlist (trước đó chỉ có header #EXTM3U) KHÔNG chèn #EXT-X-DISCONTINUITY thừa
+  const prerollOnly = [
+    '#EXTM3U',
+    '#EXT-X-VERSION:3',
+    '#EXT-X-DISCONTINUITY',
+    '#EXTINF:5.0,',
+    'convertv9/preroll.ts',
+    '#EXT-X-DISCONTINUITY',
+    '#EXTINF:4.0,',
+    'main_001.ts',
+    '#EXT-X-ENDLIST',
+  ].join('\n');
+  const prerollRes = stripHlsAds(prerollOnly);
+  assert.equal(prerollRes.removedSegments, 1);
+  assert.equal(prerollRes.text.includes('#EXT-X-DISCONTINUITY'), false);
+  assert.equal(prerollRes.text.includes('main_001.ts'), true);
 });
 
 test('REQ-HLS-AD-002: stripHlsAds preserves Master playlists and non-ad DISCONTINUITY blocks', () => {

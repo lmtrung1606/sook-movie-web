@@ -115,8 +115,7 @@ export function stripHlsAds(playlistText) {
   }
 
   const outputLines = [];
-  let hadKeptSection = false;
-  let droppedSinceLastKept = false;
+  let hadKeptMediaSection = false;
   let originalHadEndlist = false;
   let keptHasEndlist = false;
 
@@ -125,11 +124,12 @@ export function stripHlsAds(playlistText) {
     if (sec.hasEndlist) originalHadEndlist = true;
 
     if (droppedFlags[i]) {
-      droppedSinceLastKept = true;
       continue;
     }
 
-    if (hadKeptSection && !droppedSinceLastKept) {
+    // Giữ lại đúng 1 thẻ #EXT-X-DISCONTINUITY tại ranh giới nối giữa 2 đoạn phim (mid-roll)
+    // để Hls.js reset timestampOffset & giữ đồng bộ Audio-Video, không chèn thừa sau header pre-roll.
+    if (hadKeptMediaSection && sec.segmentCount > 0) {
       outputLines.push('#EXT-X-DISCONTINUITY');
     }
 
@@ -138,8 +138,9 @@ export function stripHlsAds(playlistText) {
     }
 
     if (sec.hasEndlist) keptHasEndlist = true;
-    hadKeptSection = true;
-    droppedSinceLastKept = false;
+    if (sec.segmentCount > 0) {
+      hadKeptMediaSection = true;
+    }
   }
 
   if (originalHadEndlist && !keptHasEndlist) {
