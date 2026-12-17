@@ -3,6 +3,7 @@ import ReactPlayer from 'react-player';
 import socket from '../services/socket';
 import Hls from 'hls.js';
 import NetflixPlayerOverlay from './NetflixPlayerOverlay';
+import { createAdFreeHlsConfig } from '../utils/hlsAdFilter';
 
 // Gắn Hls vào window để react-player dùng luôn bản local, không tải từ CDN (tránh bị nhà mạng VN chặn jsdelivr)
 window.Hls = Hls;
@@ -295,7 +296,7 @@ const VideoPlayer = ({
 
     if (isHls && cleanUrl && videoRef.current) {
       if (Hls.isSupported()) {
-        hls = new Hls();
+        hls = new Hls(createAdFreeHlsConfig(Hls));
         hls.loadSource(cleanUrl);
         hls.attachMedia(videoRef.current);
         hls.on(Hls.Events.MANIFEST_PARSED, applyPendingSeek);

@@ -16,6 +16,7 @@ import { sanitizeMovieHtml } from '../utils/sanitizeHtml';
 import NetflixPlayerOverlay from '../components/NetflixPlayerOverlay';
 import EpisodeSelector from '../components/EpisodeSelector';
 import { fetchBlacklistWithCache } from '../utils/blacklistHelper';
+import { createAdFreeHlsConfig } from '../utils/hlsAdFilter';
 
 window.Hls = Hls;
 const SOLO_IDLE_RELEASE_MS = 15 * 60 * 1000; // 15 phút tab ẩn + tạm dừng sẽ nhả Solo Watch (REQ-SOLO-001)
@@ -199,7 +200,7 @@ const Watch = () => {
     }
 
     if (Hls.isSupported()) {
-      const hls = new Hls();
+      const hls = new Hls(createAdFreeHlsConfig(Hls));
       hls.loadSource(videoUrl);
       hls.attachMedia(videoRef.current);
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
