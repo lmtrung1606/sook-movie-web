@@ -89,6 +89,13 @@ const NetflixPlayerOverlay = ({
     isLockedRef.current = isLocked;
   }, [isLocked]);
 
+  // Tự động đóng menu tốc độ khi thanh điều khiển ẩn (REQ-MOB-007)
+  useEffect(() => {
+    if (!controlsVisible) {
+      setShowSpeedMenu(false);
+    }
+  }, [controlsVisible]);
+
   useEffect(() => {
     playbackSpeedRef.current = playbackSpeed;
   }, [playbackSpeed]);
@@ -933,7 +940,14 @@ const NetflixPlayerOverlay = ({
           data-testid="nfx-hold-2x-badge"
           className="absolute top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none bg-black/80 backdrop-blur-md text-white px-4 py-1.5 rounded-full border border-white/20 shadow-2xl flex items-center gap-2 text-xs md:text-sm font-bold"
         >
-          <span className="text-[#E50914]">⚡</span>
+          <svg
+            className="w-3.5 h-3.5 text-[#E50914] shrink-0"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z" />
+          </svg>
           <span>Tốc độ 2x</span>
           <span className="inline-flex text-xs tracking-tighter">
             <span className="nfx-chevron-1">›</span>
@@ -1203,7 +1217,7 @@ const NetflixPlayerOverlay = ({
                 <button
                   type="button"
                   onClick={(e) => handleManualStepSeek('left', e)}
-                  className="hidden sm:inline-flex min-h-[38px] items-center justify-center text-xs font-extrabold hover:text-[#E50914] transition px-1.5 cursor-pointer"
+                  className="hidden md:inline-flex min-h-[38px] items-center justify-center text-xs font-extrabold hover:text-[#E50914] transition px-1.5 cursor-pointer"
                   title="Lùi 10 giây (←)"
                 >
                   ↺10
@@ -1212,7 +1226,7 @@ const NetflixPlayerOverlay = ({
                 <button
                   type="button"
                   onClick={(e) => handleManualStepSeek('right', e)}
-                  className="hidden sm:inline-flex min-h-[38px] items-center justify-center text-xs font-extrabold hover:text-[#E50914] transition px-1.5 cursor-pointer"
+                  className="hidden md:inline-flex min-h-[38px] items-center justify-center text-xs font-extrabold hover:text-[#E50914] transition px-1.5 cursor-pointer"
                   title="Tới 10 giây (→)"
                 >
                   10↻

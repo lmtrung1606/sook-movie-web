@@ -362,3 +362,34 @@ test('REQ-IOS18-004: iOS Native Video Fullscreen (webkitEnterFullscreen) hides b
   assert.equal(overlaySrc.includes('nfx-ios-native-fs'), true);
   assert.equal(overlaySrc.includes('webkitendfullscreen'), true);
 });
+
+test('REQ-PLAYER-003 & REQ-MOB-007: Landscape mobile avoids duplicate 10s seek buttons, speed menu auto-closes on hide, and hold-2x badge uses SVG icon', () => {
+  const overlaySrc = fs.readFileSync(
+    path.join(srcDir, 'components/NetflixPlayerOverlay.jsx'),
+    'utf8'
+  );
+
+  // 1. Bottom-left ↺10 / 10↻ buttons only appear at md+ (>= 768px), not sm (>= 640px)
+  const bottomLeftStepMatches = overlaySrc.match(/hidden md:inline-flex[\s\S]*?(?:↺10|10↻)/g) || [];
+  assert.equal(bottomLeftStepMatches.length, 2, 'Bottom-left ↺10 and 10↻ buttons must be hidden below md');
+  assert.equal(
+    /hidden sm:inline-flex[\s\S]{0,200}(?:↺10|10↻)/.test(overlaySrc),
+    false,
+    'Should not render duplicate bottom-left ↺10 / 10↻ at sm breakpoint'
+  );
+
+  // 2. Speed menu auto-closes when controls hide
+  assert.equal(
+    /if \(!controlsVisible\)\s*\{\s*setShowSpeedMenu\(false\);\s*\}/.test(overlaySrc),
+    true,
+    'Speed menu must auto-close when controlsVisible becomes false'
+  );
+
+  // 3. Hold-2x badge uses Vector SVG instead of ⚡ emoji
+  const holdBadgeSection = overlaySrc.slice(
+    overlaySrc.indexOf('data-testid="nfx-hold-2x-badge"'),
+    overlaySrc.indexOf('Tốc độ 2x')
+  );
+  assert.equal(holdBadgeSection.includes('⚡'), false, 'Hold-2x badge must not use ⚡ emoji');
+  assert.equal(holdBadgeSection.includes('<svg'), true, 'Hold-2x badge must use Vector SVG');
+});
