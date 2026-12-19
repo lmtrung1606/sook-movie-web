@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import Hls from 'hls.js';
@@ -17,6 +17,7 @@ import NetflixPlayerOverlay from '../components/NetflixPlayerOverlay';
 import EpisodeSelector from '../components/EpisodeSelector';
 import { fetchBlacklistWithCache } from '../utils/blacklistHelper';
 import { createAdFreeHlsConfig } from '../utils/hlsAdFilter';
+import { formatEpisodeLabel, getNextPlayableEpisode, shouldShowNextEpisode } from '../utils/nextEpisode';
 
 window.Hls = Hls;
 const SOLO_IDLE_RELEASE_MS = 15 * 60 * 1000; // 15 phút tab ẩn + tạm dừng sẽ nhả Solo Watch (REQ-SOLO-001)
@@ -53,8 +54,11 @@ const Watch = () => {
 
   // Auto-play state
   const [showNextEpPrompt, setShowNextEpPrompt] = useState(false);
+  const [showNextEpisodeButton, setShowNextEpisodeButton] = useState(false);
   const [countdown, setCountdown] = useState(5);
   const [isPseudoFs, setIsPseudoFs] = useState(false);
+  const nextEpisode = getNextPlayableEpisode(movie?.type, episodes, currentEpIndex);
+  const hasNextEpisode = Boolean(nextEpisode);
 
   useEffect(() => {
     const fetchMovie = async () => {
@@ -412,7 +416,8 @@ const Watch = () => {
     };
 
     const handleEnded = () => {
-      if (currentEpIndex < episodes.length - 1) {
+      setShowNextEpisodeButton(false);
+      if (hasNextEpisode) {
         setShowNextEpPrompt(true);
         setCountdown(5);
       } else {
@@ -435,27 +440,31 @@ const Watch = () => {
       video.removeEventListener('pause', evaluateIdleSoloState);
       document.removeEventListener('visibilitychange', evaluateIdleSoloState);
     };
-  }, [currentEpIndex, episodes, slug]);
+  }, [currentEpIndex, episodes, hasNextEpisode, slug, loading, error]);
 
-  // Countdown logic for auto-play
-  useEffect(() => {
-    let timer;
-    if (showNextEpPrompt && countdown > 0) {
-      timer = setInterval(() => {
-        setCountdown(prev => prev - 1);
-      }, 1000);
-    } else if (showNextEpPrompt && countdown === 0) {
-      setShowNextEpPrompt(false);
-      handleChangeEpisode(currentEpIndex + 1);
-    }
-    return () => clearInterval(timer);
-  }, [showNextEpPrompt, countdown, currentEpIndex]);
-
-  const handleChangeEpisode = (idx) => {
+  const handleChangeEpisode = useCallback((idx) => {
     setCurrentEpIndex(idx);
     setVideoUrl(episodes[idx].link_m3u8);
     savedTimeRef.current = 0; // Reset saved time khi qua tập mới
     setShowNextEpPrompt(false);
+    setShowNextEpisodeButton(false);
+  }, [episodes]);
+
+  // Countdown logic for auto-play
+  useEffect(() => {
+    if (!showNextEpPrompt || !hasNextEpisode) return;
+    if (countdown === 0) {
+      handleChangeEpisode(currentEpIndex + 1);
+      return;
+    }
+    const timer = setTimeout(() => setCountdown(prev => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [showNextEpPrompt, hasNextEpisode, countdown, currentEpIndex, handleChangeEpisode]);
+
+  const updateNextEpisodeButton = ({ currentTarget: video }) => {
+    setShowNextEpisodeButton(
+      hasNextEpisode && shouldShowNextEpisode(video.currentTime, video.duration, episodes[currentEpIndex])
+    );
   };
 
   const handleChangeServer = (idx) => {
@@ -478,6 +487,7 @@ const Watch = () => {
     setCurrentEpIndex(matchedEpIdx);
     setVideoUrl(targetEpisodes[matchedEpIdx]?.link_m3u8 || targetEpisodes[0].link_m3u8);
     setShowNextEpPrompt(false);
+    setShowNextEpisodeButton(false);
 
     if (matched) {
       toast.success(`Đã chuyển sang ${servers[idx].server_name}`);
@@ -569,6 +579,10 @@ const Watch = () => {
           ref={videoRef}
           autoPlay
           playsInline
+          onTimeUpdate={updateNextEpisodeButton}
+          onSeeked={updateNextEpisodeButton}
+          onDurationChange={updateNextEpisodeButton}
+          onEmptied={() => setShowNextEpisodeButton(false)}
           webkit-playsinline="true"
           className="w-full h-full object-contain"
         />
@@ -580,20 +594,31 @@ const Watch = () => {
           subtitle={episodes.length > 1 ? episodes[currentEpIndex]?.name || '' : ''}
           poster={movie?.thumb_url ? getMovieImageUrl(movie.thumb_url) : ''}
           allowSpeedControl={true}
-          hasNextEpisode={currentEpIndex < episodes.length - 1}
+          hasNextEpisode={hasNextEpisode}
           onNextEpisode={() => handleChangeEpisode(currentEpIndex + 1)}
           disabled={showNextEpPrompt}
           onPseudoFullscreenChange={setIsPseudoFs}
         />
 
+        {hasNextEpisode && showNextEpisodeButton && !showNextEpPrompt && (
+          <button
+            type="button"
+            data-testid="next-episode-end-button"
+            onClick={() => handleChangeEpisode(currentEpIndex + 1)}
+            className="absolute bottom-20 right-3 z-30 rounded-md bg-white px-3 py-2 text-xs font-bold text-black shadow-lg hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:bottom-24 sm:right-6 sm:px-4 sm:text-sm cursor-pointer"
+          >
+            Tập tiếp theo
+          </button>
+        )}
+
         {/* Next Episode Prompt — co giãn vừa khít khung 16:9 trên Mobile (REQ-MOB-002) */}
-        {showNextEpPrompt && (
+        {hasNextEpisode && showNextEpPrompt && (
           <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center z-40 px-4 py-3 text-center">
             <h3 className="text-base sm:text-2xl md:text-4xl font-bold text-white mb-1.5 sm:mb-4">
               Đang chuyển sang tập tiếp theo...
             </h3>
             <p className="text-gray-300 text-xs sm:text-lg mb-3.5 sm:mb-8">
-              Tập {episodes[currentEpIndex + 1]?.name} sẽ bắt đầu sau {countdown} giây
+              {formatEpisodeLabel(nextEpisode?.name)} sẽ bắt đầu sau {countdown} giây
             </p>
             <div className="flex items-center gap-3 sm:gap-4">
               <button
