@@ -8,7 +8,6 @@ import { Toaster } from 'react-hot-toast';
 import apiClient from './utils/apiClient';
 import socket from './services/socket';
 import VietnamBadge from './components/VietnamBadge';
-import DisclaimerPopup from './components/DisclaimerPopup';
 
 // Code Splitting: Lazy load các trang phụ & trang nặng (Video Player, Chart.js)
 const Room = lazy(() => import('./pages/Room'));
@@ -162,7 +161,6 @@ function App() {
           <Toaster position="top-right" />
           <SeasonalCanvasOverlay disabled={maintenance.enabled || maintenanceLoading} />
           <VietnamBadge />
-          <DisclaimerPopup />
           <AppRoutes
             maintenance={maintenance}
             maintenanceLoading={maintenanceLoading}
