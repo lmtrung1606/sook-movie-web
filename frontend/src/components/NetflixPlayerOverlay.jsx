@@ -835,11 +835,12 @@ const NetflixPlayerOverlay = ({
   const displayedTime = isDraggingScrub ? scrubPreviewTime : currentTime;
   const progressPct =
     duration > 0 ? Math.min(100, Math.max(0, (displayedTime / duration) * 100)) : 0;
+  const shouldHideCursor = isPlaying && (isLocked ? !showUnlockPill : !controlsVisible);
 
   return (
     <div
       className={`nfx-touch-guard absolute inset-0 z-20 select-none ${
-        !controlsVisible && isPlaying && !isLocked ? 'cursor-none' : 'cursor-pointer'
+        shouldHideCursor ? 'cursor-none' : 'cursor-pointer'
       }`}
     >
       {/* 1. Bề mặt cảm ứng & chuột toàn khung (REQ-PLAYER-001..004, REQ-IOS18-002) */}

@@ -393,3 +393,15 @@ test('REQ-PLAYER-003 & REQ-MOB-007: Landscape mobile avoids duplicate 10s seek b
   assert.equal(holdBadgeSection.includes('⚡'), false, 'Hold-2x badge must not use ⚡ emoji');
   assert.equal(holdBadgeSection.includes('<svg'), true, 'Hold-2x badge must use Vector SVG');
 });
+
+test('REQ-PLAYER-004: Cursor auto-hides while Screen Lock is active and unlock pill is hidden', () => {
+  const overlaySrc = fs.readFileSync(
+    path.join(srcDir, 'components/NetflixPlayerOverlay.jsx'),
+    'utf8'
+  );
+  assert.equal(
+    overlaySrc.includes('isPlaying && (isLocked ? !showUnlockPill : !controlsVisible)'),
+    true,
+    'Cursor should hide after unlock pill auto-hides in Screen Lock mode'
+  );
+});
